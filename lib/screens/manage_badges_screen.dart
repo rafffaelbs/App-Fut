@@ -46,8 +46,6 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
   // Aba de Efeitos
   String? _savingEffectPlayerId; // id do jogador com efeito sendo salvo agora
 
-  static const int _maxAudioSizeBytes = 2 * 1024 * 1024; // 2MB
-  static const List<String> _allowedAudioExtensions = ['mp3', 'wav', 'ogg', 'm4a'];
 
   @override
   void dispose() {

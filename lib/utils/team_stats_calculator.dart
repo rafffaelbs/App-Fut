@@ -1,5 +1,4 @@
 import '../models/match_model.dart';
-import '../models/player_model.dart';
 
 /// Estatísticas agregadas de uma formação ou grupo de jogadores jogando juntos.
 class TeamStats {

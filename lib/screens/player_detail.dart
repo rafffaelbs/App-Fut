@@ -1230,17 +1230,6 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
   // PERSISTÊNCIA
   // ─────────────────────────────────────────────────────────────
 
-  Future<Map<String, dynamic>?> _loadPlayer(SharedPreferences prefs) async {
-    final String playersKey = 'players_${widget.groupId}';
-    if (!prefs.containsKey(playersKey)) return null;
-    final List<Map<String, dynamic>> players = ensurePlayerIds(
-      List<Map<String, dynamic>>.from(jsonDecode(prefs.getString(playersKey)!)),
-    );
-    for (final player in players) {
-      if ((player['id'] ?? '').toString() == widget.playerId) return player;
-    }
-    return null;
-  }
 
   Future<void> _savePlayerName(String newName) async {
     if (!_canEditProfile) return;
@@ -3694,8 +3683,7 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
           builder: (ctx, setModal) {
             // Prévia ao vivo (sem salvar nada)
             String preview = '';
-            String? ignored;
-            final draft = readForm((e) => ignored = e);
+            final draft = readForm((_) {});
             if (draft != null) {
               final c = draft.communityRating;
               final ov = calculateOverall(appRating10: nota, community: draft);
