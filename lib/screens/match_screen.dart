@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/constants.dart';
+import '../utils/entering_players_calculator.dart';
 import '../utils/player_identity.dart';
 import '../utils/rating_calculator.dart';
 import '../utils/overall_calculator.dart';
@@ -3607,11 +3608,12 @@ class _MatchScreenState extends State<MatchScreen>
       entering: _calculateEnteringPlayers(bothLeavers),
     );
 
-    final winnerIds = winners.map(_pid).toSet();
-    final enteringForSplit = presentPlayers
-        .where((p) => p['desistiu'] != true && !winnerIds.contains(_pid(p)))
-        .take(widget.totalPlayers)
-        .toList();
+    final enteringForSplit = EnteringPlayersCalculator.forSplit(
+      presentPlayers: presentPlayers,
+      winners: winners,
+      losers: losers,
+      totalPlayers: widget.totalPlayers,
+    );
 
     final optSplit = MatchExitAction(
       type: MatchExitType.splitWinner,
@@ -3681,26 +3683,13 @@ class _MatchScreenState extends State<MatchScreen>
   /// Calcula quem da fila deve entrar caso [leavers] saiam de campo.
   List<Map<String, dynamic>> _calculateEnteringPlayers(
     List<Map<String, dynamic>> leavers,
-  ) {
-    final leavingIds = leavers.map(_pid).toSet();
-    final stayingIds = {
-      for (final p in teamRed) _pid(p),
-      for (final p in teamWhite) _pid(p),
-    }..removeAll(leavingIds);
-
-    final List<Map<String, dynamic>> entering = [];
-    final int needed = leavers.length;
-    for (final p in presentPlayers) {
-      if (entering.length >= needed) break;
-      if (p['desistiu'] == true) continue;
-      final id = _pid(p);
-      if (!stayingIds.contains(id)) {
-        entering.add(p);
-      }
-    }
-    return entering;
-  }
-
+  ) =>
+      EnteringPlayersCalculator.forExit(
+        presentPlayers: presentPlayers,
+        teamRed: teamRed,
+        teamWhite: teamWhite,
+        leavers: leavers,
+      );
 
   Future<void> _appendLocalHistory(Map<String, dynamic> matchRecord) async {
     await AppServices.instance.matchHistory
