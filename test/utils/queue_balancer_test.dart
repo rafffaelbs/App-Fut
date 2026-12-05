@@ -89,6 +89,24 @@ void main() {
       expect(r.evaluation!.diff, lessThan(r.defaultEvaluation!.diff));
     });
 
+    test('fila equilibrada desligada (flex 0): ordem pura, mas mostra o equilíbrio', () {
+      final queue = [
+        bp('A', 60), bp('B', 60), bp('C', 60), bp('D', 60),
+        bp('E', 85), bp('F', 85),
+      ];
+      final r = QueueBalancer.pickEntering(
+        queue: q(queue, skipped: {'E'}),
+        stayersA: const [],
+        stayersB: stayers,
+        capA: 4,
+        capB: 0,
+        flex: 0,
+      );
+      expect(ids(r.entering), ['A', 'B', 'C', 'D']);
+      expect(r.skippedIds, isEmpty);
+      expect(r.evaluation, isNotNull);
+    });
+
     test('quem foi pulado da última vez entra garantido', () {
       final queue = [
         bp('C', 60), bp('D', 60), bp('A', 60), bp('B', 60),

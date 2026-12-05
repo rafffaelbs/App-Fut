@@ -35,6 +35,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // Preferências simples
   bool _showRadar = true;
   bool _confirmTimerEnabled = true;
+  bool _queueBalanceEnabled = true;
 
   // Comportamentos padrão da partida
   bool _pitchHorizontal = true;
@@ -70,6 +71,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _hasAdminPassword = hasPass;
       _showRadar = prefs.getBool('show_radar_chart') ?? true;
       _confirmTimerEnabled = prefs.getBool(kPrefConfirmTimerEnabled) ?? true;
+      _queueBalanceEnabled = prefs.getBool(kPrefQueueBalanceEnabled) ?? true;
       _pitchHorizontal = prefs.getBool('pitch_horizontal') ?? true;
       _requireGk = prefs.getBool('require_gk') ?? true;
       _useCards = prefs.getBool('pitch_use_cards') ??
@@ -731,6 +733,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     setState(() => _requireGk = val);
                     final prefs = await SharedPreferences.getInstance();
                     await prefs.setBool('require_gk', val);
+                  },
+                ),
+                _buildSwitchCard(
+                  icon: Icons.low_priority,
+                  title: 'Fila Equilibrada',
+                  subtitle:
+                      'Ligado: no fim da partida, até 2 vagas podem ir para alguém um pouco atrás na fila se os times ficarem mais parecidos (quem foi pulado entra garantido no jogo seguinte). Desligado: fila na ordem pura',
+                  value: _queueBalanceEnabled,
+                  onChanged: (val) async {
+                    setState(() => _queueBalanceEnabled = val);
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setBool(kPrefQueueBalanceEnabled, val);
                   },
                 ),
                 _buildPitchDisplayFormatCard(),

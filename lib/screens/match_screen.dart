@@ -77,6 +77,7 @@ class _MatchScreenState extends State<MatchScreen>
   List<FinishedMatchInfo> _finishedMatches = [];
   DateTime? _sessionStartTime;
   bool _confirmTimerEnabled = true;
+  bool _queueBalanceEnabled = true; // fila equilibrada (ver _planEntering)
   List<Map<String, dynamic>> teamRed = [];
   List<Map<String, dynamic>> teamWhite = [];
 
@@ -345,6 +346,7 @@ class _MatchScreenState extends State<MatchScreen>
     _pitchUseChips = !useCards;
     _requireGk = prefs.getBool('require_gk') ?? true;
     _confirmTimerEnabled = prefs.getBool(kPrefConfirmTimerEnabled) ?? true;
+    _queueBalanceEnabled = prefs.getBool(kPrefQueueBalanceEnabled) ?? true;
     unawaited(_loadSessionMatches());
 
     final String? dbData = prefs.getString('players_${widget.groupId}');
@@ -1705,6 +1707,24 @@ class _MatchScreenState extends State<MatchScreen>
                 setModalState(() => _confirmTimerEnabled = val);
                 final prefs = await SharedPreferences.getInstance();
                 await prefs.setBool(kPrefConfirmTimerEnabled, val);
+              },
+            ),
+            SwitchListTile(
+              activeColor: AppColors.accentBlue,
+              title: const Text(
+                "Fila equilibrada",
+                style: TextStyle(color: Colors.white),
+              ),
+              subtitle: const Text(
+                "Pode deixar alguém da fila esperar 1 jogo a mais (entra garantido no seguinte) para os times ficarem mais parecidos. Desligado: fila na ordem pura",
+                style: TextStyle(color: Colors.white54, fontSize: 12),
+              ),
+              value: _queueBalanceEnabled,
+              onChanged: (val) async {
+                setState(() => _queueBalanceEnabled = val);
+                setModalState(() => _queueBalanceEnabled = val);
+                final prefs = await SharedPreferences.getInstance();
+                await prefs.setBool(kPrefQueueBalanceEnabled, val);
               },
             ),
             const SizedBox(height: 20),
@@ -3728,6 +3748,8 @@ class _MatchScreenState extends State<MatchScreen>
   /// por alguém logo atrás se isso equilibrar bem mais os times. Quem foi
   /// pulado entra garantido no jogo seguinte (marca `fila_pulado`).
   /// No modo draft, ou se as vagas não fecham, vale a fila pura.
+  /// Com a "Fila equilibrada" desligada nas Configurações, ninguém é pulado
+  /// (flex 0 = a fila anda na ordem), mas o equilíbrio ainda é mostrado.
   _EnteringPlan _planEntering(List<Map<String, dynamic>> leavers) {
     final fifo = EnteringPlayersCalculator.forExit(
       presentPlayers: presentPlayers,
@@ -3765,6 +3787,7 @@ class _MatchScreenState extends State<MatchScreen>
       stayersB: stayWhite.map(_balancePlayer).toList(),
       capA: capRed,
       capB: capWhite,
+      flex: _queueBalanceEnabled ? null : 0,
     );
     final entering = [
       for (final bp in pick.entering)
