@@ -129,6 +129,7 @@ class _PlayersScreenState extends State<PlayersScreen> {
             final data = globalStats[pId]!;
             players[i]['rating'] = data['nota'];
             players[i]['totalGames'] = data['games'];
+            players[i]['gkGames'] = data['gk_games'] ?? 0;
           } else {
             players[i]['rating']     = kRatingBase;
             players[i]['totalGames'] = 0;
@@ -459,6 +460,7 @@ class _PlayersScreenState extends State<PlayersScreen> {
   Widget _buildPlayerRow(Map<String, dynamic> player) {
     final overall = _overallOf(player);
     final games = (player['totalGames'] ?? 0) as int;
+    final gkGames = (player['gkGames'] ?? 0) as int;
     final rating = ((player['rating'] ?? kRatingBase) as num).toDouble();
     return InkWell(
       onTap: () => _openPlayer(player),
@@ -484,7 +486,7 @@ class _PlayersScreenState extends State<PlayersScreen> {
                   RankName(player: player),
                   const SizedBox(height: 2),
                   Text(
-                    '$games ${games == 1 ? 'jogo' : 'jogos'} · nota ${rating.toStringAsFixed(1)}',
+                    '$games ${games == 1 ? 'jogo' : 'jogos'}${gkGames > 0 ? ' + $gkGames no gol' : ''} · nota ${rating.toStringAsFixed(1)}',
                     style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
                   ),
                 ],

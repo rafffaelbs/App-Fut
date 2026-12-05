@@ -473,6 +473,9 @@ class SiteDataGenerator {
           );
           (stats['ratings'] as List<double>).add(matchRating);
         } else {
+          // Gols e assistências contam mesmo jogando no gol.
+          stats['goals'] = (stats['goals'] as int) + g;
+          stats['assists'] = (stats['assists'] as int) + a;
           var gkStats = stats['gk_stats'] as Map<String, dynamic>;
           gkStats['games'] = (gkStats['games'] as int) + 1;
           if (status == 1) gkStats['wins'] = (gkStats['wins'] as int) + 1;

@@ -93,11 +93,12 @@ void main() {
       expect([s4.wins, s4.draws, s4.losses], [1, 0, 0]);
     });
 
-    test('goleiro conta como jogador comum; gol contra não entra em G/A', () {
+    test('jogo de goleiro vai à parte (gkMatches); gol contra não entra em G/A', () {
       final s2 = summarizePlayerSessions(_history(), 'ana')
           .firstWhere((s) => s.sessionId == 's2');
-      expect(s2.matches, 1);
-      expect(s2.losses, 1);
+      expect(s2.matches, 0);
+      expect(s2.gkMatches, 1);
+      expect(s2.losses, 0);
       expect(s2.goals, 0);
       expect(s2.assists, 0);
     });
@@ -174,6 +175,7 @@ void main() {
       expect(sum((s) => s.draws), totals?['draws'] ?? 0);
       expect(sum((s) => s.losses), totals?['losses'] ?? 0);
       expect(sum((s) => s.matches), totals?['games'] ?? 0);
+      expect(sum((s) => s.gkMatches), totals?['gk_games'] ?? 0);
     }
 
     test('histórico completo', () {

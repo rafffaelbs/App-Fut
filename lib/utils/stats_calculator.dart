@@ -291,7 +291,7 @@ Map<String, Map<String, dynamic>> calculateGlobalStats(List<dynamic> allHistory)
     }
     double whiteAvg = whiteCount > 0 ? whiteSum / whiteCount : kRatingBase;
 
-    void processPlayer(dynamic playerObj, int status, int scored, int conceded, double teamAvg, double oppAvg) {
+    void processPlayer(dynamic playerObj, int status, int scored, int conceded, double teamAvg, double oppAvg, {bool isGk = false}) {
       if (playerObj == null) return;
       final String playerId = playerIdFromObject(playerObj);
       if (playerId.isEmpty || processed.contains(playerId)) return;
@@ -300,6 +300,7 @@ Map<String, Map<String, dynamic>> calculateGlobalStats(List<dynamic> allHistory)
       globalStats.putIfAbsent(playerId, () => {
         'id': playerId,
         'games': 0, 'wins': 0, 'draws': 0, 'losses': 0,
+        'gk_games': 0, 'gk_wins': 0, 'gk_draws': 0, 'gk_losses': 0,
         'goals': 0, 'assists': 0, 'yellow': 0, 'red': 0, 'ratings': <double>[],
         'name': (playerObj['name'] ?? '').toString()
       });
@@ -313,11 +314,14 @@ Map<String, Map<String, dynamic>> calculateGlobalStats(List<dynamic> allHistory)
       final int rc = matchPlayerEvents[playerId]?['rc'] ?? 0;
 
       if (match['isExactCurrentSeason'] == true || match['isExactCurrentSeason'] == null) {
-        playerStats['games'] = (playerStats['games'] as int) + 1;
-        
-        if (status == 1) playerStats['wins'] = (playerStats['wins'] as int) + 1;
-        else if (status == -1) playerStats['losses'] = (playerStats['losses'] as int) + 1;
-        else playerStats['draws'] = (playerStats['draws'] as int) + 1;
+        // "Jogos" = só jogos de linha. Jogo de goleiro fica à parte (gk_*).
+        // Gols e assistências contam em qualquer posição.
+        final String pre = isGk ? 'gk_' : '';
+        playerStats['${pre}games'] = (playerStats['${pre}games'] as int) + 1;
+
+        if (status == 1) playerStats['${pre}wins'] = (playerStats['${pre}wins'] as int) + 1;
+        else if (status == -1) playerStats['${pre}losses'] = (playerStats['${pre}losses'] as int) + 1;
+        else playerStats['${pre}draws'] = (playerStats['${pre}draws'] as int) + 1;
 
         playerStats['goals'] = (playerStats['goals'] as int) + g;
         playerStats['assists'] = (playerStats['assists'] as int) + a;
@@ -340,8 +344,8 @@ Map<String, Map<String, dynamic>> calculateGlobalStats(List<dynamic> allHistory)
       if (match['players']['white'] != null) {
         for (final p in match['players']['white']) processPlayer(p, whiteStatus, scoreWhite, scoreRed, whiteAvg, redAvg);
       }
-      if (match['players']['gk_red'] != null) processPlayer(match['players']['gk_red'], redStatus, scoreRed, scoreWhite, redAvg, whiteAvg);
-      if (match['players']['gk_white'] != null) processPlayer(match['players']['gk_white'], whiteStatus, scoreWhite, scoreRed, whiteAvg, redAvg);
+      if (match['players']['gk_red'] != null) processPlayer(match['players']['gk_red'], redStatus, scoreRed, scoreWhite, redAvg, whiteAvg, isGk: true);
+      if (match['players']['gk_white'] != null) processPlayer(match['players']['gk_white'], whiteStatus, scoreWhite, scoreRed, whiteAvg, redAvg, isGk: true);
     }
   }
 

@@ -176,13 +176,41 @@ void main() {
         expect(stats.containsKey('gk1'), isTrue);
         expect(stats.containsKey('gk2'), isTrue);
 
+        // Regra: jogo de goleiro fica à parte ("gk_*"), não entra em "games".
         final gk1 = stats['gk1']!;
-        expect(gk1['games'], equals(1));
-        expect(gk1['wins'], equals(1));
+        expect(gk1['games'], equals(0));
+        expect(gk1['gk_games'], equals(1));
+        expect(gk1['gk_wins'], equals(1));
 
         final gk2 = stats['gk2']!;
-        expect(gk2['games'], equals(1));
-        expect(gk2['losses'], equals(1));
+        expect(gk2['games'], equals(0));
+        expect(gk2['gk_games'], equals(1));
+        expect(gk2['gk_losses'], equals(1));
+      });
+
+      test('gol e assistência contam mesmo jogando no gol', () {
+        final matches = [
+          {
+            'scoreRed': 1,
+            'scoreWhite': 0,
+            'events': [
+              {'type': 'goal', 'player': 'gk1', 'assist': 'p1'},
+              {'type': 'goal', 'player': 'p1', 'assist': 'gk1'},
+            ],
+            'players': {
+              'red': [{'id': 'p1', 'name': 'P1'}],
+              'white': <Map<String, dynamic>>[],
+              'gk_red': {'id': 'gk1', 'name': 'Goleiro'},
+            },
+            'isExactCurrentSeason': true,
+          }
+        ];
+        final stats = calculateGlobalStats(matches);
+        expect(stats['gk1']!['goals'], 1);
+        expect(stats['gk1']!['assists'], 1);
+        expect(stats['gk1']!['games'], 0);
+        expect(stats['gk1']!['gk_games'], 1);
+        expect(stats['p1']!['games'], 1);
       });
 
       test('case 6: isExactCurrentSeason == false omits game count but still adds ratings', () {

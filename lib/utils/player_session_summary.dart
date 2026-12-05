@@ -6,8 +6,9 @@ import 'player_identity.dart';
 /// "Peladas" da carta do jogador. Segue as mesmas regras que a carta já usa
 /// em `calculateGlobalStats` / `_calculateChartData`:
 /// - só conta partida em que o jogador estava na escalação (linha ou goleiro);
-/// - goleiro é tratado como qualquer jogador (conta jogo, V/E/D, gols e
-///   assistências), exatamente como os totais da carta;
+/// - jogo como goleiro NÃO entra em jogos/V/E/D (vai em [gkMatches]); gols e
+///   assistências contam em qualquer posição, exatamente como os totais da
+///   carta;
 /// - gol contra não entra em gols nem em G+A;
 /// - partida marcada com `isExactCurrentSeason == false` (pré-temporada no
 ///   caminho legado) fica de fora, igual aos totais da carta.
@@ -23,6 +24,9 @@ class PlayerSessionSummary {
   final int draws;
   final int losses;
 
+  /// Jogos em que o jogador foi goleiro (contados à parte).
+  final int gkMatches;
+
   const PlayerSessionSummary({
     required this.sessionId,
     required this.date,
@@ -31,6 +35,7 @@ class PlayerSessionSummary {
     required this.wins,
     required this.draws,
     required this.losses,
+    this.gkMatches = 0,
   });
 
   int get ga => goals + assists;
@@ -45,6 +50,7 @@ class _Acc {
   int wins = 0;
   int draws = 0;
   int losses = 0;
+  int gkMatches = 0;
 
   _Acc(this.sessionId);
 }
@@ -54,6 +60,9 @@ bool _inTeam(dynamic field, dynamic gk, String id) {
   if (field is! List) return false;
   return field.any((p) => playerIdFromObject(p) == id);
 }
+
+bool _isGk(dynamic gk, String id) =>
+    gk != null && playerIdFromObject(gk) == id;
 
 int _score(dynamic v) => v is num ? v.toInt() : 0;
 
@@ -105,7 +114,11 @@ List<PlayerSessionSummary> summarizePlayerSessions(
 
     final int scoreRed = _score(match['scoreRed']);
     final int scoreWhite = _score(match['scoreWhite']);
-    if (scoreRed == scoreWhite) {
+    final bool playedAsGk = _isGk(players['gk_red'], playerId) ||
+        _isGk(players['gk_white'], playerId);
+    if (playedAsGk) {
+      acc.gkMatches++;
+    } else if (scoreRed == scoreWhite) {
       acc.draws++;
     } else if ((inRed && scoreRed > scoreWhite) ||
         (inWhite && scoreWhite > scoreRed)) {
@@ -145,6 +158,7 @@ List<PlayerSessionSummary> summarizePlayerSessions(
         wins: e.value.wins,
         draws: e.value.draws,
         losses: e.value.losses,
+        gkMatches: e.value.gkMatches,
       ),
   ];
 }

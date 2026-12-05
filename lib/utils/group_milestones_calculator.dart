@@ -82,7 +82,8 @@ List<MilestoneUpdate> computeGroupMilestones({
 
       // Jogos no total
       final prevTotalGames = totalGames[pid] ?? 0;
-      final newTotalGames = prevTotalGames + 1;
+      // Jogo de goleiro é contado à parte (não entra em "jogos").
+      final newTotalGames = isGk ? prevTotalGames : prevTotalGames + 1;
       totalGames[pid] = newTotalGames;
       _checkThreshold(
         prev: prevTotalGames,
@@ -108,7 +109,7 @@ List<MilestoneUpdate> computeGroupMilestones({
       // Jogos na temporada
       if (inSeason) {
         final prevSeasonGames = seasonGames[pid] ?? 0;
-        final newSeasonGames = prevSeasonGames + 1;
+        final newSeasonGames = isGk ? prevSeasonGames : prevSeasonGames + 1;
         seasonGames[pid] = newSeasonGames;
         _checkThreshold(
           prev: prevSeasonGames,
@@ -134,7 +135,7 @@ List<MilestoneUpdate> computeGroupMilestones({
 
       // Vitórias
       final bool won = isRed ? redWon : whiteWon;
-      if (won) {
+      if (won && !isGk) {
         final prevWins = totalWins[pid] ?? 0;
         final newWins = prevWins + 1;
         totalWins[pid] = newWins;

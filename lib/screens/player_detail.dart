@@ -684,15 +684,21 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
         },
       );
 
-      grouped[groupKey]!['games'] += 1;
+      // Jogo como goleiro não entra em "jogos" (fica à parte); gols e
+      // assistências contam sempre.
+      final bool iAmGk = playerIdFromObject(match['players']['gk_red']) == myId ||
+          playerIdFromObject(match['players']['gk_white']) == myId;
       grouped[groupKey]!['goals_conceded'] += conceded;
 
-      if (myTeamResult == 1)
-        grouped[groupKey]!['wins'] += 1;
-      else if (myTeamResult == -1)
-        grouped[groupKey]!['losses'] += 1;
-      else
-        grouped[groupKey]!['draws'] += 1;
+      if (!iAmGk) {
+        grouped[groupKey]!['games'] += 1;
+        if (myTeamResult == 1)
+          grouped[groupKey]!['wins'] += 1;
+        else if (myTeamResult == -1)
+          grouped[groupKey]!['losses'] += 1;
+        else
+          grouped[groupKey]!['draws'] += 1;
+      }
 
       int g = 0, a = 0, og = 0, yc = 0, rc = 0;
       if (match['events'] != null) {
