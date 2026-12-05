@@ -219,7 +219,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
   }
 
-  Future<void> _promptPasswordForEdit(int matchIndex, Map<String, dynamic> matchData) async {
+  Future<void> _promptPasswordForEdit(HistoryMatch match) async {
     if (!_canAdminister) return;
     final confirmed = await confirmAdminAction(context, motivo: 'editar partida');
     if (!confirmed || !mounted) return;
@@ -229,9 +229,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
       MaterialPageRoute(
         builder: (context) => EditMatchScreen(
           tournamentId: widget.tournamentId,
-          matchIndex: matchIndex,
-          matchData: matchData,
           groupId: widget.groupId,
+          match: match,
         ),
       ),
     );
@@ -335,13 +334,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
               final legacyIndex = history.indexWhere((m) => m['id'] == v.id);
               return HistoryMatchCard(
                 match: v,
-                showAdminActions: _canAdminister && legacyIndex >= 0,
-                onEdit: legacyIndex < 0
-                    ? null
-                    : () => _promptPasswordForEdit(
-                          legacyIndex,
-                          Map<String, dynamic>.from(history[legacyIndex]),
-                        ),
+                showAdminActions: _canAdminister,
+                onEdit: () => _promptPasswordForEdit(v),
                 onLongPress: !_canAdminister || legacyIndex < 0
                     ? null
                     : () => _showDebugInfo(history[legacyIndex]),

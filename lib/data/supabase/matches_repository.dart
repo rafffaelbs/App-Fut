@@ -355,13 +355,27 @@ class SupabaseMatchesRepository implements MatchesRepository {
     required int teamAScore,
     required int teamBScore,
     required List<MatchEventModel> events,
+    List<MatchLineupModel>? lineups,
   }) async {
+    // Ordem pensada para uma falha no meio NÃO apagar dados: primeiro entra o
+    // que é novo, por último sai o que é antigo.
+    if (lineups != null) {
+      await _syncLineups(matchId, lineups);
+    }
+
     await _client
         .from("matches")
         .update({"score_red": teamAScore, "score_white": teamBScore})
         .eq("id", matchId);
 
-    await _client.from("match_events").delete().eq("match_id", matchId);
+    final oldEvents = await _client
+        .from("match_events")
+        .select("id")
+        .eq("match_id", matchId);
+    final oldIds = [
+      for (final row in (oldEvents as List))
+        if (row is Map && row["id"] != null) row["id"],
+    ];
 
     if (events.isNotEmpty) {
       final eventsBatch = events.map((ev) {
@@ -372,6 +386,10 @@ class SupabaseMatchesRepository implements MatchesRepository {
       await _client.from("match_events").insert(eventsBatch);
     }
 
+    if (oldIds.isNotEmpty) {
+      await _client.from("match_events").delete().inFilter("id", oldIds);
+    }
+
     final matchesResp = await _client
         .from("matches")
         .select("*, match_lineups(*, players(*)), match_events(*)")
@@ -379,6 +397,63 @@ class SupabaseMatchesRepository implements MatchesRepository {
         .single();
 
     return MatchModel.fromMap(Map<String, dynamic>.from(matchesResp));
+  }
+
+  /// Faz a escalação do banco ficar igual a [lineups], mexendo só no que mudou:
+  /// insere quem entrou, atualiza time/goleiro de quem ficou e, por último,
+  /// remove quem saiu.
+  Future<void> _syncLineups(
+    String matchId,
+    List<MatchLineupModel> lineups,
+  ) async {
+    final existingRows = await _client
+        .from("match_lineups")
+        .select("id, player_id, team, is_goalkeeper")
+        .eq("match_id", matchId);
+    final existing = <String, Map<String, dynamic>>{
+      for (final row in (existingRows as List))
+        if (row is Map) row["player_id"].toString(): Map<String, dynamic>.from(row),
+    };
+    final wanted = <String, MatchLineupModel>{
+      for (final l in lineups)
+        if (l.playerId.isNotEmpty) l.playerId: l,
+    };
+
+    final toInsert = [
+      for (final e in wanted.entries)
+        if (!existing.containsKey(e.key))
+          {
+            ...e.value.toMap(includeId: false),
+            "match_id": matchId,
+          },
+    ];
+    if (toInsert.isNotEmpty) {
+      await _client.from("match_lineups").insert(toInsert);
+    }
+
+    for (final e in wanted.entries) {
+      final row = existing[e.key];
+      if (row == null) continue;
+      final newTeam = e.value.isTeamA ? "red" : "white";
+      final oldTeam = (row["team"] ?? "").toString().toLowerCase();
+      final oldIsRed = oldTeam == "red" || oldTeam == "vermelho" || oldTeam == "team a";
+      final teamChanged = (newTeam == "red") != oldIsRed;
+      final gkChanged = (row["is_goalkeeper"] == true) != e.value.isGoalkeeper;
+      if (teamChanged || gkChanged) {
+        await _client
+            .from("match_lineups")
+            .update({"team": newTeam, "is_goalkeeper": e.value.isGoalkeeper})
+            .eq("id", row["id"]);
+      }
+    }
+
+    final removedIds = [
+      for (final e in existing.entries)
+        if (!wanted.containsKey(e.key)) e.value["id"],
+    ];
+    if (removedIds.isNotEmpty) {
+      await _client.from("match_lineups").delete().inFilter("id", removedIds);
+    }
   }
 
   Future<void> deleteMatch(String matchId) async {

@@ -1,5 +1,6 @@
 import '../../../domain/repositories/matches_repository.dart';
 import '../../../models/match_event_model.dart';
+import '../../../models/match_lineup_model.dart';
 import '../../../models/match_model.dart';
 import 'snapshot_source.dart';
 
@@ -41,6 +42,7 @@ class TokenMatchesRepository implements MatchesRepository {
     required int teamAScore,
     required int teamBScore,
     required List<MatchEventModel> events,
+    List<MatchLineupModel>? lineups,
   }) {
     throw UnsupportedError('Site somente leitura');
   }

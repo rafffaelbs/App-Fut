@@ -18,6 +18,7 @@ import 'package:app_do_fut/domain/services/permission_service.dart';
 import 'package:app_do_fut/models/group_member_model.dart';
 import 'package:app_do_fut/models/group_model.dart';
 import 'package:app_do_fut/models/match_event_model.dart';
+import 'package:app_do_fut/models/match_lineup_model.dart';
 import 'package:app_do_fut/models/match_model.dart';
 import 'package:app_do_fut/models/player_badge_model.dart';
 import 'package:app_do_fut/models/player_model.dart';
@@ -350,7 +351,7 @@ class StubMatchesRepository implements MatchesRepository {
   Future<void> savePendingMatch({required String matchId, required Map<String, dynamic> match, required List<Map<String, dynamic>> lineups, required List<Map<String, dynamic>> events, bool isRetry = false}) async {}
 
   @override
-  Future<MatchModel> updatePartialMatch({required String matchId, required int teamAScore, required int teamBScore, required List<MatchEventModel> events}) async => throw UnimplementedError();
+  Future<MatchModel> updatePartialMatch({required String matchId, required int teamAScore, required int teamBScore, required List<MatchEventModel> events, List<MatchLineupModel>? lineups}) async => throw UnimplementedError();
 }
 
 class StubSessionArrivalsRepository implements SessionArrivalsRepository {
