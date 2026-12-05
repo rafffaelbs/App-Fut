@@ -17,6 +17,8 @@ import '../utils/team_balancer.dart';
 import '../utils/roster_utils.dart';
 import '../utils/stats_calculator.dart';
 import '../services/group_bootstrap.dart';
+import '../services/team_style_manager.dart';
+import '../models/team_style.dart';
 import 'package:uuid/uuid.dart';
 import 'package:app_do_fut/app/app_services.dart';
 import '../models/session_model.dart';
@@ -1245,9 +1247,9 @@ class _MatchScreenState extends State<MatchScreen>
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        '🔴 Vermelho ${s.meanA.toStringAsFixed(1)}  (${s.eliteA} elite${s.eliteA == 1 ? '' : 's'})',
-                        style: const TextStyle(
-                          color: Colors.redAccent,
+                        '${_ls.dot} ${_ls.shortLabel} ${s.meanA.toStringAsFixed(1)}  (${s.eliteA} elite${s.eliteA == 1 ? '' : 's'})',
+                        style: TextStyle(
+                          color: _ls.accent,
                           fontWeight: FontWeight.bold,
                           fontSize: 12,
                         ),
@@ -1261,9 +1263,9 @@ class _MatchScreenState extends State<MatchScreen>
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        '⚪ Branco ${s.meanB.toStringAsFixed(1)}  (${s.eliteB} elite${s.eliteB == 1 ? '' : 's'})',
-                        style: const TextStyle(
-                          color: Colors.white,
+                        '${_rs.dot} ${_rs.shortLabel} ${s.meanB.toStringAsFixed(1)}  (${s.eliteB} elite${s.eliteB == 1 ? '' : 's'})',
+                        style: TextStyle(
+                          color: _rs.accent,
                           fontWeight: FontWeight.bold,
                           fontSize: 12,
                         ),
@@ -1852,8 +1854,8 @@ class _MatchScreenState extends State<MatchScreen>
           redScorers.add(
             Text(
               "⚽ ${ev['player']} (${ev['time']})",
-              style: const TextStyle(
-                color: Colors.redAccent,
+              style: TextStyle(
+                color: _ls.accent,
                 fontSize: 13,
                 fontWeight: FontWeight.bold,
               ),
@@ -1863,8 +1865,8 @@ class _MatchScreenState extends State<MatchScreen>
           whiteScorers.add(
             Text(
               "⚽ ${ev['player']} (${ev['time']})",
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: _rs.accent,
                 fontSize: 13,
                 fontWeight: FontWeight.bold,
               ),
@@ -1875,8 +1877,8 @@ class _MatchScreenState extends State<MatchScreen>
           whiteScorers.add(
             Text(
               "⚽ ${ev['player']} (GC) (${ev['time']})",
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: _rs.accent,
                 fontSize: 13,
                 fontStyle: FontStyle.italic,
               ),
@@ -1886,8 +1888,8 @@ class _MatchScreenState extends State<MatchScreen>
           redScorers.add(
             Text(
               "⚽ ${ev['player']} (GC) (${ev['time']})",
-              style: const TextStyle(
-                color: Colors.redAccent,
+              style: TextStyle(
+                color: _ls.accent,
                 fontSize: 13,
                 fontStyle: FontStyle.italic,
               ),
@@ -2274,12 +2276,12 @@ class _MatchScreenState extends State<MatchScreen>
                     ),
                     child: Column(
                       children: [
-                        const Padding(
-                          padding: EdgeInsets.only(top: 12.0, bottom: 8.0),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12.0, bottom: 8.0),
                           child: Text(
-                            "Linha Vermelho",
+                            "Linha ${_ls.shortLabel}",
                             style: TextStyle(
-                              color: Colors.redAccent,
+                              color: _ls.accent,
                               fontWeight: FontWeight.bold,
                               fontSize: 12,
                             ),
@@ -2307,12 +2309,12 @@ class _MatchScreenState extends State<MatchScreen>
                 Expanded(
                   child: Column(
                     children: [
-                      const Padding(
-                        padding: EdgeInsets.only(top: 12.0, bottom: 8.0),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12.0, bottom: 8.0),
                         child: Text(
-                          "Linha Branco",
+                          "Linha ${_rs.shortLabel}",
                           style: TextStyle(
-                            color: Colors.white70,
+                            color: _rs.accent,
                             fontWeight: FontWeight.bold,
                             fontSize: 12,
                           ),
@@ -2453,10 +2455,16 @@ class _MatchScreenState extends State<MatchScreen>
     await prefs.setBool('show_tactical_pitch', value);
   }
 
+  // Aparência dos lados (cor/uniforme escolhidos nas Configurações).
+  // Por dentro, esquerda = 'Vermelho'/red e direita = 'Branco'/white.
+  TeamStyle get _ls => TeamStyleManager.instance.left;
+  TeamStyle get _rs => TeamStyleManager.instance.right;
+
   Widget _buildGkTile(bool isRed) {
     final gk = isRed ? activeGkRed : activeGkWhite;
-    final teamColor = isRed ? AppColors.redTeam : AppColors.whiteTeam;
-    final borderColor = isRed ? AppColors.redTeam.withValues(alpha: 0.4) : AppColors.borderSubtle;
+    final sideStyle = isRed ? _ls : _rs;
+    final teamColor = sideStyle.accent;
+    final borderColor = isRed ? sideStyle.accent.withValues(alpha: 0.4) : AppColors.borderSubtle;
 
     return Expanded(
       child: GestureDetector(
@@ -2660,9 +2668,9 @@ class _MatchScreenState extends State<MatchScreen>
               ]
             : [
                 ListTile(
-                  leading: const Icon(Icons.shield, color: Colors.redAccent),
-                  title: const Text(
-                    "Add Vermelho",
+                  leading: Icon(Icons.shield, color: _ls.accent),
+                  title: Text(
+                    "Add ${_ls.shortLabel}",
                     style: TextStyle(color: AppColors.textWhite),
                   ),
                   onTap: () {
@@ -2671,9 +2679,9 @@ class _MatchScreenState extends State<MatchScreen>
                   },
                 ),
                 ListTile(
-                  leading: const Icon(Icons.shield, color: Colors.white),
-                  title: const Text(
-                    "Add Branco",
+                  leading: Icon(Icons.shield, color: _rs.accent),
+                  title: Text(
+                    "Add ${_rs.shortLabel}",
                     style: TextStyle(color: AppColors.textWhite),
                   ),
                   onTap: () {
@@ -3587,13 +3595,13 @@ class _MatchScreenState extends State<MatchScreen>
 
     final optWhite = MatchExitAction(
       type: MatchExitType.removeWhite,
-      title: "Tirar o Time Branco",
+      title: "Tirar o ${_rs.fullLabel}",
       badgeText: isTie
           ? "Ação Manual"
           : (redWon && !thresholdMet ? "Sugestão da Pelada" : "Ação Manual"),
-      description: "O Time Branco sai de campo e dá lugar aos próximos da fila.",
-      leavingSummary: "Time Branco (${whiteLeavers.length} jogadores)",
-      stayingSummary: "Time Vermelho continua em campo",
+      description: "O ${_rs.fullLabel} sai de campo e dá lugar aos próximos da fila.",
+      leavingSummary: "${_rs.fullLabel} (${whiteLeavers.length} jogadores)",
+      stayingSummary: "${_ls.fullLabel} continua em campo",
       leavers: whiteLeavers,
       entering: planWhite.entering,
       balanceNote: _balanceNote(planWhite),
@@ -3602,13 +3610,13 @@ class _MatchScreenState extends State<MatchScreen>
 
     final optRed = MatchExitAction(
       type: MatchExitType.removeRed,
-      title: "Tirar o Time Vermelho",
+      title: "Tirar o ${_ls.fullLabel}",
       badgeText: isTie
           ? "Ação Manual"
           : (!redWon && !thresholdMet ? "Sugestão da Pelada" : "Ação Manual"),
-      description: "O Time Vermelho sai de campo e dá lugar aos próximos da fila.",
-      leavingSummary: "Time Vermelho (${redLeavers.length} jogadores)",
-      stayingSummary: "Time Branco continua em campo",
+      description: "O ${_ls.fullLabel} sai de campo e dá lugar aos próximos da fila.",
+      leavingSummary: "${_ls.fullLabel} (${redLeavers.length} jogadores)",
+      stayingSummary: "${_rs.fullLabel} continua em campo",
       leavers: redLeavers,
       entering: planRed.entering,
       balanceNote: _balanceNote(planRed),
@@ -3624,7 +3632,7 @@ class _MatchScreenState extends State<MatchScreen>
               ? "Regra de Vitórias"
               : "Ação Manual"),
       description: "Ambos os times saem de campo e 2 novos times da fila entram.",
-      leavingSummary: "Time Vermelho e Time Branco",
+      leavingSummary: "${_ls.fullLabel} e ${_rs.fullLabel}",
       stayingSummary: "Nenhum time continua em campo",
       leavers: bothLeavers,
       entering: planBoth.entering,
@@ -3643,7 +3651,7 @@ class _MatchScreenState extends State<MatchScreen>
       type: MatchExitType.splitWinner,
       title: isTie
           ? "Dividir um dos Times"
-          : "Dividir o Time Vencedor (${redWon ? 'Vermelho' : 'Branco'})",
+          : "Dividir o Time Vencedor (${(redWon ? _ls : _rs).shortLabel})",
       badgeText: thresholdMet && streakAction == 'split'
           ? "Regra de Vitórias"
           : "Ação Manual",
@@ -3652,10 +3660,10 @@ class _MatchScreenState extends State<MatchScreen>
           : "O time vencedor é dividido entre os dois lados e a fila completa, tudo equilibrado por força.",
       leavingSummary: isTie
           ? "Time perdedor a definir"
-          : (redWon ? "Time Branco" : "Time Vermelho"),
+          : (redWon ? _rs.fullLabel : _ls.fullLabel),
       stayingSummary: isTie
           ? "Time escolhido é dividido"
-          : "Time vencedor (${redWon ? 'Vermelho' : 'Branco'}) é dividido",
+          : "Time vencedor (${(redWon ? _ls : _rs).shortLabel}) é dividido",
       leavers: losers,
       entering: enteringForSplit,
       splitWinners: winners,
@@ -3773,8 +3781,8 @@ class _MatchScreenState extends State<MatchScreen>
     final ev = plan.evaluation;
     if (ev == null) return null;
     return 'diferença de força ≈ ${ev.diff.toStringAsFixed(1)} pt '
-        '(Vermelho ${ev.meanA.toStringAsFixed(1)} x '
-        'Branco ${ev.meanB.toStringAsFixed(1)})';
+        '(${_ls.shortLabel} ${ev.meanA.toStringAsFixed(1)} x '
+        '${_rs.shortLabel} ${ev.meanB.toStringAsFixed(1)})';
   }
 
   String? _queueNote(_EnteringPlan plan) {
@@ -3931,7 +3939,7 @@ class _MatchScreenState extends State<MatchScreen>
         dateFormatted = '$day/$month às $hour:$minute - ';
       }
     }
-    return '${dateFormatted}Vermelho $scoreRed x $scoreWhite Branco';
+    return '$dateFormatted${_ls.shortLabel} $scoreRed x $scoreWhite ${_rs.shortLabel}';
   }
 
   String _formatOutboxErrorMessage(String? code, String? rawMsg) {
@@ -4182,9 +4190,9 @@ class _MatchScreenState extends State<MatchScreen>
         ),
         actions: [
           TextButton(
-            child: const Text(
-              "Vermelho",
-              style: TextStyle(color: Colors.redAccent),
+            child: Text(
+              _ls.shortLabel,
+              style: TextStyle(color: _ls.accent),
             ),
             onPressed: () {
               Navigator.pop(ctx);
@@ -4192,7 +4200,7 @@ class _MatchScreenState extends State<MatchScreen>
             },
           ),
           TextButton(
-            child: const Text("Branco", style: TextStyle(color: Colors.white)),
+            child: Text(_rs.shortLabel, style: TextStyle(color: _rs.accent)),
             onPressed: () {
               Navigator.pop(ctx);
               _splitWinner(List.from(teamWhite), List.from(teamRed));

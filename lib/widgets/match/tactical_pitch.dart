@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
+import '../../services/team_style_manager.dart';
 import '../../utils/overall_calculator.dart';
 import '../../utils/pitch_layout.dart';
 import '../../utils/player_identity.dart';
@@ -281,8 +282,9 @@ class _TacticalPitchState extends State<TacticalPitch> {
 
   Widget _teamBand(Size size, {required bool isRed}) {
     final hidden = _focus == (isRed ? PitchFocus.white : PitchFocus.red);
-    final color = isRed ? AppColors.redTeam : AppColors.whiteTeam;
-    final textColor = isRed ? AppColors.textWhite : AppColors.deepBlue;
+    final style = TeamStyleManager.instance.bySide(isLeft: isRed);
+    final color = style.color;
+    final textColor = style.onColor;
     final focused = _focus == (isRed ? PitchFocus.red : PitchFocus.white);
 
     final badge = AnimatedOpacity(
@@ -301,7 +303,7 @@ class _TacticalPitchState extends State<TacticalPitch> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                isRed ? 'TIME VERMELHO' : 'TIME BRANCO',
+                style.fullLabel.toUpperCase(),
                 style: TextStyle(
                   color: textColor,
                   fontSize: 10,
@@ -510,7 +512,7 @@ class _PitchCardState extends State<_PitchCard> {
 
   Widget _empty() {
     final color = widget.isGk
-        ? (widget.isRed ? AppColors.redTeam : AppColors.whiteTeam)
+        ? TeamStyleManager.instance.bySide(isLeft: widget.isRed).color
         : AppColors.textDim;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -548,7 +550,7 @@ class _PitchCardState extends State<_PitchCard> {
     final community = player['community'] is CommunityAttributes
         ? player['community'] as CommunityAttributes
         : CommunityAttributes.fromMap(player);
-    final teamColor = widget.isRed ? AppColors.redTeam : AppColors.whiteTeam;
+    final teamColor = TeamStyleManager.instance.bySide(isLeft: widget.isRed).color;
     final pid = playerIdFromObject(player);
 
     Widget card = FittedBox(

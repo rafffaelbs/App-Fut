@@ -1,3 +1,4 @@
+import '../../services/team_style_manager.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1124,9 +1125,9 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
                     style: const TextStyle(color: Colors.white70, fontSize: 12),
                   ),
                   Text(
-                    isTeamRed ? 'Time Vermelho' : 'Time Branco',
+                    TeamStyleManager.instance.styleOf(isTeamRed ? 'red' : 'white').fullLabel,
                     style: TextStyle(
-                      color: isTeamRed ? Colors.redAccent : Colors.white60,
+                      color: TeamStyleManager.instance.styleOf(isTeamRed ? 'red' : 'white').accent,
                       fontSize: 10,
                     ),
                   ),

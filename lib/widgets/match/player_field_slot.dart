@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
+import '../../services/team_style_manager.dart';
 import '../../utils/overall_calculator.dart';
 import '../shared/player_name_text.dart';
 
@@ -18,6 +19,7 @@ class PlayerFieldSlot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasPlayer = player != null;
+    final teamColor = TeamStyleManager.instance.bySide(isLeft: isRed).color;
     final iconPath = hasPlayer ? player!['icon'] as String? : null;
     final rating = hasPlayer ? playerOverallOf(player!) : 0.0;
 
@@ -34,7 +36,7 @@ class PlayerFieldSlot extends StatelessWidget {
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
             color: hasPlayer
-                ? (isRed ? AppColors.redTeam.withValues(alpha: 0.5) : Colors.white24)
+                ? teamColor.withValues(alpha: isRed ? 0.5 : 0.35)
                 : Colors.white12,
             style: hasPlayer ? BorderStyle.solid : BorderStyle.none,
           ),
@@ -45,7 +47,7 @@ class PlayerFieldSlot extends StatelessWidget {
             CircleAvatar(
               radius: 18,
               backgroundColor: hasPlayer
-                  ? (isRed ? AppColors.redTeam.withValues(alpha: 0.25) : Colors.white12)
+                  ? teamColor.withValues(alpha: isRed ? 0.25 : 0.15)
                   : Colors.black12,
               backgroundImage: iconPath != null ? AssetImage(iconPath) : null,
               child: !hasPlayer
@@ -53,7 +55,7 @@ class PlayerFieldSlot extends StatelessWidget {
                   : (iconPath == null
                         ? Icon(
                             Icons.person,
-                            color: isRed ? AppColors.redTeam : Colors.white,
+                            color: isRed ? teamColor : Colors.white,
                           )
                         : null),
             ),

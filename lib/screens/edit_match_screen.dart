@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:app_do_fut/app/app_services.dart';
+import '../services/team_style_manager.dart';
 import '../constants/app_colors.dart';
 import '../models/player_model.dart';
 import '../services/avatar_style_manager.dart';
@@ -54,9 +55,8 @@ class _EditMatchScreenState extends State<EditMatchScreen> {
     }
   }
 
-  Color _teamColor(String t) =>
-      t == 'white' ? AppColors.whiteTeam : AppColors.redTeam;
-  String _teamName(String t) => t == 'white' ? 'Branco' : 'Vermelho';
+  Color _teamColor(String t) => TeamStyleManager.instance.styleOf(t).accent;
+  String _teamName(String t) => TeamStyleManager.instance.styleOf(t).shortLabel;
 
   String _nameOf(String id) =>
       _s.byId(id)?.name ??
@@ -845,7 +845,7 @@ class _EventSheetState extends State<_EventSheet> {
     super.dispose();
   }
 
-  Color _c(String t) => t == 'white' ? AppColors.whiteTeam : AppColors.redTeam;
+  Color _c(String t) => TeamStyleManager.instance.styleOf(t).accent;
 
   Widget _playerChips({
     required String? selected,

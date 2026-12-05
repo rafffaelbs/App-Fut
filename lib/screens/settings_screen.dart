@@ -4,6 +4,9 @@ import '../constants/app_colors.dart';
 import '../utils/constants.dart';
 import 'package:app_do_fut/app/app_services.dart';
 import '../services/avatar_style_manager.dart';
+import '../services/team_style_manager.dart';
+import '../models/team_style.dart';
+import '../widgets/shared/team_kit_icon.dart';
 import 'manage_badges_screen.dart';
 import 'admin_debug_screen.dart';
 import 'manage_members_screen.dart';
@@ -731,8 +734,229 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   },
                 ),
                 _buildPitchDisplayFormatCard(),
+                _buildSectionHeader('Uniformes dos Times'),
+                _buildTeamStyleCard(),
               ],
             ),
+    );
+  }
+
+  // ───────────── Uniformes dos times (cor + camisa/colete/sem camisa) ─────────────
+
+  Widget _buildTeamStyleCard() {
+    final mgr = TeamStyleManager.instance;
+    return ListenableBuilder(
+      listenable: mgr,
+      builder: (context, _) {
+        final left = mgr.left;
+        final right = mgr.right;
+        return Container(
+          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.headerBlue,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.borderSubtle),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Escolha a cor e o uniforme de cada lado. Vale para a partida, '
+                'o histórico e as estatísticas deste aparelho. Os dados salvos '
+                'não mudam, só como aparecem.',
+                style: TextStyle(color: AppColors.textDim, fontSize: 12),
+              ),
+              const SizedBox(height: 14),
+              _teamStylePreview(left, right),
+              if (left.sameLookAs(right)) ...[
+                const SizedBox(height: 10),
+                Row(
+                  children: const [
+                    Icon(Icons.warning_amber_rounded,
+                        color: AppColors.warning, size: 16),
+                    SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Os dois lados estão iguais. Mude um deles para '
+                        'conseguir diferenciar.',
+                        style:
+                            TextStyle(color: AppColors.warning, fontSize: 12),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 14),
+              const Divider(color: AppColors.borderSubtle, height: 1),
+              const SizedBox(height: 12),
+              _teamStyleEditor('Lado esquerdo', left, mgr.setLeft),
+              const SizedBox(height: 14),
+              _teamStyleEditor('Lado direito', right, mgr.setRight),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: mgr.swapSides,
+                    icon: const Icon(Icons.swap_horiz, size: 18),
+                    label: const Text('Inverter lados'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.accentBlue,
+                      side: const BorderSide(color: AppColors.accentBlue),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: mgr.resetToDefault,
+                    child: const Text('Restaurar padrão',
+                        style: TextStyle(color: AppColors.textDim)),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _teamStylePreview(TeamStyle left, TeamStyle right) {
+    Widget side(TeamStyle s, {required bool alignLeft}) {
+      final label = Flexible(
+        child: Text(
+          s.fullLabel,
+          maxLines: 2,
+          textAlign: alignLeft ? TextAlign.left : TextAlign.right,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: AppColors.textWhite,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      );
+      final icon = TeamKitIcon(style: s, size: 36);
+      return Expanded(
+        child: Row(
+          mainAxisAlignment:
+              alignLeft ? MainAxisAlignment.start : MainAxisAlignment.end,
+          children: alignLeft
+              ? [icon, const SizedBox(width: 8), label]
+              : [label, const SizedBox(width: 8), icon],
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.deepBlue,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          side(left, alignLeft: true),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 8),
+            child: Text('x',
+                style: TextStyle(color: AppColors.textDim, fontSize: 14)),
+          ),
+          side(right, alignLeft: false),
+        ],
+      ),
+    );
+  }
+
+  Widget _teamStyleEditor(
+    String title,
+    TeamStyle current,
+    Future<void> Function(TeamStyle) onChanged,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            color: AppColors.textWhite,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final kit in TeamKit.values)
+              ChoiceChip(
+                key: ValueKey('kit_${title}_${kit.id}'),
+                label: Text(kit.label, style: const TextStyle(fontSize: 12)),
+                selected: current.kit == kit,
+                selectedColor: AppColors.accentBlue,
+                backgroundColor: AppColors.deepBlue,
+                labelStyle: TextStyle(
+                  color: current.kit == kit ? Colors.white : AppColors.textDim,
+                ),
+                onSelected: (_) => onChanged(TeamStyle(kit, current.teamColor)),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Opacity(
+          opacity: current.kit.usesColor ? 1 : 0.35,
+          child: IgnorePointer(
+            ignoring: !current.kit.usesColor,
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                for (final c in TeamColor.values)
+                  Tooltip(
+                    message: c.label,
+                    child: GestureDetector(
+                      key: ValueKey('color_${title}_${c.name}'),
+                      onTap: () => onChanged(TeamStyle(current.kit, c)),
+                      child: Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: c.color,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: current.teamColor == c
+                                ? AppColors.accentBlue
+                                : AppColors.whiteTeamBorder
+                                    .withValues(alpha: 0.5),
+                            width: current.teamColor == c ? 3 : 1,
+                          ),
+                        ),
+                        child: current.teamColor == c && current.kit.usesColor
+                            ? Icon(
+                                Icons.check,
+                                size: 16,
+                                color: c.color.computeLuminance() > 0.55
+                                    ? const Color(0xff0f172a)
+                                    : Colors.white,
+                              )
+                            : null,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        if (!current.kit.usesColor)
+          const Padding(
+            padding: EdgeInsets.only(top: 4),
+            child: Text(
+              'Este uniforme não usa cor.',
+              style: TextStyle(color: AppColors.textDim, fontSize: 11),
+            ),
+          ),
+      ],
     );
   }
 

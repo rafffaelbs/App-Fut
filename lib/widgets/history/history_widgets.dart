@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../constants/app_colors.dart';
 import '../../services/avatar_style_manager.dart';
+import '../../services/team_style_manager.dart';
 import '../../utils/history_match_view.dart';
 import '../shared/ranking_player_bits.dart';
 
-Color _teamColor(String team) =>
-    team == 'white' ? AppColors.whiteTeam : AppColors.redTeam;
+Color _teamColor(String team) => TeamStyleManager.instance.styleOf(team).accent;
 
-String _teamLabel(String team) => team == 'white' ? 'Branco' : 'Vermelho';
+String _teamLabel(String team) =>
+    TeamStyleManager.instance.styleOf(team).shortLabel;
 
 /// Resumo da pelada no topo do histórico.
 class HistorySummaryCard extends StatelessWidget {
@@ -31,11 +32,11 @@ class HistorySummaryCard extends StatelessWidget {
             children: [
               _stat('${summary.games}', summary.games == 1 ? 'jogo' : 'jogos'),
               _stat('${summary.goals}', 'gols'),
-              _stat('${summary.redWins}', 'vit. Vermelho',
-                  color: AppColors.redTeam),
+              _stat('${summary.redWins}', 'vit. ${_teamLabel('red')}',
+                  color: _teamColor('red')),
               _stat('${summary.draws}', 'empates'),
-              _stat('${summary.whiteWins}', 'vit. Branco',
-                  color: AppColors.whiteTeam),
+              _stat('${summary.whiteWins}', 'vit. ${_teamLabel('white')}',
+                  color: _teamColor('white')),
             ],
           ),
           if (summary.topScorer != null || summary.topAssister != null) ...[
@@ -286,9 +287,9 @@ class _HistoryMatchCardState extends State<HistoryMatchCard> {
         decoration: BoxDecoration(
           color: _teamColor(team),
           shape: BoxShape.circle,
-          border: team == 'white'
-              ? Border.all(color: AppColors.whiteTeamBorder)
-              : null,
+          border: Border.all(
+              color: TeamStyleManager.instance.styleOf(team).outline,
+              width: 1),
         ),
       );
 

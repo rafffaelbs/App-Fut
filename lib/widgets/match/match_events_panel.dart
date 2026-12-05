@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
 import '../../theme/app_theme.dart';
+import '../../services/team_style_manager.dart';
+import '../shared/team_kit_icon.dart';
 
 /// Timeline da partida em "peek": uma faixa de 56dp com o último evento
 /// embaixo do campo; arrastar para cima (ou tocar) abre a lista completa.
@@ -88,7 +90,7 @@ class _EventRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final type = event['type']?.toString() ?? '';
-    final isRed = event['team'] == 'Vermelho';
+    final teamStyle = TeamStyleManager.instance.styleOf(event['team']?.toString());
     final icon = _iconFor(type);
     final color = _colorFor(type);
     final assist = event['assist']?.toString();
@@ -148,17 +150,25 @@ class _EventRow extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: (isRed ? AppColors.redTeam : AppColors.whiteTeam)
-                    .withValues(alpha: 0.15),
+                color: teamStyle.color.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: Text(
-                isRed ? 'VER' : 'BRA',
-                style: TextStyle(
-                  color: isRed ? AppColors.redTeam : AppColors.textWhite,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TeamKitIcon(style: teamStyle, size: 13),
+                  const SizedBox(width: 4),
+                  Text(
+                    teamStyle.abbr,
+                    style: TextStyle(
+                      color: teamStyle.color.computeLuminance() < 0.12
+                          ? AppColors.textWhite
+                          : teamStyle.color,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],

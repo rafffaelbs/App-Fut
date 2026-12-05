@@ -3,7 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../constants/app_colors.dart';
+import '../../models/team_style.dart';
 import '../../theme/app_theme.dart';
+import '../../services/team_style_manager.dart';
+import '../shared/team_kit_icon.dart';
 
 /// Header da partida estilo SofaScore: 72dp fixos, três colunas
 /// (Time A · tempo + play/pause · Time B).
@@ -72,6 +75,9 @@ class _MatchScoreboardState extends State<MatchScoreboard> {
 
   @override
   Widget build(BuildContext context) {
+    final mgr = TeamStyleManager.instance;
+    final leftStyle = mgr.left;
+    final rightStyle = mgr.right;
     return Container(
       height: MatchScoreboard.height,
       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -83,8 +89,8 @@ class _MatchScoreboardState extends State<MatchScoreboard> {
         children: [
           Expanded(
             child: _team(
-              name: 'Time Vermelho',
-              asset: 'assets/images/vermelho.png',
+              name: leftStyle.fullLabel,
+              style: leftStyle,
               rating: widget.redTeamRating,
               isRed: true,
             ),
@@ -94,8 +100,8 @@ class _MatchScoreboardState extends State<MatchScoreboard> {
           _score(widget.scoreWhite, false),
           Expanded(
             child: _team(
-              name: 'Time Branco',
-              asset: 'assets/images/branco.png',
+              name: rightStyle.fullLabel,
+              style: rightStyle,
               rating: widget.whiteTeamRating,
               isRed: false,
             ),
@@ -107,20 +113,11 @@ class _MatchScoreboardState extends State<MatchScoreboard> {
 
   Widget _team({
     required String name,
-    required String asset,
+    required TeamStyle style,
     required double rating,
     required bool isRed,
   }) {
-    final logo = Image.asset(
-      asset,
-      width: 32,
-      height: 32,
-      errorBuilder: (_, _, _) => Icon(
-        Icons.checkroom,
-        size: 28,
-        color: isRed ? AppColors.redTeam : AppColors.whiteTeam,
-      ),
-    );
+    final logo = TeamKitIcon(style: style, size: 32);
     final info = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment:
