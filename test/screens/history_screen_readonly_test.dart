@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:app_do_fut/app/app_features.dart';
 import 'package:app_do_fut/models/match_model.dart';
 import 'package:app_do_fut/screens/history_screen.dart';
+import 'package:app_do_fut/widgets/history/history_widgets.dart';
 import '../helpers/test_app_services.dart';
 
 void main() {
@@ -44,15 +45,15 @@ void main() {
       await tester.pumpAndSettle();
 
       // Card da partida deve estar visível
-      expect(find.text('Vermelho '), findsOneWidget);
-      expect(find.text('2 x 1'), findsOneWidget);
+      expect(find.text('JOGO 1'), findsOneWidget);
+      expect(find.byType(HistoryMatchCard), findsOneWidget);
 
       // Nenhuma ação de edição deve aparecer
       expect(find.byIcon(Icons.delete_forever), findsNothing);
-      expect(find.byIcon(Icons.edit), findsNothing);
+      expect(find.byIcon(Icons.edit_outlined), findsNothing);
 
       // Executa long press no card
-      await tester.longPress(find.text('2 x 1'));
+      await tester.longPress(find.text('JOGO 1'));
       await tester.pumpAndSettle();
 
       // BottomSheet de debug não deve abrir
@@ -80,18 +81,18 @@ void main() {
       await tester.pumpAndSettle();
 
       // Card da partida deve estar visível
-      expect(find.text('Vermelho '), findsOneWidget);
-      expect(find.text('2 x 1'), findsOneWidget);
+      expect(find.text('JOGO 1'), findsOneWidget);
+      expect(find.byType(HistoryMatchCard), findsOneWidget);
 
       // Botão exportar continua visível para membros
       expect(find.byIcon(Icons.download), findsOneWidget);
 
       // Ações de alteração não aparecem
       expect(find.byIcon(Icons.delete_forever), findsNothing);
-      expect(find.byIcon(Icons.edit), findsNothing);
+      expect(find.byIcon(Icons.edit_outlined), findsNothing);
 
       // Executa long press no card: não abre debug
-      await tester.longPress(find.text('2 x 1'));
+      await tester.longPress(find.text('JOGO 1'));
       await tester.pumpAndSettle();
 
       expect(find.text('match_id'), findsNothing);
@@ -118,16 +119,16 @@ void main() {
       await tester.pumpAndSettle();
 
       // Card da partida deve estar visível
-      expect(find.text('Vermelho '), findsOneWidget);
-      expect(find.text('2 x 1'), findsOneWidget);
+      expect(find.text('JOGO 1'), findsOneWidget);
+      expect(find.byType(HistoryMatchCard), findsOneWidget);
 
       // Ações de alteração aparecem para o admin
       expect(find.byIcon(Icons.delete_forever), findsOneWidget);
-      expect(find.byIcon(Icons.edit), findsOneWidget);
+      expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
       expect(find.byIcon(Icons.download), findsOneWidget);
 
       // Executa long press no card
-      await tester.longPress(find.text('2 x 1'));
+      await tester.longPress(find.text('JOGO 1'));
       await tester.pumpAndSettle();
 
       // BottomSheet de debug deve abrir e mostrar os identificadores

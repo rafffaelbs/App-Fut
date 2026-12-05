@@ -5,7 +5,10 @@ import 'package:app_do_fut/screens/edit_match_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:app_do_fut/app/app_services.dart';
 import '../services/admin_action_gate.dart';
+import '../models/player_model.dart';
+import '../utils/history_match_view.dart';
 import '../utils/share_helper.dart';
+import '../widgets/history/history_widgets.dart';
 
 class HistoryScreen extends StatefulWidget {
   final String tournamentId;
@@ -51,7 +54,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
   }
 
-  Map<String, String> _idToName = {};
+  final Map<String, String> _idToName = {};
+  final Map<String, PlayerModel> _playersById = {};
+  List<HistoryMatch> _views = []; // cronológica: Jogo 1 primeiro
+  bool _newestFirst = true;
 
   /// Converts MatchModel into the dynamic map the UI already consumes.
   Map<String, dynamic> _toLegacyMatch(dynamic match) {
@@ -121,6 +127,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         final groupPlayers = await AppServices.instance.players.getPlayersByGroup(widget.groupId);
         for (final p in groupPlayers) {
           _idToName[p.id] = p.displayName;
+          _playersById[p.id] = p;
         }
       }
 
@@ -149,7 +156,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
         return dateB.compareTo(dateA);
       });
 
-      setState(() => history = mapped);
+      final views = HistoryViewBuilder.build(
+        matchList,
+        _playersById,
+        defaultDuration: defaultDuration,
+      );
+
+      setState(() {
+        history = mapped;
+        _views = views;
+      });
     } catch (e) {
       debugPrint('Error loading history: $e');
       setState(() {
@@ -234,6 +250,17 @@ class _HistoryScreenState extends State<HistoryScreen> {
         iconTheme: const IconThemeData(color: AppColors.textWhite),
         title: const Text("Histórico", style: TextStyle(color: AppColors.textWhite)),
         actions: [
+          if (_views.length > 1)
+            IconButton(
+              icon: Icon(
+                _newestFirst ? Icons.arrow_downward : Icons.arrow_upward,
+                color: AppColors.textWhite,
+              ),
+              tooltip: _newestFirst
+                  ? 'Mais recentes primeiro'
+                  : 'Primeiro jogo primeiro',
+              onPressed: () => setState(() => _newestFirst = !_newestFirst),
+            ),
           if (!kIsWeb)
             IconButton(
               icon: const Icon(Icons.download, color: Colors.greenAccent),
@@ -284,119 +311,45 @@ class _HistoryScreenState extends State<HistoryScreen> {
             )
           : history.isEmpty
           ? const Center(child: Text("Sem partidas.", style: TextStyle(color: Colors.white38)))
-          : ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: history.length,
-              itemBuilder: (context, index) {
-                final match = history[index];
-                final String duration = match['match_duration'] ?? 'N/A';
-                
-                // Extracting the player lists 
-                final List<dynamic> redTeam = match['players']?['red'] ?? [];
-                final List<dynamic> whiteTeam = match['players']?['white'] ?? [];
+          : _buildList(),
+    );
+  }
 
-                return GestureDetector(
-                  onLongPress: !_canAdminister
-                      ? null
-                      : () => _showDebugInfo(match),
-                  child: Card(
-                  color: AppColors.headerBlue,
-                  margin: const EdgeInsets.only(bottom: 12),
-                  child: ExpansionTile(
-                    iconColor: Colors.white,
-                    collapsedIconColor: Colors.white54,
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (_canAdminister)
-                          IconButton(
-                            icon: const Icon(Icons.edit, color: AppColors.accentBlue, size: 20),
-                            onPressed: () => _promptPasswordForEdit(index, match),
-                          ),
-                        const Icon(Icons.expand_more, color: Colors.white54),
-                      ],
-                    ),
-                    title: FittedBox( // O Segredo contra o Overflow!
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Text("Vermelho ", style: TextStyle(color: Colors.redAccent, fontSize: 16, fontWeight: FontWeight.bold)),
-                          Text(
-                            "${match['scoreRed']} x ${match['scoreWhite']}",
-                            style: const TextStyle(color: AppColors.textWhite, fontSize: 24, fontWeight: FontWeight.bold),
-                          ),
-                          const Text(" Branco", style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-                        ],
-                      ),
-                    ),
-                    subtitle: Padding(
-                      padding: const EdgeInsets.only(top: 4.0),
-                      child: Text("Duração: $duration", style: const TextStyle(color: Colors.white54, fontSize: 12)),
-                    ),
-                    children: [
-                      const Divider(color: Colors.white12),
-                      
-                      // --- NEW SECTION: MATCH LINEUP ---
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text("🔴 Time Vermelho", style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold, fontSize: 12)),
-                                  const SizedBox(height: 6),
-                                  ...redTeam.map((p) => Padding(
-                                    padding: const EdgeInsets.only(bottom: 2.0),
-                                    child: Text(p['name'] ?? 'Desconhecido', style: const TextStyle(color: Colors.white70, fontSize: 12)),
-                                  )),
-                                ],
-                              ),
-                            ),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  const Text("⚪ Time Branco", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
-                                  const SizedBox(height: 6),
-                                  ...whiteTeam.map((p) => Padding(
-                                    padding: const EdgeInsets.only(bottom: 2.0),
-                                    child: Text(p['name'] ?? 'Desconhecido', style: const TextStyle(color: Colors.white70, fontSize: 12)),
-                                  )),
-                                ],
-                              ),
-                            ),
-                          ],
+  Widget _buildList() {
+    final views = _newestFirst ? _views.reversed.toList() : _views;
+    final summary = HistoryViewBuilder.summarize(_views);
+    return RefreshIndicator(
+      onRefresh: _loadHistory,
+      color: AppColors.accentBlue,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: ListView.builder(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(16),
+            itemCount: views.length + 1,
+            itemBuilder: (context, index) {
+              if (index == 0) return HistorySummaryCard(summary: summary);
+              final v = views[index - 1];
+              final legacyIndex = history.indexWhere((m) => m['id'] == v.id);
+              return HistoryMatchCard(
+                match: v,
+                showAdminActions: _canAdminister && legacyIndex >= 0,
+                onEdit: legacyIndex < 0
+                    ? null
+                    : () => _promptPasswordForEdit(
+                          legacyIndex,
+                          Map<String, dynamic>.from(history[legacyIndex]),
                         ),
-                      ),
-                      
-                      const Divider(color: Colors.white12),
-                      
-                      // --- ORIGINAL SECTION: EVENTS (GOALS/CARDS) ---
-                      if (match['events'] != null && (match['events'] as List).isNotEmpty)
-                        ...((match['events'] as List).map((event) {
-                          return ListTile(
-                            dense: true,
-                            leading: _getEventIcon(event['type']),
-                            title: Text("${event['player']} (${event['team']})", style: const TextStyle(color: AppColors.textWhite)),
-                            subtitle: Text(_getEventDescription(event), style: const TextStyle(color: Colors.white54)),
-                            trailing: Text(event['time'] ?? '', style: const TextStyle(color: Colors.grey)),
-                          );
-                        }))
-                      else
-                        const Padding(
-                          padding: EdgeInsets.all(16.0),
-                          child: Text("Nenhum evento registrado.", style: TextStyle(color: Colors.grey)),
-                        ),
-                    ],
-                  ),
-                ));
-              },
-            ),
+                onLongPress: !_canAdminister || legacyIndex < 0
+                    ? null
+                    : () => _showDebugInfo(history[legacyIndex]),
+              );
+            },
+          ),
+        ),
+      ),
     );
   }
 
@@ -461,27 +414,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
         );
       },
     );
-  }
-
-  String _getEventDescription(Map<String, dynamic> event) {
-    if (event['type'] == 'goal') {
-      if (event['assist'] != null && event['assist'].toString().isNotEmpty) {
-        return "Gol (Assistência: ${event['assist']})";
-      }
-      return "Gol (Jogada Individual)";
-    }
-    if (event['type'] == 'own_goal') return "Gol Contra";
-    if (event['type'] == 'yellow_card') return "Cartão Amarelo";
-    if (event['type'] == 'red_card') return "Cartão Vermelho";
-    return "";
-  }
-
-  Widget _getEventIcon(String type) {
-    if (type == 'goal') return const Icon(Icons.sports_soccer, color: Colors.greenAccent, size: 18);
-    if (type == 'own_goal') return const Icon(Icons.error_outline, color: Colors.redAccent, size: 18);
-    if (type == 'yellow_card') return const Icon(Icons.style, color: Colors.yellow, size: 18);
-    if (type == 'red_card') return const Icon(Icons.style, color: Colors.red, size: 18);
-    return const Icon(Icons.circle, color: Colors.grey, size: 10);
   }
 }
 
