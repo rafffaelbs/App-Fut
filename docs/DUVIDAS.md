@@ -711,3 +711,9 @@ Resolvido em fix/players-cache
 ### 53. Avisos do `flutter analyze`
 - Em 15/11/2026: 263 itens, dos quais **14 são `warning`** e o resto `info` (inclui `tool/`). O BACKLOG antigo falava em "24 avisos (268 itens)"; vale o número novo. Limpeza no backlog (DUVIDAS #39 explica o comportamento das flags no CI).
 
+
+### 54. S1b: o que ficou de fora e o que conferir (feita em 03/12/2026, branch `fix/ghost-player-insert`)
+- **Jogador órfão:** se o insert em `group_members` falhar depois do insert em `players`, o jogador fica no banco com `creator_id` nulo, sem grupo (invisível). Isso já era assim antes; **não foi criado "desfazer"** (a tarefa manda só registrar).
+- **Plano B do elenco (`getPlayersByGroup`):** só mudou o ramo "consulta ok, mas elenco vazio" → agora devolve `[]`. O ramo de erro/rede **sem cache** continua caindo no `select()` sem filtro (como antes, para não mexer no comportamento offline). Com a policy nova (S1a) esse `select()` só devolveria os jogadores visíveis; avaliar se vale trocar por `[]` também.
+- **Teste que NÃO foi possível:** o cliente Supabase não é simulável nos testes atuais, então o ramo "elenco vazio → `[]` sem consulta sem filtro" e o "erro com cache" só estão cobertos por leitura do código e pelo teste manual. A ordem do `createGhostPlayer` está testada pela função pura `createGhostPlayerFlow`.
+- **Outros `.insert(...).select(...)` com `players` (grep em `lib/`):** `createPlayerWithUser` (`players_repository.dart`, grava `creator_id = userId`, fica legível, não muda) e `group_members_repository.dart:93` (conferir à mão na S1a se embute `players`). Nada além disso envolve a tabela `players`.

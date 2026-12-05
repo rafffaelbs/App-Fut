@@ -19,6 +19,22 @@ import '../../domain/repositories/action_logs_repository.dart';
 /// para leitura (ver migração 005_goal_audio_and_action_logs.sql).
 const String goalSoundsBucket = 'goal-sounds';
 
+/// Ordem das operações de criar jogador fantasma (S1b): insere o jogador SEM
+/// pedir a linha de volta (RETURNING), vincula ao grupo e só então lê por id.
+/// Assim funciona antes e depois da policy `players_select` mais restrita.
+Future<T> createGhostPlayerFlow<T>({
+  required Future<void> Function() insertPlayer,
+  required Future<void> Function() insertGroupMember,
+  required Future<T> Function() fetchPlayer,
+  required Future<void> Function() invalidateCache,
+}) async {
+  await insertPlayer();
+  await insertGroupMember();
+  final player = await fetchPlayer();
+  await invalidateCache();
+  return player;
+}
+
 /// Valida a permissão para atualizar dados/nome de um jogador:
 /// - Se o nome NÃO mudou em relação ao banco, permite a atualização sem checar permissões de renomeação.
 /// - Se o nome mudou:
@@ -125,6 +141,9 @@ class SupabasePlayersRepository implements PlayersRepository, PlayerAccountRepos
         await _cache.write(cacheKey, rawPlayers);
         return rawPlayers.map((m) => PlayerModel.fromMap(m)).toList();
       }
+      // Consulta ok, mas o grupo não tem elenco: devolve vazio. Nunca busca
+      // `players` sem filtro (misturava jogadores de outros grupos no cache).
+      return [];
     } catch (_) {
       // Network/query failure: fall back to the cache below instead of throwing.
       final cached = await _cache.read(cacheKey);
@@ -164,23 +183,25 @@ class SupabasePlayersRepository implements PlayersRepository, PlayerAccountRepos
       'name': name.trim(),
     };
 
-    final playerResp = await _client
-        .from('players')
-        .insert(insertPayload)
-        .select()
-        .single();
+    final playerId = insertPayload['id'] as String;
 
-    final player = PlayerModel.fromMap(Map<String, dynamic>.from(playerResp));
-
-    await _client.from('group_members').insert({
-      'group_id': groupId,
-      'player_id': player.id,
-      'role': 'member',
-    });
-
-    await _cache.invalidate('players:group:$groupId');
-
-    return player;
+    return createGhostPlayerFlow<PlayerModel>(
+      // Sem .select(): não pede a linha de volta (S1b).
+      insertPlayer: () => _client.from('players').insert(insertPayload),
+      insertGroupMember: () => _client.from('group_members').insert({
+        'group_id': groupId,
+        'player_id': playerId,
+        'role': 'member',
+      }),
+      fetchPlayer: () async {
+        final player = await getPlayerById(playerId);
+        if (player == null) {
+          throw Exception('Jogador criado, mas não foi possível lê-lo de volta.');
+        }
+        return player;
+      },
+      invalidateCache: () => _cache.invalidate('players:group:$groupId'),
+    );
   }
 
   /// Creates or links a player to a user account.
