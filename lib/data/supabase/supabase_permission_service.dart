@@ -55,14 +55,22 @@ class SupabasePermissionService implements PermissionService {
     final currentUserId = _currentUserId();
     if (currentUserId == null) return false;
 
+    // As duas consultas são independentes: começam juntas (antes a segunda só
+    // começava depois da primeira). Regra igual à de antes: criador OU
+    // role == 'admin'. Se for o criador, um erro na segunda é ignorado, como
+    // antes (ela nem rodava).
+    final creatorFuture = _dataSource.groupCreatorId(groupId);
+    final memberFuture = _dataSource.membershipRow(groupId, currentUserId);
+    memberFuture.ignore();
+
     // 1. Verify if the user is the creator of the group
-    final creatorId = await _dataSource.groupCreatorId(groupId);
+    final creatorId = await creatorFuture;
     if (creatorId != null && creatorId == currentUserId) {
       return true;
     }
 
     // 2. Verify the role column in group_members
-    final memberResp = await _dataSource.membershipRow(groupId, currentUserId);
+    final memberResp = await memberFuture;
     if (memberResp != null) {
       final role = (memberResp['role'] ?? memberResp['papel'])
           ?.toString()

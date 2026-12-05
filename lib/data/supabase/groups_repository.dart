@@ -87,12 +87,23 @@ class SupabaseGroupsRepository implements GroupsRepository {
   };
 
   Future<List<GroupModel>> _fetchRemoteGroups(String currentUserId) async {
-    // 1. Groups created by the user
-    final creatorResponse = await _client
-        .from('groups')
-        .select()
-        .eq('creator_id', currentUserId)
-        .timeout(_netTimeout);
+    // As duas consultas são independentes: rodam juntas (antes uma esperava a outra).
+    final responses = await Future.wait<dynamic>([
+      // 1. Groups created by the user
+      _client
+          .from('groups')
+          .select()
+          .eq('creator_id', currentUserId)
+          .timeout(_netTimeout),
+      // 2. Groups where the user is a member
+      _client
+          .from('group_members')
+          .select('groups(*), players!inner(creator_id)')
+          .eq('players.creator_id', currentUserId)
+          .timeout(_netTimeout),
+    ]);
+    final creatorResponse = responses[0];
+    final memberResponse = responses[1];
 
     final Set<String> groupIds = {};
     final List<GroupModel> result = [];
@@ -102,13 +113,6 @@ class SupabaseGroupsRepository implements GroupsRepository {
       groupIds.add(group.id);
       result.add(group);
     }
-
-    // 2. Groups where the user is a member
-    final memberResponse = await _client
-        .from('group_members')
-        .select('groups(*), players!inner(creator_id)')
-        .eq('players.creator_id', currentUserId)
-        .timeout(_netTimeout);
 
     for (final item in (memberResponse as List)) {
       if (item is Map && item['groups'] is Map) {

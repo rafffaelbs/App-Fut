@@ -20,6 +20,77 @@ class SupabaseMatchesRepository implements MatchesRepository {
 
   static const Duration _netTimeout = Duration(seconds: 8);
 
+  // --- Memória curta do histórico do grupo -------------------------------
+  // Ao entrar no grupo, várias partes do app pedem "todas as partidas" quase
+  // ao mesmo tempo (carga inicial, Início, Estatísticas...). Antes cada uma
+  // baixava tudo de novo. Agora: pedidos simultâneos dividem uma só busca, e
+  // o resultado fica guardado por poucos segundos. Qualquer escrita de
+  // partida apaga essa memória, então nada fica desatualizado depois de
+  // salvar, editar ou excluir.
+  static const Duration _groupMemoryTtl = Duration(seconds: 20);
+  final Map<String, ({DateTime at, List<Map<String, dynamic>> raw})>
+      _groupMatchesMemory = {};
+  final Map<String, Future<List<Map<String, dynamic>>>> _groupMatchesInFlight =
+      {};
+  int _groupMatchesGeneration = 0;
+
+  void _invalidateGroupMatches() {
+    _groupMatchesGeneration++;
+    _groupMatchesMemory.clear();
+    _groupMatchesInFlight.clear();
+  }
+
+  /// Executa uma escrita limpando a memória antes e depois dela.
+  Future<T> _writing<T>(Future<T> Function() body) async {
+    _invalidateGroupMatches();
+    try {
+      return await body();
+    } finally {
+      _invalidateGroupMatches();
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _loadGroupMatchesRaw(
+      String groupId, String cacheKey) {
+    final hit = _groupMatchesMemory[groupId];
+    if (hit != null && DateTime.now().difference(hit.at) < _groupMemoryTtl) {
+      return Future.value(hit.raw);
+    }
+    final running = _groupMatchesInFlight[groupId];
+    if (running != null) return running;
+
+    final generation = _groupMatchesGeneration;
+    late final Future<List<Map<String, dynamic>>> future;
+    future = _fetchGroupMatchesRaw(groupId, cacheKey).then((raw) {
+      if (generation == _groupMatchesGeneration) {
+        _groupMatchesMemory[groupId] = (at: DateTime.now(), raw: raw);
+      }
+      return raw;
+    }).whenComplete(() {
+      if (identical(_groupMatchesInFlight[groupId], future)) {
+        _groupMatchesInFlight.remove(groupId);
+      }
+    });
+    _groupMatchesInFlight[groupId] = future;
+    return future;
+  }
+
+  Future<List<Map<String, dynamic>>> _fetchGroupMatchesRaw(
+      String groupId, String cacheKey) async {
+    final matchesResp = await _client
+        .from("matches")
+        .select("*, match_lineups(*), match_events(*)")
+        .eq("group_id", groupId)
+        .order("played_at", ascending: false)
+        .timeout(_netTimeout);
+
+    final rawMatches = (matchesResp as List)
+        .map((m) => Map<String, dynamic>.from(m as Map))
+        .toList();
+    await _cache.write(cacheKey, rawMatches);
+    return rawMatches;
+  }
+
   /// Partidas já finalizadas mas ainda na fila de envio, no formato do banco.
   /// Assim Histórico/Ranking/Estatísticas mostram a partida na hora, mesmo
   /// offline ou antes do upload terminar.
@@ -119,17 +190,7 @@ class SupabaseMatchesRepository implements MatchesRepository {
   Future<List<MatchModel>> getMatchesByGroup(String groupId) async {
     final cacheKey = 'matches:group:$groupId';
     try {
-      final matchesResp = await _client
-          .from("matches")
-          .select("*, match_lineups(*), match_events(*)")
-          .eq("group_id", groupId)
-          .order("played_at", ascending: false)
-          .timeout(_netTimeout);
-
-      final rawMatches = (matchesResp as List)
-          .map((m) => Map<String, dynamic>.from(m as Map))
-          .toList();
-      await _cache.write(cacheKey, rawMatches);
+      final rawMatches = await _loadGroupMatchesRaw(groupId, cacheKey);
       return _withPendingForGroup(
           groupId, rawMatches.map((m) => MatchModel.fromMap(m)).toList());
     } catch (e) {
@@ -162,7 +223,23 @@ class SupabaseMatchesRepository implements MatchesRepository {
   ///   uma ida-e-volta de rede inteira.
   /// - Em reenvio, apaga o que uma tentativa anterior possa ter deixado pela
   ///   metade antes de inserir de novo.
+  @override
   Future<void> savePendingMatch({
+    required String matchId,
+    required Map<String, dynamic> match,
+    required List<Map<String, dynamic>> lineups,
+    required List<Map<String, dynamic>> events,
+    bool isRetry = false,
+  }) =>
+      _writing(() => _savePendingMatchImpl(
+            matchId: matchId,
+            match: match,
+            lineups: lineups,
+            events: events,
+            isRetry: isRetry,
+          ));
+
+  Future<void> _savePendingMatchImpl({
     required String matchId,
     required Map<String, dynamic> match,
     required List<Map<String, dynamic>> lineups,
@@ -205,6 +282,7 @@ class SupabaseMatchesRepository implements MatchesRepository {
     String? seasonId,
     List<RatingHistoryModel> ratingHistory = const [],
   }) async {
+    _invalidateGroupMatches();
     final effectiveStart = startTime ?? DateTime.now();
     // Prefer the real elapsed time tracked by the match screen (already
     // discounts pauses) over deriving it from start/end timestamps.
@@ -283,6 +361,7 @@ class SupabaseMatchesRepository implements MatchesRepository {
     String? seasonId,
     List<RatingHistoryModel> ratingHistory = const [],
   }) async {
+    _invalidateGroupMatches();
     final effectiveDuration = durationSeconds ??
         ((startTime != null && endTime != null)
             ? endTime.difference(startTime).inSeconds
@@ -350,7 +429,23 @@ class SupabaseMatchesRepository implements MatchesRepository {
     );
   }
 
+  @override
   Future<MatchModel> updatePartialMatch({
+    required String matchId,
+    required int teamAScore,
+    required int teamBScore,
+    required List<MatchEventModel> events,
+    List<MatchLineupModel>? lineups,
+  }) =>
+      _writing(() => _updatePartialMatchImpl(
+            matchId: matchId,
+            teamAScore: teamAScore,
+            teamBScore: teamBScore,
+            events: events,
+            lineups: lineups,
+          ));
+
+  Future<MatchModel> _updatePartialMatchImpl({
     required String matchId,
     required int teamAScore,
     required int teamBScore,
@@ -456,7 +551,11 @@ class SupabaseMatchesRepository implements MatchesRepository {
     }
   }
 
-  Future<void> deleteMatch(String matchId) async {
+  @override
+  Future<void> deleteMatch(String matchId) =>
+      _writing(() => _deleteMatchImpl(matchId));
+
+  Future<void> _deleteMatchImpl(String matchId) async {
     await _client.from("match_events").delete().eq("match_id", matchId);
     await _client.from("match_lineups").delete().eq("match_id", matchId);
     await _client.from("rating_history").delete().eq("match_id", matchId);
