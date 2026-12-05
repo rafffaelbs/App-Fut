@@ -59,8 +59,7 @@ class MatchFinishConfirmationDialog extends StatefulWidget {
   final int timerDurationSeconds;
   final ValueChanged<MatchExitAction> onConfirm;
 
-  /// Se informado, o diálogo mostra a opção "Misturar todos os jogadores em
-  /// campo" e chama este callback (em vez de [onConfirm]) com a escolha.
+  /// Se informado, o diálogo mostra a opção "Equilibrar os times em campo" e chama este callback (em vez de [onConfirm]) com a escolha.
   final void Function(MatchExitAction action, bool mixAll)? onConfirmMix;
 
   const MatchFinishConfirmationDialog({
@@ -350,11 +349,11 @@ class _MatchFinishConfirmationDialogState
                   value: _mixAll,
                   onChanged: (v) => setState(() => _mixAll = v ?? false),
                   title: const Text(
-                    'Misturar todos os jogadores em campo',
+                    'Equilibrar os times em campo',
                     style: TextStyle(color: Colors.white, fontSize: 13),
                   ),
                   subtitle: const Text(
-                    'Refaz os dois times do zero, equilibrados, depois de montar a próxima partida.',
+                    'Refaz os dois times, equilibrados, depois de montar a próxima partida.',
                     style: TextStyle(color: Colors.white54, fontSize: 11),
                   ),
                 ),

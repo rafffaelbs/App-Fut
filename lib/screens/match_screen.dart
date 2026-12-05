@@ -662,6 +662,15 @@ class _MatchScreenState extends State<MatchScreen>
       return;
     }
 
+    // Quem ganhou e continua em campo não é mexido por uma vitória só: o aviso
+    // de "misturar" só aparece quando ninguém está numa sequência de vitórias
+    // abaixo do limite (ex.: limite 2: depois de 1 vitória o time fica como está).
+    final int streak = max(redWinStreak, whiteWinStreak);
+    if (streak > 0 && (winLimit == 0 || streak < winLimit)) {
+      onProceed?.call();
+      return;
+    }
+
     _disbalanceWarned = true;
 
     showDialog(
@@ -3640,7 +3649,7 @@ class _MatchScreenState extends State<MatchScreen>
           : "Ação Manual",
       description: isTie
           ? "Escolha qual time dividir entre os dois lados."
-          : "O time vencedor é dividido equilibradamente entre os dois lados.",
+          : "O time vencedor é dividido entre os dois lados e a fila completa, tudo equilibrado por força.",
       leavingSummary: isTie
           ? "Time perdedor a definir"
           : (redWon ? "Time Branco" : "Time Vermelho"),
@@ -3695,7 +3704,10 @@ class _MatchScreenState extends State<MatchScreen>
         timerEnabled: _confirmTimerEnabled,
         timerDurationSeconds: kMatchFinishConfirmationDelaySeconds,
         onConfirm: (action) => confirmExit(action, false),
-        onConfirmMix: confirmExit,
+        // Misturar o time que está em campo só é oferecido quando ninguém
+        // "ganhou o direito de ficar": empate ou limite de vitórias atingido.
+        // Depois de uma vitória só, quem ganhou fica como está.
+        onConfirmMix: (isTie || thresholdMet) ? confirmExit : null,
       ),
     );
   }
