@@ -13,7 +13,6 @@ import '../theme/app_theme.dart';
 import '../widgets/shared/ranking_player_bits.dart';
 import '../widgets/shared/stars_badge.dart';
 import 'package:app_do_fut/app/app_services.dart';
-import '../models/match_model.dart';
 import '../utils/team_stats_calculator.dart';
 import '../utils/tactical_formation.dart';
 
@@ -430,9 +429,6 @@ class _RankingScreenState extends State<RankingScreen> {
 
           final int g = events['g'] ?? 0;
           final int a = events['a'] ?? 0;
-          final int og = events['og'] ?? 0;
-          final int yc = events['yc'] ?? 0;
-          final int rc = events['rc'] ?? 0;
 
           stats[playerId]!['goals'] = (stats[playerId]!['goals'] as int) + g;
           stats[playerId]!['assists'] =
@@ -614,19 +610,6 @@ class _RankingScreenState extends State<RankingScreen> {
     });
   }
 
-  void _onColumnSort(String column) {
-    setState(() {
-      if (_sortColumn == column) {
-        _sortDescending = !_sortDescending;
-      } else {
-        _sortColumn = column;
-        _sortDescending = true;
-      }
-      final copy = List<Map<String, dynamic>>.from(leaderboard);
-      _applySorting(copy);
-      leaderboard = copy;
-    });
-  }
 
   // ─────────────────────────────────────────────────────────────
   // SCREENSHOT / SHARE
@@ -1296,36 +1279,6 @@ class _RankingScreenState extends State<RankingScreen> {
   // WIDGETS AUXILIARES
   // ─────────────────────────────────────────────────────────────
 
-  Widget _sortHeader(String label, String column, Color color) {
-    final bool active = _sortColumn == column;
-    return GestureDetector(
-      onTap: () => _onColumnSort(column),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              color: active ? Colors.white : color,
-              fontWeight: FontWeight.w600,
-              fontSize: 11,
-              letterSpacing: 0.4,
-            ),
-          ),
-          const SizedBox(width: 2),
-          Icon(
-            active
-                ? (_sortDescending
-                      ? Icons.arrow_downward_rounded
-                      : Icons.arrow_upward_rounded)
-                : Icons.unfold_more_rounded,
-            size: 11,
-            color: active ? Colors.white54 : color.withValues(alpha: 0.35),
-          ),
-        ],
-      ),
-    );
-  }
 
   // ─── Pódio (Top 3) ───────────────────────────────────────────
 

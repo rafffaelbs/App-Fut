@@ -113,7 +113,7 @@ class SupabasePlayersRepository implements PlayersRepository, PlayerAccountRepos
         _currentUserIdProvider = currentUserIdProvider;
 
   String? get _currentUserId =>
-      _currentUserIdProvider != null ? _currentUserIdProvider!() : _client.auth.currentUser?.id;
+      _currentUserIdProvider != null ? _currentUserIdProvider() : _client.auth.currentUser?.id;
 
   /// Returns every player linked to a given group.
   ///

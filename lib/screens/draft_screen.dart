@@ -1,6 +1,5 @@
 import 'package:app_do_fut/constants/app_colors.dart';
 import 'package:flutter/material.dart';
-import '../utils/rating_calculator.dart';
 import '../utils/overall_calculator.dart';
 import '../utils/player_identity.dart';
 
