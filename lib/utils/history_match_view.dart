@@ -73,7 +73,23 @@ class ScorerLine {
   final String name;
   final int count;
   final bool ownGoal;
-  const ScorerLine(this.name, this.count, {this.ownGoal = false});
+
+  /// Quem deu assistência nos gols desta linha, um nome por gol que teve
+  /// assistência (vazio se nenhum teve). Pode repetir o mesmo nome.
+  final List<String> assists;
+  const ScorerLine(this.name, this.count,
+      {this.ownGoal = false, this.assists = const []});
+
+  /// "Pedro" ou "Pedro, João x2" (nomes repetidos viram "x2").
+  String get assistsLabel {
+    final counts = <String, int>{};
+    for (final a in assists) {
+      counts[a] = (counts[a] ?? 0) + 1;
+    }
+    return counts.entries
+        .map((e) => e.value > 1 ? '${e.key} x${e.value}' : e.key)
+        .join(', ');
+  }
 }
 
 class HistoryMatch {
@@ -119,6 +135,7 @@ class HistoryMatch {
   List<ScorerLine> scorersOf(String team) {
     final counts = <String, int>{};
     final own = <String, int>{};
+    final assistsByKey = <String, List<String>>{};
     final order = <String>[];
     for (final e in events) {
       if (e.scoringTeam != team) continue;
@@ -126,6 +143,10 @@ class HistoryMatch {
       final key = '${e.isOwnGoal ? 'og' : 'g'}|${e.playerId}|${e.playerName}';
       if (!map.containsKey(key)) order.add(key);
       map[key] = (map[key] ?? 0) + 1;
+      final assist = e.assistName?.trim() ?? '';
+      if (e.isGoal && assist.isNotEmpty) {
+        (assistsByKey[key] ??= []).add(assist);
+      }
     }
     return [
       for (final key in order)
@@ -133,6 +154,7 @@ class HistoryMatch {
           key.split('|').skip(2).join('|'),
           (counts[key] ?? own[key])!,
           ownGoal: key.startsWith('og|'),
+          assists: assistsByKey[key] ?? const [],
         ),
     ];
   }

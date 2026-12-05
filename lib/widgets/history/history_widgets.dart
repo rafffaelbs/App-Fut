@@ -302,15 +302,30 @@ class _HistoryMatchCardState extends State<HistoryMatchCard> {
           children: [
             for (final s in l)
               Padding(
-                padding: const EdgeInsets.only(bottom: 2),
-                child: Text(
-                  '⚽ ${s.name}${s.count > 1 ? ' x${s.count}' : ''}${s.ownGoal ? ' (contra)' : ''}',
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: a == CrossAxisAlignment.end ? TextAlign.end : TextAlign.start,
-                  style: TextStyle(
-                    color: s.ownGoal ? AppColors.textDim : AppColors.textPrimary,
-                    fontSize: 12,
-                  ),
+                padding: const EdgeInsets.only(bottom: 3),
+                child: Column(
+                  crossAxisAlignment: a,
+                  children: [
+                    Text(
+                      '⚽ ${s.name}${s.count > 1 ? ' x${s.count}' : ''}${s.ownGoal ? ' (contra)' : ''}',
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: a == CrossAxisAlignment.end ? TextAlign.end : TextAlign.start,
+                      style: TextStyle(
+                        color: s.ownGoal ? AppColors.textDim : AppColors.textPrimary,
+                        fontSize: 12,
+                      ),
+                    ),
+                    if (s.assists.isNotEmpty)
+                      Text(
+                        'ass. ${s.assistsLabel}',
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: a == CrossAxisAlignment.end ? TextAlign.end : TextAlign.start,
+                        style: const TextStyle(
+                          color: AppColors.textDim,
+                          fontSize: 11,
+                        ),
+                      ),
+                  ],
                 ),
               ),
           ],

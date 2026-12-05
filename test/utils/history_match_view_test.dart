@@ -82,6 +82,22 @@ void main() {
     expect(v.scorersOf('white').single.name, 'Caio');
     expect(v.scorersOf('red'), isEmpty);
     expect(v.events.single.assistName, 'Dani');
+    expect(v.scorersOf('white').single.assistsLabel, 'Dani');
+  });
+
+  test('assistências por artilheiro: sem assistência fica vazio; repetida vira xN', () {
+    final v = HistoryViewBuilder.build([
+      match('m1', DateTime(2026), sr: 3, events: [
+        ev('goal', 'a', assist: 'b', minute: '01:00'),
+        ev('goal', 'a', assist: 'b', minute: '02:00'),
+        ev('goal', 'a', minute: '03:00'),
+      ]),
+      match('m2', DateTime(2026, 2), sr: 1, events: [ev('goal', 'a')]),
+    ], players);
+    expect(v[0].scorersOf('red').single.assists.length, 2);
+    expect(v[0].scorersOf('red').single.assistsLabel, startsWith('${v[0].events.first.assistName} x2'));
+    expect(v[1].scorersOf('red').single.assists, isEmpty);
+    expect(v[1].scorersOf('red').single.assistsLabel, '');
   });
 
   test('gol contra conta para o adversário e vem marcado', () {
