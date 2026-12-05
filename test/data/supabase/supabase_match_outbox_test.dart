@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:app_do_fut/data/supabase/supabase_match_outbox.dart';
 import 'package:app_do_fut/domain/repositories/matches_repository.dart';
 import 'package:app_do_fut/models/match_event_model.dart';
+import 'package:app_do_fut/models/match_lineup_model.dart';
 import 'package:app_do_fut/models/match_model.dart';
 
 class FakeMatchesRepository implements MatchesRepository {
@@ -61,6 +62,7 @@ class FakeMatchesRepository implements MatchesRepository {
     required int teamAScore,
     required int teamBScore,
     required List<MatchEventModel> events,
+    List<MatchLineupModel>? lineups,
   }) async {
     throw UnimplementedError();
   }

@@ -1,400 +1,557 @@
-import 'dart:convert';
-import 'dart:math';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import '../constants/app_colors.dart';
-import '../utils/player_identity.dart';
-import 'package:app_do_fut/app/app_services.dart';
-import '../models/match_event_model.dart';
 
+import 'package:app_do_fut/app/app_services.dart';
+import '../constants/app_colors.dart';
+import '../models/player_model.dart';
+import '../services/avatar_style_manager.dart';
+import '../utils/history_match_view.dart';
+import '../utils/match_edit_state.dart';
+import '../widgets/shared/ranking_player_bits.dart';
+
+/// Edição de uma partida do histórico (só admin; a confirmação do admin é
+/// feita antes de abrir esta tela). Três coisas, bem separadas:
+///   * placar (calculado pelos lances, com ajuste manual opcional);
+///   * escalações (trocar jogador, goleiro, mudar de time, adicionar/remover);
+///   * lances (gols, assistências, cartões).
 class EditMatchScreen extends StatefulWidget {
   final String tournamentId;
-  final int matchIndex;
-  final Map<String, dynamic> matchData;
-  final String groupId; // --- NEW: To load all group players ---
+  final String groupId;
+  final HistoryMatch match;
 
   const EditMatchScreen({
     super.key,
     required this.tournamentId,
-    required this.matchIndex,
-    required this.matchData,
     required this.groupId,
+    required this.match,
   });
 
   @override
   State<EditMatchScreen> createState() => _EditMatchScreenState();
 }
 
-class _EditMatchScreenState extends State<EditMatchScreen> {
-  late int scoreRed;
-  late int scoreWhite;
-  late List<dynamic> events;
+enum _ReplaceChoice { all, lineupOnly }
 
-  List<String> allGroupPlayerNames = [];
-  Map<String, String> nameToId = {};
-  Map<String, String> idToName = {};
-  bool isLoadingPlayers = true;
+class _EditMatchScreenState extends State<EditMatchScreen> {
+  late final MatchEditState _s;
+  List<PlayerModel> _roster = [];
+  bool _saving = false;
 
   @override
   void initState() {
     super.initState();
-    scoreRed = widget.matchData['scoreRed'] ?? 0;
-    scoreWhite = widget.matchData['scoreWhite'] ?? 0;
-    events = List.from(widget.matchData['events'] ?? []);
-
-    _loadAllPlayers();
+    _s = MatchEditState.fromHistory(widget.match);
+    _loadRoster();
   }
 
-  Future<void> _loadAllPlayers() async {
-    final prefs = await SharedPreferences.getInstance();
-    Set<String> playerSet = {};
-    final uuidRegex = RegExp(r'^[0-9a-fA-F-]{20,}$');
+  Future<void> _loadRoster() async {
+    try {
+      final list = await AppServices.instance.players.getPlayersByGroup(
+        widget.groupId,
+      );
+      if (mounted) setState(() => _roster = list);
+    } catch (_) {
+      // sem elenco: só dá para editar com quem já está na partida
+    }
+  }
 
-    // 1. Load the ENTIRE Group Roster
-    final String? dbData = prefs.getString('players_${widget.groupId}');
-    List<Map<String, dynamic>> groupPlayers = [];
-    if (dbData != null) {
-      groupPlayers = ensurePlayerIds(
-        List<Map<String, dynamic>>.from(jsonDecode(dbData)),
+  Color _teamColor(String t) =>
+      t == 'white' ? AppColors.whiteTeam : AppColors.redTeam;
+  String _teamName(String t) => t == 'white' ? 'Branco' : 'Vermelho';
+
+  String _nameOf(String id) =>
+      _s.byId(id)?.name ??
+      _roster.where((p) => p.id == id).map((p) => p.displayName).firstOrNull ??
+      'Jogador fora da escalação';
+
+  // ───────────── salvar ─────────────
+
+  Future<void> _save() async {
+    if (AppServices.instance.features.isReadOnly || _saving) return;
+    setState(() => _saving = true);
+    final id = widget.match.id;
+    try {
+      await AppServices.instance.matches.updatePartialMatch(
+        matchId: id,
+        teamAScore: _s.scoreRed,
+        teamBScore: _s.scoreWhite,
+        events: _s.eventModels(id),
+        lineups: _s.lineupChanged ? _s.lineupModels(id) : null,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Partida atualizada!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      Navigator.pop(context, true);
+    } catch (e) {
+      debugPrint('Erro ao salvar partida: $e');
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Não foi possível salvar: $e'),
+          backgroundColor: Colors.red,
+        ),
       );
     }
-    if (groupPlayers.isEmpty && widget.groupId.isNotEmpty) {
-      try {
-        final fetched = await AppServices.instance.players.getPlayersByGroup(widget.groupId);
-        groupPlayers = fetched.map((p) => {'id': p.id, 'name': p.displayName}).toList();
-      } catch (_) {}
-    }
-    for (final p in groupPlayers) {
-      final name = (p['name'] ?? '').toString();
-      final id = (p['id'] ?? name).toString();
-      if (name.isEmpty || uuidRegex.hasMatch(name)) continue;
-      playerSet.add(name);
-      nameToId[name] = id;
-      idToName[id] = name;
-    }
-
-    // 2. Load players who were present in this session/tournament
-    final String? presentData = prefs.getString(
-      'present_players_${widget.tournamentId}',
-    );
-    if (presentData != null) {
-      final List<Map<String, dynamic>> presentPlayers = ensurePlayerIds(
-        List<Map<String, dynamic>>.from(jsonDecode(presentData)),
-      );
-      for (final p in presentPlayers) {
-        final name = (p['name'] ?? '').toString();
-        final id = (p['id'] ?? name).toString();
-        if (name.isEmpty || uuidRegex.hasMatch(name)) continue;
-        playerSet.add(name);
-        nameToId.putIfAbsent(name, () => id);
-        idToName.putIfAbsent(id, () => name);
-      }
-    }
-
-    // 3. Fallback: Add players from the match data
-    if (widget.matchData['players'] != null) {
-      if (widget.matchData['players']['red'] != null) {
-        for (final p in (widget.matchData['players']['red'] as List)) {
-          final rawName = p['name']?.toString() ?? '';
-          final id = (p['id'] ?? rawName).toString();
-          final resolvedName = uuidRegex.hasMatch(rawName) ? (idToName[id] ?? '') : rawName;
-          if (resolvedName.isNotEmpty && !uuidRegex.hasMatch(resolvedName)) {
-            playerSet.add(resolvedName);
-            nameToId.putIfAbsent(resolvedName, () => id);
-            idToName.putIfAbsent(id, () => resolvedName);
-          }
-        }
-      }
-      if (widget.matchData['players']['white'] != null) {
-        for (final p in (widget.matchData['players']['white'] as List)) {
-          final rawName = p['name']?.toString() ?? '';
-          final id = (p['id'] ?? rawName).toString();
-          final resolvedName = uuidRegex.hasMatch(rawName) ? (idToName[id] ?? '') : rawName;
-          if (resolvedName.isNotEmpty && !uuidRegex.hasMatch(resolvedName)) {
-            playerSet.add(resolvedName);
-            nameToId.putIfAbsent(resolvedName, () => id);
-            idToName.putIfAbsent(id, () => resolvedName);
-          }
-        }
-      }
-    }
-
-    for (var ev in events) {
-      final playerId = eventPlayerId(ev, 'player');
-      final assistId = eventPlayerId(ev, 'assist');
-      var playerName = (ev['player'] ?? '').toString();
-      var assistName = (ev['assist'] ?? '').toString();
-
-      if (uuidRegex.hasMatch(playerName)) {
-        playerName = idToName[playerId] ?? idToName[playerName] ?? '';
-      }
-      if (uuidRegex.hasMatch(assistName)) {
-        assistName = idToName[assistId] ?? idToName[assistName] ?? '';
-      }
-
-      if (playerName.isNotEmpty && !uuidRegex.hasMatch(playerName)) {
-        playerSet.add(playerName);
-        if (playerId.isNotEmpty) {
-          nameToId.putIfAbsent(playerName, () => playerId);
-          idToName.putIfAbsent(playerId, () => playerName);
-        }
-      }
-      if (assistName.isNotEmpty && !uuidRegex.hasMatch(assistName)) {
-        playerSet.add(assistName);
-        if (assistId.isNotEmpty) {
-          nameToId.putIfAbsent(assistName, () => assistId);
-          idToName.putIfAbsent(assistId, () => assistName);
-        }
-      }
-    }
-
-    setState(() {
-      allGroupPlayerNames = playerSet.toList()..sort();
-      if (allGroupPlayerNames.isEmpty) {
-        allGroupPlayerNames.add("Jogador Desconhecido");
-      }
-      isLoadingPlayers = false;
-    });
   }
 
-  void _deleteEvent(int index) {
-    setState(() {
-      final removedEvent = events.removeAt(index);
-      if (removedEvent['type'] == 'goal') {
-        if (removedEvent['team'] == 'Vermelho') {
-          scoreRed = max(0, scoreRed - 1);
-        } else {
-          scoreWhite = max(0, scoreWhite - 1);
-        }
-      } else if (removedEvent['type'] == 'own_goal') {
-        if (removedEvent['team'] == 'Vermelho') {
-          scoreWhite = max(0, scoreWhite - 1);
-        } else {
-          scoreRed = max(0, scoreRed - 1);
-        }
-      }
-    });
-  }
-
-  void _showEventDialog({int? index}) {
-    final bool isEditing = index != null;
-    final Map<String, dynamic> currentEvent = isEditing
-        ? Map.from(events[index])
-        : {
-            'type': 'goal',
-            'team': 'Vermelho',
-            'player': allGroupPlayerNames.first,
-            'assist': null,
-            'time': '00:00',
-          };
-
-    String selectedType = currentEvent['type'];
-    String rawTeam = currentEvent['team'] ?? 'Vermelho';
-    String selectedTeam = rawTeam;
-    if (rawTeam.toLowerCase() == 'red') selectedTeam = 'Vermelho';
-    if (rawTeam.toLowerCase() == 'white') selectedTeam = 'Branco';
-
-    // --- FIX FOR THE RED SCREEN CRASH ---
-    // Safely verify the player exists in the list, otherwise default to the first player
-    final currentEventPlayerName =
-        idToName[eventPlayerId(currentEvent, 'player')] ?? currentEvent['player'];
-    String selectedPlayer = allGroupPlayerNames.contains(currentEventPlayerName)
-        ? currentEventPlayerName
-        : allGroupPlayerNames.first;
-
-    final currentAssistName =
-        idToName[eventPlayerId(currentEvent, 'assist')] ?? currentEvent['assist'];
-    String? selectedAssist =
-        (currentAssistName != null &&
-            allGroupPlayerNames.contains(currentAssistName))
-        ? currentAssistName
-        : null;
-
-    TextEditingController timeController = TextEditingController(
-      text: currentEvent['time'],
-    );
-
-    showDialog(
+  Future<bool> _confirmDiscard() async {
+    final r = await showDialog<bool>(
       context: context,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              backgroundColor: AppColors.headerBlue,
-              title: Text(
-                isEditing ? "Editar Evento" : "Novo Evento",
-                style: const TextStyle(color: Colors.white),
-              ),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    DropdownButtonFormField<String>(
-                      initialValue: selectedType,
-                      dropdownColor: AppColors.deepBlue,
-                      style: const TextStyle(color: Colors.white),
-                      decoration: const InputDecoration(
-                        labelText: "Tipo de Evento",
-                        labelStyle: TextStyle(color: Colors.white54),
-                      ),
-                      items: const [
-                        DropdownMenuItem(value: 'goal', child: Text("Gol")),
-                        DropdownMenuItem(
-                          value: 'own_goal',
-                          child: Text("Gol Contra"),
-                        ),
-                        DropdownMenuItem(
-                          value: 'yellow_card',
-                          child: Text("Cartão Amarelo"),
-                        ),
-                        DropdownMenuItem(
-                          value: 'red_card',
-                          child: Text("Cartão Vermelho"),
-                        ),
-                      ],
-                      onChanged: (val) =>
-                          setDialogState(() => selectedType = val!),
-                    ),
-                    const SizedBox(height: 10),
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.headerBlue,
+        title: const Text(
+          'Sair sem salvar?',
+          style: TextStyle(color: Colors.white),
+        ),
+        content: const Text(
+          'As alterações feitas nesta tela serão perdidas.',
+          style: TextStyle(color: Colors.white70),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Continuar editando'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text(
+              'Descartar',
+              style: TextStyle(color: AppColors.redTeam),
+            ),
+          ),
+        ],
+      ),
+    );
+    return r == true;
+  }
 
-                    DropdownButtonFormField<String>(
-                      initialValue: selectedTeam,
-                      dropdownColor: AppColors.deepBlue,
-                      style: const TextStyle(color: Colors.white),
-                      decoration: const InputDecoration(
-                        labelText: "Time",
-                        labelStyle: TextStyle(color: Colors.white54),
-                      ),
-                      items: const [
-                        DropdownMenuItem(
-                          value: 'Vermelho',
-                          child: Text(
-                            "Vermelho",
-                            style: TextStyle(color: Colors.redAccent),
-                          ),
-                        ),
-                        DropdownMenuItem(
-                          value: 'Branco',
-                          child: Text("Branco"),
-                        ),
-                      ],
-                      onChanged: (val) =>
-                          setDialogState(() => selectedTeam = val!),
-                    ),
-                    const SizedBox(height: 10),
+  // ───────────── build ─────────────
 
-                    // --- NOW SHOWS EVERYONE IN THE GROUP ---
-                    DropdownButtonFormField<String>(
-                      initialValue: selectedPlayer,
-                      dropdownColor: AppColors.deepBlue,
-                      style: const TextStyle(color: Colors.white),
-                      decoration: const InputDecoration(
-                        labelText: "Jogador",
-                        labelStyle: TextStyle(color: Colors.white54),
-                      ),
-                      items: allGroupPlayerNames
-                          .map(
-                            (name) => DropdownMenuItem(
-                              value: name,
-                              child: Text(name),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (val) =>
-                          setDialogState(() => selectedPlayer = val!),
-                    ),
-                    const SizedBox(height: 10),
-
-                    if (selectedType == 'goal')
-                      DropdownButtonFormField<String?>(
-                        initialValue: selectedAssist,
-                        dropdownColor: AppColors.deepBlue,
-                        style: const TextStyle(color: Colors.white),
-                        decoration: const InputDecoration(
-                          labelText: "Assistência",
-                          labelStyle: TextStyle(color: Colors.white54),
-                        ),
-                        items: [
-                          const DropdownMenuItem(
-                            value: null,
-                            child: Text("Sem Assistência"),
-                          ),
-                          ...allGroupPlayerNames
-                              .where(
-                                (name) => name != selectedPlayer,
-                              ) // Prevent assisting yourself
-                              .map(
-                                (name) => DropdownMenuItem(
-                                  value: name,
-                                  child: Text(name),
-                                ),
-                              ),
-                        ],
-                        onChanged: (val) =>
-                            setDialogState(() => selectedAssist = val),
-                      ),
-
-                    if (selectedType == 'goal') const SizedBox(height: 10),
-
-                    TextField(
-                      controller: timeController,
-                      style: const TextStyle(color: Colors.white),
-                      decoration: const InputDecoration(
-                        labelText: "Tempo (MM:SS)",
-                        labelStyle: TextStyle(color: Colors.white54),
-                        enabledBorder: UnderlineInputBorder(
-                          borderSide: BorderSide(color: Colors.white24),
-                        ),
-                        focusedBorder: UnderlineInputBorder(
-                          borderSide: BorderSide(color: AppColors.accentBlue),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text(
-                    "Cancelar",
-                    style: TextStyle(color: Colors.white54),
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: !_s.hasChanges || _saving,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        if (await _confirmDiscard() && context.mounted) {
+          Navigator.pop(context);
+        }
+      },
+      child: DefaultTabController(
+        length: 2,
+        child: Scaffold(
+          backgroundColor: AppColors.deepBlue,
+          appBar: AppBar(
+            backgroundColor: AppColors.headerBlue,
+            iconTheme: const IconThemeData(color: Colors.white),
+            title: Text(
+              'Editar Jogo ${widget.match.number}',
+              style: const TextStyle(color: AppColors.textWhite),
+            ),
+            actions: [
+              if (_saving)
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
                   ),
-                ),
+                )
+              else
                 TextButton(
-                  onPressed: () {
-                    setState(() {
-                      final newEvent = {
-                        'type': selectedType,
-                        'team': selectedTeam,
-                        'playerId': nameToId[selectedPlayer] ?? selectedPlayer,
-                        'player': selectedPlayer,
-                        'assistId': selectedAssist == null
-                            ? null
-                            : (nameToId[selectedAssist] ?? selectedAssist),
-                        'assist': selectedAssist,
-                        'time': timeController.text.trim().isEmpty
-                            ? "00:00"
-                            : timeController.text.trim(),
-                      };
-
-                      if (isEditing) {
-                        events[index] = newEvent;
-                      } else {
-                        events.add(newEvent);
-                      }
-                    });
-                    Navigator.pop(ctx);
-                  },
-                  child: const Text(
-                    "Salvar Evento",
+                  onPressed: _s.hasChanges ? _save : null,
+                  child: Text(
+                    'SALVAR',
                     style: TextStyle(
-                      color: AppColors.accentBlue,
+                      color: _s.hasChanges
+                          ? AppColors.accentBlueLight
+                          : AppColors.textDim,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
+            ],
+            bottom: TabBar(
+              indicatorColor: AppColors.accentBlue,
+              labelColor: AppColors.textWhite,
+              unselectedLabelColor: AppColors.textMuted,
+              tabs: [
+                const Tab(text: 'Escalações'),
+                Tab(text: 'Lances (${_s.events.length})'),
               ],
+            ),
+          ),
+          body: Column(
+            children: [
+              _scoreHeader(),
+              Expanded(
+                child: TabBarView(children: [_lineupTab(), _eventsTab()]),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ───────────── placar ─────────────
+
+  Widget _scoreHeader() {
+    final d = _s.derivedScore;
+    Widget side(String team, int score, void Function(int) onChange) {
+      return Expanded(
+        child: Column(
+          children: [
+            Text(
+              _teamName(team),
+              style: TextStyle(
+                color: _teamColor(team),
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+              ),
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (_s.manualScore)
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(
+                      Icons.remove_circle_outline,
+                      color: Colors.white70,
+                    ),
+                    onPressed: score > 0
+                        ? () => setState(() => onChange(score - 1))
+                        : null,
+                  ),
+                Text(
+                  '$score',
+                  style: const TextStyle(
+                    color: AppColors.textWhite,
+                    fontSize: 34,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                if (_s.manualScore)
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(
+                      Icons.add_circle_outline,
+                      color: Colors.white70,
+                    ),
+                    onPressed: () => setState(() => onChange(score + 1)),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      color: AppColors.headerBlue,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              side('red', _s.scoreRed, (v) => _s.manualRed = v),
+              const Text(
+                'x',
+                style: TextStyle(color: AppColors.textDim, fontSize: 20),
+              ),
+              side('white', _s.scoreWhite, (v) => _s.manualWhite = v),
+            ],
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _s.manualScore
+                      ? 'Placar manual · os lances somam ${d.red} x ${d.white}'
+                      : 'Placar calculado pelos lances',
+                  style: const TextStyle(
+                    color: AppColors.textMuted,
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+              const Text(
+                'Ajustar à mão',
+                style: TextStyle(color: AppColors.textMuted, fontSize: 11),
+              ),
+              Switch(
+                value: _s.manualScore,
+                onChanged: (v) => setState(() {
+                  _s.manualScore = v;
+                  if (v) {
+                    _s.manualRed = d.red;
+                    _s.manualWhite = d.white;
+                  }
+                }),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ───────────── escalações ─────────────
+
+  Widget _lineupTab() {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+      children: [
+        for (final team in const ['red', 'white']) ...[
+          _teamHeader(team),
+          for (final p in _s.team(team)) _playerTile(p),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => _addPlayer(team),
+              icon: const Icon(Icons.person_add_alt_1, size: 18),
+              label: const Text('Adicionar jogador'),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+      ],
+    );
+  }
+
+  Widget _teamHeader(String team) => Padding(
+    padding: const EdgeInsets.only(bottom: 6, top: 4),
+    child: Row(
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(
+            color: _teamColor(team),
+            shape: BoxShape.circle,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          '${_teamName(team)} (${_s.team(team).length})',
+          style: TextStyle(
+            color: _teamColor(team),
+            fontWeight: FontWeight.bold,
+            fontSize: 14,
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _playerTile(EditablePlayer p) {
+    final events = _s.eventCountOf(p.id);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: AppColors.headerBlue,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: AppColors.borderSubtle),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          dense: true,
+          leading: RankAvatar(
+            player: {'name': p.name, 'icon': p.icon},
+            size: 34,
+            ratingStyle: AvatarRatingStyle.off,
+          ),
+          title: Text(
+            p.name,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: AppColors.textWhite),
+          ),
+          subtitle: events == 0
+              ? null
+              : Text(
+                  '$events ${events == 1 ? 'lance' : 'lances'}',
+                  style: const TextStyle(
+                    color: AppColors.textMuted,
+                    fontSize: 11,
+                  ),
+                ),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Tooltip(
+                message: p.isGoalkeeper ? 'É o goleiro' : 'Marcar como goleiro',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () =>
+                      setState(() => _s.setGoalkeeper(p.id, !p.isGoalkeeper)),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: p.isGoalkeeper
+                          ? AppColors.goldAccent.withValues(alpha: 0.2)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: p.isGoalkeeper
+                            ? AppColors.goldAccent
+                            : AppColors.borderSubtle,
+                      ),
+                    ),
+                    child: Opacity(
+                      opacity: p.isGoalkeeper ? 1 : 0.4,
+                      child: const Text('🧤', style: TextStyle(fontSize: 16)),
+                    ),
+                  ),
+                ),
+              ),
+              PopupMenuButton<String>(
+                icon: const Icon(Icons.more_vert, color: AppColors.textMuted),
+                color: AppColors.surfaceElevated,
+                onSelected: (v) {
+                  switch (v) {
+                    case 'replace':
+                      _replacePlayer(p);
+                    case 'move':
+                      setState(() => _s.movePlayer(p.id));
+                    case 'remove':
+                      _removePlayer(p);
+                  }
+                },
+                itemBuilder: (_) => [
+                  const PopupMenuItem(
+                    value: 'replace',
+                    child: Text('Trocar por outro jogador'),
+                  ),
+                  PopupMenuItem(
+                    value: 'move',
+                    child: Text(
+                      'Mover para o time ${_teamName(p.team == 'red' ? 'white' : 'red')}',
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'remove',
+                    child: Text('Remover da partida'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  EditablePlayer _toEditable(PlayerModel p, String team) =>
+      EditablePlayer(id: p.id, name: p.displayName, icon: p.icon, team: team);
+
+  Future<PlayerModel?> _pickPlayer(
+    String title, {
+    Set<String> exclude = const {},
+  }) {
+    final candidates = _roster.where((p) => !exclude.contains(p.id)).toList()
+      ..sort(
+        (a, b) =>
+            a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()),
+      );
+    return showModalBottomSheet<PlayerModel>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surfaceElevated,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) {
+        String query = '';
+        return StatefulBuilder(
+          builder: (ctx, setSheet) {
+            final filtered = candidates
+                .where(
+                  (p) =>
+                      p.displayName.toLowerCase().contains(query.toLowerCase()),
+                )
+                .toList();
+            return SafeArea(
+              child: Padding(
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.of(ctx).viewInsets.bottom,
+                ),
+                child: SizedBox(
+                  height: MediaQuery.of(ctx).size.height * 0.7,
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                        child: Text(
+                          title,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: TextField(
+                          autofocus: false,
+                          style: const TextStyle(color: Colors.white),
+                          decoration: const InputDecoration(
+                            hintText: 'Buscar jogador',
+                            hintStyle: TextStyle(color: Colors.white38),
+                            prefixIcon: Icon(
+                              Icons.search,
+                              color: Colors.white38,
+                            ),
+                          ),
+                          onChanged: (v) => setSheet(() => query = v),
+                        ),
+                      ),
+                      Expanded(
+                        child: filtered.isEmpty
+                            ? const Center(
+                                child: Text(
+                                  'Nenhum jogador encontrado',
+                                  style: TextStyle(color: Colors.white38),
+                                ),
+                              )
+                            : ListView.builder(
+                                itemCount: filtered.length,
+                                itemBuilder: (_, i) {
+                                  final p = filtered[i];
+                                  return ListTile(
+                                    leading: RankAvatar(
+                                      player: {
+                                        'name': p.displayName,
+                                        'icon': p.icon,
+                                      },
+                                      size: 32,
+                                      ratingStyle: AvatarRatingStyle.off,
+                                    ),
+                                    title: Text(
+                                      p.displayName,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                    onTap: () => Navigator.pop(ctx, p),
+                                  );
+                                },
+                              ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             );
           },
         );
@@ -402,327 +559,460 @@ class _EditMatchScreenState extends State<EditMatchScreen> {
     );
   }
 
-  Future<void> _saveChanges() async {
-    if (AppServices.instance.features.isReadOnly) return;
-    final matchIdVar = widget.matchData['id']?.toString();
-
-    if (matchIdVar == null || matchIdVar.isEmpty) {
-      debugPrint(
-        'SALVAR falhou: matchData["id"] ausente — a partida não pode ser '
-        'localizada no Supabase.',
-      );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Erro: ID da partida não encontrado."),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-      return;
-    }
-
-    try {
-      // Rebuilds the events as MatchEventModel, resolving the
-      // playerId whenever possible (old events already carry playerId/assistId;
-      // events created/edited on this screen use nameToId as a fallback).
-      final eventosModels = events.map((ev) {
-        final playerId =
-            (ev['playerId'] ?? nameToId[ev['player']] ?? ev['player'])
-                .toString();
-
-        final rawAssistId = ev['assistId'] ??
-            (ev['assist'] != null ? nameToId[ev['assist']] : null);
-        final assistId = rawAssistId?.toString();
-
-        return MatchEventModel(
-          matchId: matchIdVar,
-          playerId: playerId,
-          assistPlayerId: (assistId == null || assistId.isEmpty)
-              ? null
-              : assistId,
-          eventType: ev['type'].toString(),
-          timestamp: ev['time']?.toString(),
-        );
-      }).toList();
-
-      // Updates only the score + events. Lineup and rating history
-      // NÃO são tocados aqui de propósito (ver MatchesRepository).
-      await AppServices.instance.matches.updatePartialMatch(
-        matchId: matchIdVar,
-        teamAScore: scoreRed,
-        teamBScore: scoreWhite,
-        events: eventosModels,
-      );
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Partida atualizada com sucesso!"),
-            backgroundColor: Colors.green,
-          ),
-        );
-        Navigator.pop(context, true);
-      }
-    } catch (e, st) {
-      debugPrint('Erro ao salvar partida no Supabase: $e\n$st');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text("Erro ao salvar: $e"),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    }
+  Future<void> _addPlayer(String team) async {
+    final picked = await _pickPlayer(
+      'Adicionar ao time ${_teamName(team)}',
+      exclude: {for (final p in _s.players) p.id},
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _s.addPlayer(_toEditable(picked, team)));
   }
 
-  @override
-  Widget build(BuildContext context) {
-    if (isLoadingPlayers) {
-      return const Scaffold(
-        backgroundColor: AppColors.deepBlue,
-        body: Center(child: CircularProgressIndicator()),
-      );
-    }
-
-    return Scaffold(
-      backgroundColor: AppColors.deepBlue,
-      appBar: AppBar(
-        backgroundColor: AppColors.headerBlue,
-        title: const Text(
-          "Editar Partida",
-          style: TextStyle(color: AppColors.textWhite),
-        ),
-        iconTheme: const IconThemeData(color: Colors.white),
-        actions: [
-          if (!AppServices.instance.features.isReadOnly)
+  Future<void> _replacePlayer(EditablePlayer old) async {
+    final picked = await _pickPlayer(
+      'Quem jogou no lugar de ${old.name}?',
+      exclude: {for (final p in _s.players) p.id},
+    );
+    if (picked == null || !mounted) return;
+    var migrate = true;
+    final count = _s.eventCountOf(old.id);
+    if (count > 0) {
+      final choice = await showDialog<_ReplaceChoice>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: AppColors.headerBlue,
+          title: const Text(
+            'Trocar jogador',
+            style: TextStyle(color: Colors.white),
+          ),
+          content: Text(
+            '${old.name} tem $count ${count == 1 ? 'lance' : 'lances'} nesta partida '
+            '(gols, assistências ou cartões). Passar para ${picked.displayName}?',
+            style: const TextStyle(color: Colors.white70),
+          ),
+          actions: [
             TextButton(
-              onPressed: _saveChanges,
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, _ReplaceChoice.lineupOnly),
+              child: const Text('Só a escalação'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, _ReplaceChoice.all),
               child: const Text(
-                "SALVAR",
-                style: TextStyle(
-                  color: AppColors.accentBlue,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                ),
+                'Trocar tudo',
+                style: TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              "Placar Final",
-              style: TextStyle(color: Colors.white54, fontSize: 16),
-            ),
-            const SizedBox(height: 8),
-
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                Column(
-                  children: [
-                    const Text(
-                      "Vermelho",
-                      style: TextStyle(
-                        color: Colors.redAccent,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        IconButton(
-                          icon: const Icon(
-                            Icons.remove_circle_outline,
-                            color: Colors.white,
-                          ),
-                          onPressed: () =>
-                              setState(() => scoreRed = max(0, scoreRed - 1)),
-                        ),
-                        Text(
-                          "$scoreRed",
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 32,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(
-                            Icons.add_circle_outline,
-                            color: Colors.white,
-                          ),
-                          onPressed: () => setState(() => scoreRed++),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                const Text(
-                  "X",
-                  style: TextStyle(color: Colors.white54, fontSize: 24),
-                ),
-                Column(
-                  children: [
-                    const Text(
-                      "Branco",
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        IconButton(
-                          icon: const Icon(
-                            Icons.remove_circle_outline,
-                            color: Colors.white,
-                          ),
-                          onPressed: () => setState(
-                            () => scoreWhite = max(0, scoreWhite - 1),
-                          ),
-                        ),
-                        Text(
-                          "$scoreWhite",
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 32,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(
-                            Icons.add_circle_outline,
-                            color: Colors.white,
-                          ),
-                          onPressed: () => setState(() => scoreWhite++),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ],
-            ),
-
-            const Divider(color: Colors.white24, height: 40),
-
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  "Eventos da Partida",
-                  style: TextStyle(color: Colors.white54, fontSize: 16),
-                ),
-                ElevatedButton.icon(
-                  icon: const Icon(Icons.add, size: 16, color: Colors.white),
-                  label: const Text(
-                    "Adicionar",
-                    style: TextStyle(color: Colors.white),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.accentBlue,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                  ),
-                  onPressed: () => _showEventDialog(),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-
-            events.isEmpty
-                ? const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(20.0),
-                      child: Text(
-                        "Nenhum evento registrado.",
-                        style: TextStyle(color: Colors.white38),
-                      ),
-                    ),
-                  )
-                : ListView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: events.length,
-                    itemBuilder: (context, index) {
-                      final ev = events[index];
-                      return Dismissible(
-                        key: Key(ev.toString() + index.toString()),
-                        direction: DismissDirection.endToStart,
-                        background: Container(
-                          alignment: Alignment.centerRight,
-                          padding: const EdgeInsets.only(right: 20),
-                          color: Colors.redAccent,
-                          child: const Icon(Icons.delete, color: Colors.white),
-                        ),
-                        onDismissed: (direction) => _deleteEvent(index),
-                        child: Card(
-                          color: AppColors.headerBlue,
-                          child: ListTile(
-                            leading: Icon(
-                              ev['type'] == 'goal'
-                                  ? Icons.sports_soccer
-                                  : ev['type'] == 'own_goal'
-                                  ? Icons.error_outline
-                                  : Icons.style,
-                              color: ev['type'] == 'yellow_card'
-                                  ? Colors.yellow
-                                  : (ev['team'] == 'Vermelho'
-                                        ? Colors.redAccent
-                                        : Colors.white),
-                            ),
-                            title: Text(
-                              "${ev['player']} (${ev['team']})",
-                              style: const TextStyle(color: Colors.white),
-                            ),
-                            subtitle: Text(
-                              _getEventDescription(ev),
-                              style: const TextStyle(color: Colors.white54),
-                            ),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  icon: const Icon(
-                                    Icons.edit,
-                                    color: Colors.white54,
-                                  ),
-                                  onPressed: () =>
-                                      _showEventDialog(index: index),
-                                ),
-                                IconButton(
-                                  icon: const Icon(
-                                    Icons.delete_outline,
-                                    color: Colors.redAccent,
-                                  ),
-                                  onPressed: () => _deleteEvent(index),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
           ],
+        ),
+      );
+      if (choice == null || !mounted) return;
+      migrate = choice == _ReplaceChoice.all;
+    }
+    setState(
+      () => _s.replacePlayer(
+        old.id,
+        _toEditable(picked, old.team),
+        migrateEvents: migrate,
+      ),
+    );
+  }
+
+  Future<void> _removePlayer(EditablePlayer p) async {
+    final count = _s.eventCountOf(p.id);
+    var removeEvents = false;
+    if (count > 0) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: AppColors.headerBlue,
+          title: const Text(
+            'Remover jogador',
+            style: TextStyle(color: Colors.white),
+          ),
+          content: Text(
+            '${p.name} tem $count ${count == 1 ? 'lance' : 'lances'} nesta partida. '
+            'Eles também serão removidos (e o placar calculado muda).',
+            style: const TextStyle(color: Colors.white70),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text(
+                'Remover',
+                style: TextStyle(color: AppColors.redTeam),
+              ),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+      removeEvents = true;
+    }
+    setState(() => _s.removePlayer(p.id, removeEvents: removeEvents));
+  }
+
+  // ───────────── lances ─────────────
+
+  Widget _eventsTab() {
+    final items = _s.eventsByTime;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+      children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.accentBlue,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => _editEvent(),
+            icon: const Icon(Icons.add, size: 18),
+            label: const Text('Adicionar lance'),
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (items.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(
+              child: Text(
+                'Nenhum lance registrado.',
+                style: TextStyle(color: AppColors.textDim),
+              ),
+            ),
+          ),
+        for (final item in items) _eventTile(item.$1, item.$2),
+      ],
+    );
+  }
+
+  Widget _eventTile(int index, EditableEvent e) {
+    final team = _s.teamOfEvent(e);
+    final inLineup = _s.byId(e.playerId) != null;
+    final IconData icon;
+    Color color;
+    String subtitle;
+    switch (e.type) {
+      case 'goal':
+        icon = Icons.sports_soccer;
+        color = AppColors.highlightGreen;
+        subtitle = e.assistId != null
+            ? 'Assistência: ${_nameOf(e.assistId!)}'
+            : 'Jogada individual';
+      case 'own_goal':
+        icon = Icons.error_outline;
+        color = AppColors.redTeam;
+        subtitle = 'Gol contra';
+      case 'yellow_card':
+        icon = Icons.style;
+        color = AppColors.yellowWarning;
+        subtitle = 'Cartão amarelo';
+      default:
+        icon = Icons.style;
+        color = AppColors.redTeam;
+        subtitle = 'Cartão vermelho';
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: AppColors.headerBlue,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: AppColors.borderSubtle),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          dense: true,
+          onTap: () => _editEvent(index: index),
+          leading: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 3,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: _teamColor(team),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(icon, color: color),
+            ],
+          ),
+          title: Row(
+            children: [
+              Flexible(
+                child: Text(
+                  _nameOf(e.playerId),
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: AppColors.textWhite),
+                ),
+              ),
+              if (!inLineup)
+                const Padding(
+                  padding: EdgeInsets.only(left: 6),
+                  child: Tooltip(
+                    message: 'Jogador fora da escalação desta partida',
+                    child: Icon(
+                      Icons.warning_amber_rounded,
+                      size: 16,
+                      color: AppColors.goldAccent,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          subtitle: Text(
+            "$subtitle · ${e.minute}'",
+            style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+          ),
+          trailing: IconButton(
+            tooltip: 'Apagar lance',
+            icon: const Icon(Icons.delete_outline, color: AppColors.redTeam),
+            onPressed: () => setState(() => _s.removeEventAt(index)),
+          ),
         ),
       ),
     );
   }
 
-  String _getEventDescription(Map<String, dynamic> event) {
-    if (event['type'] == 'goal') {
-      if (event['assist'] != null && event['assist'].toString().isNotEmpty) {
-        return "Gol (Assistência: ${event['assist']})";
-      }
-      return "Gol (Jogada Individual)";
+  Future<void> _editEvent({int? index}) async {
+    if (_s.players.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Adicione jogadores na escalação antes de criar lances.',
+          ),
+        ),
+      );
+      return;
     }
-    if (event['type'] == 'own_goal') return "Gol Contra";
-    if (event['type'] == 'yellow_card') return "Cartão Amarelo";
-    if (event['type'] == 'red_card') return "Cartão Vermelho";
-    return "";
+    final result = await showModalBottomSheet<EditableEvent>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surfaceElevated,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) => _EventSheet(
+        state: _s,
+        initial: index == null ? null : _s.events[index],
+      ),
+    );
+    if (result == null || !mounted) return;
+    setState(() => _s.upsertEvent(result, index: index));
+  }
+}
+
+/// Folha para criar/editar um lance: tipo, jogador, assistência e minuto.
+class _EventSheet extends StatefulWidget {
+  final MatchEditState state;
+  final EditableEvent? initial;
+  const _EventSheet({required this.state, this.initial});
+
+  @override
+  State<_EventSheet> createState() => _EventSheetState();
+}
+
+class _EventSheetState extends State<_EventSheet> {
+  late String _type;
+  String? _playerId;
+  String? _assistId;
+  late final TextEditingController _minute;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final i = widget.initial;
+    _type = i?.type ?? 'goal';
+    _playerId = i?.playerId;
+    _assistId = i?.assistId;
+    _minute = TextEditingController(text: i?.minute ?? '00:00');
+  }
+
+  @override
+  void dispose() {
+    _minute.dispose();
+    super.dispose();
+  }
+
+  Color _c(String t) => t == 'white' ? AppColors.whiteTeam : AppColors.redTeam;
+
+  Widget _playerChips({
+    required String? selected,
+    required void Function(String?) onSelect,
+    required Iterable<EditablePlayer> players,
+  }) {
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final p in players)
+          ChoiceChip(
+            avatar: CircleAvatar(radius: 5, backgroundColor: _c(p.team)),
+            label: Text(p.name),
+            selected: selected == p.id,
+            onSelected: (_) => onSelect(p.id),
+          ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.state;
+    final player = _playerId == null ? null : s.byId(_playerId!);
+    final mates = player == null
+        ? <EditablePlayer>[]
+        : s.team(player.team).where((p) => p.id != player.id).toList();
+    const types = [
+      ('goal', 'Gol'),
+      ('own_goal', 'Gol contra'),
+      ('yellow_card', 'Amarelo'),
+      ('red_card', 'Vermelho'),
+    ];
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                widget.initial == null ? 'Novo lance' : 'Editar lance',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 6,
+                children: [
+                  for (final t in types)
+                    ChoiceChip(
+                      label: Text(t.$2),
+                      selected: _type == t.$1,
+                      onSelected: (_) => setState(() => _type = t.$1),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Quem',
+                style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+              ),
+              const SizedBox(height: 6),
+              _playerChips(
+                selected: _playerId,
+                players: s.players,
+                onSelect: (id) => setState(() {
+                  _playerId = id;
+                  if (_assistId == id) _assistId = null;
+                  // assistência só vale para colega de time
+                  final p = id == null ? null : s.byId(id);
+                  final a = _assistId == null ? null : s.byId(_assistId!);
+                  if (p != null && a != null && a.team != p.team) {
+                    _assistId = null;
+                  }
+                }),
+              ),
+              if (_type == 'goal' && player != null) ...[
+                const SizedBox(height: 14),
+                const Text(
+                  'Assistência',
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    ChoiceChip(
+                      label: const Text('Sem assistência'),
+                      selected: _assistId == null,
+                      onSelected: (_) => setState(() => _assistId = null),
+                    ),
+                    for (final p in mates)
+                      ChoiceChip(
+                        avatar: CircleAvatar(
+                          radius: 5,
+                          backgroundColor: _c(p.team),
+                        ),
+                        label: Text(p.name),
+                        selected: _assistId == p.id,
+                        onSelected: (_) => setState(() => _assistId = p.id),
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 14),
+              SizedBox(
+                width: 140,
+                child: TextField(
+                  controller: _minute,
+                  keyboardType: TextInputType.datetime,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: InputDecoration(
+                    labelText: 'Tempo (MM:SS)',
+                    labelStyle: const TextStyle(color: Colors.white54),
+                    errorText: _error,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Cancelar'),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.accentBlue,
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: _playerId == null
+                        ? null
+                        : () {
+                            final text = _minute.text.trim();
+                            if (!RegExp(r'^\d{1,3}:[0-5]\d$').hasMatch(text)) {
+                              setState(() => _error = 'Use o formato 03:25');
+                              return;
+                            }
+                            Navigator.pop(
+                              context,
+                              EditableEvent(
+                                type: _type,
+                                playerId: _playerId!,
+                                assistId: _type == 'goal' ? _assistId : null,
+                                minute: text.length == 4 ? '0$text' : text,
+                              ),
+                            );
+                          },
+                    child: const Text('Salvar lance'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

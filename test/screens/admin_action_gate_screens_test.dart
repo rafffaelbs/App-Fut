@@ -154,8 +154,8 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      expect(find.byIcon(Icons.edit), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.edit));
+      expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.edit_outlined));
       await tester.pumpAndSettle();
 
       // Como a confirmação falhou, não entra na tela de edição

@@ -1,4 +1,5 @@
 import '../../models/match_event_model.dart';
+import '../../models/match_lineup_model.dart';
 import '../../models/match_model.dart';
 
 abstract class MatchesRepository {
@@ -19,6 +20,10 @@ abstract class MatchesRepository {
     required int teamAScore,
     required int teamBScore,
     required List<MatchEventModel> events,
+
+    /// Escalação completa da partida (quem jogou, time e goleiro). `null` =
+    /// não mexe na escalação.
+    List<MatchLineupModel>? lineups,
   });
 
   Future<void> deleteMatch(String matchId);

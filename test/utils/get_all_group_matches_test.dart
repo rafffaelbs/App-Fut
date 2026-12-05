@@ -50,6 +50,7 @@ class FakeMatchesRepository implements MatchesRepository {
     required int teamAScore,
     required int teamBScore,
     required List<MatchEventModel> events,
+    List<MatchLineupModel>? lineups,
   }) async =>
       throw UnimplementedError();
 
