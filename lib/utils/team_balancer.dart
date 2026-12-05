@@ -348,6 +348,64 @@ class TeamBalancer {
     return FillResult(toA, toB);
   }
 
+  /// Avalia (sem sortear nada) o MELHOR resultado possível de [fill] para esse
+  /// conjunto de entrantes: devolve o score e a média de cada time.
+  /// Determinístico. Devolve `null` se não der para avaliar (vagas que não
+  /// fecham ou grupo grande demais para enumerar).
+  static FillEvaluation? evaluateFill({
+    required List<BalancePlayer> stayersA,
+    required List<BalancePlayer> stayersB,
+    required List<BalancePlayer> entering,
+    required int capA,
+    required int capB,
+    BalanceWeights weights = const BalanceWeights(),
+    int maxEntering = 14,
+  }) {
+    final m = entering.length;
+    if (m == 0 || m > maxEntering) return null;
+    if (capA < 0 || capB < 0 || capA + capB != m) return null;
+    if (stayersA.length + capA == 0 || stayersB.length + capB == 0) return null;
+
+    final r = <double>[
+      ...stayersA.map((p) => p.rating),
+      ...stayersB.map((p) => p.rating),
+      ...entering.map((p) => p.rating),
+    ];
+    final base = stayersA.length + stayersB.length;
+    final inA = List<bool>.filled(r.length, false);
+    for (int i = 0; i < stayersA.length; i++) {
+      inA[i] = true;
+    }
+
+    double best = double.infinity;
+    double bestMeanA = 0, bestMeanB = 0;
+    for (int mask = 0; mask < (1 << m); mask++) {
+      if (_popcount(mask) != capA) continue;
+      for (int i = 0; i < m; i++) {
+        inA[base + i] = (mask >> i) & 1 == 1;
+      }
+      final sc = _scoreAssign(r, inA, weights);
+      if (sc < best) {
+        best = sc;
+        double sa = 0, sb = 0;
+        int na = 0, nb = 0;
+        for (int i = 0; i < r.length; i++) {
+          if (inA[i]) {
+            sa += r[i];
+            na++;
+          } else {
+            sb += r[i];
+            nb++;
+          }
+        }
+        bestMeanA = na == 0 ? 0 : sa / na;
+        bestMeanB = nb == 0 ? 0 : sb / nb;
+      }
+    }
+    if (best == double.infinity) return null;
+    return FillEvaluation(best, bestMeanA, bestMeanB);
+  }
+
   // ───────────────────────── Estratégias (simulação) ─────────────────────────
 
   /// Aplica uma [DrawStrategy] a um grupo de jogadores.
@@ -766,6 +824,17 @@ class FillResult {
   final List<BalancePlayer> toA;
   final List<BalancePlayer> toB;
   const FillResult(this.toA, this.toB);
+}
+
+/// Melhor resultado possível de um preenchimento (ver [TeamBalancer.evaluateFill]).
+class FillEvaluation {
+  final double score;
+  final double meanA;
+  final double meanB;
+  const FillEvaluation(this.score, this.meanA, this.meanB);
+
+  /// Diferença de média entre os times (pontos de Overall).
+  double get diff => (meanA - meanB).abs();
 }
 
 class _Cand {

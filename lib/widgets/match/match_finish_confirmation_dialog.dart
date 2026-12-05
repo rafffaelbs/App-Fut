@@ -24,6 +24,12 @@ class MatchExitAction {
   final List<Map<String, dynamic>>? splitWinners;
   final List<Map<String, dynamic>>? splitLosers;
 
+  /// Linha extra "Equilíbrio:" (ex.: "diferença de força ≈ 0.8 pt ..."). Opcional.
+  final String? balanceNote;
+
+  /// Linha extra "Fila:" quando a fila foi ajustada para equilibrar. Opcional.
+  final String? queueNote;
+
   const MatchExitAction({
     required this.type,
     required this.title,
@@ -35,6 +41,8 @@ class MatchExitAction {
     required this.entering,
     this.splitWinners,
     this.splitLosers,
+    this.balanceNote,
+    this.queueNote,
   });
 }
 
@@ -51,6 +59,10 @@ class MatchFinishConfirmationDialog extends StatefulWidget {
   final int timerDurationSeconds;
   final ValueChanged<MatchExitAction> onConfirm;
 
+  /// Se informado, o diálogo mostra a opção "Misturar todos os jogadores em
+  /// campo" e chama este callback (em vez de [onConfirm]) com a escolha.
+  final void Function(MatchExitAction action, bool mixAll)? onConfirmMix;
+
   const MatchFinishConfirmationDialog({
     super.key,
     required this.scoreRed,
@@ -62,6 +74,7 @@ class MatchFinishConfirmationDialog extends StatefulWidget {
     this.timerEnabled = true,
     this.timerDurationSeconds = kMatchFinishConfirmationDelaySeconds,
     required this.onConfirm,
+    this.onConfirmMix,
   });
 
   @override
@@ -72,6 +85,7 @@ class MatchFinishConfirmationDialog extends StatefulWidget {
 class _MatchFinishConfirmationDialogState
     extends State<MatchFinishConfirmationDialog> {
   late MatchExitAction _currentAction;
+  bool _mixAll = false;
   int _remainingSeconds = 0;
   Timer? _timer;
 
@@ -305,9 +319,45 @@ class _MatchFinishConfirmationDialogState
                       label: 'Entra:',
                       value: _formatEnteringPlayers(_currentAction.entering),
                     ),
+                    if (_currentAction.queueNote != null) ...[
+                      const SizedBox(height: 6),
+                      _buildDetailRow(
+                        icon: Icons.swap_vert,
+                        iconColor: Colors.amberAccent,
+                        label: 'Fila:',
+                        value: _currentAction.queueNote!,
+                      ),
+                    ],
+                    if (_currentAction.balanceNote != null) ...[
+                      const SizedBox(height: 6),
+                      _buildDetailRow(
+                        icon: Icons.balance,
+                        iconColor: Colors.greenAccent,
+                        label: 'Equilíbrio:',
+                        value: _currentAction.balanceNote!,
+                      ),
+                    ],
                   ],
                 ),
               ),
+              if (widget.onConfirmMix != null &&
+                  _currentAction.type != MatchExitType.splitWinner)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  activeColor: AppColors.accentBlue,
+                  value: _mixAll,
+                  onChanged: (v) => setState(() => _mixAll = v ?? false),
+                  title: const Text(
+                    'Misturar todos os jogadores em campo',
+                    style: TextStyle(color: Colors.white, fontSize: 13),
+                  ),
+                  subtitle: const Text(
+                    'Refaz os dois times do zero, equilibrados, depois de montar a próxima partida.',
+                    style: TextStyle(color: Colors.white54, fontSize: 11),
+                  ),
+                ),
             ],
           ),
         ),
@@ -359,7 +409,11 @@ class _MatchFinishConfirmationDialogState
                         ? null
                         : () {
                             Navigator.pop(context);
-                            widget.onConfirm(_currentAction);
+                            if (widget.onConfirmMix != null) {
+                              widget.onConfirmMix!(_currentAction, _mixAll);
+                            } else {
+                              widget.onConfirm(_currentAction);
+                            }
                           },
                     icon: Icon(
                       isConfirmDisabled ? Icons.hourglass_top : Icons.check,

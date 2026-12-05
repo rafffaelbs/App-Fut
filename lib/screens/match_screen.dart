@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/constants.dart';
 import '../utils/entering_players_calculator.dart';
+import '../utils/queue_balancer.dart';
 import '../utils/player_identity.dart';
 import '../utils/rating_calculator.dart';
 import '../utils/overall_calculator.dart';
@@ -3553,12 +3554,20 @@ class _MatchScreenState extends State<MatchScreen>
 
     _scheduleSiteSync();
 
-    final whiteLeavers = List<Map<String, dynamic>>.from(teamWhite);
-    final redLeavers = List<Map<String, dynamic>>.from(teamRed);
-    final bothLeavers = <Map<String, dynamic>>[
-      ...teamRed,
-      ...teamWhite,
-    ]..shuffle(Random());
+    // Quem sai volta para o fim da fila alternando forte/fraco (em vez de
+    // aleatório), para os próximos grupos saírem equilibrados. Ver QueueBalancer.
+    List<Map<String, dynamic>> orderLeavers(List<Map<String, dynamic>> l) =>
+        QueueBalancer.interleaveLeavers<Map<String, dynamic>>(
+          l,
+          playerOverallOf,
+        );
+    final whiteLeavers = orderLeavers(teamWhite);
+    final redLeavers = orderLeavers(teamRed);
+    final bothLeavers = orderLeavers([...teamRed, ...teamWhite]);
+
+    final planWhite = _planEntering(whiteLeavers);
+    final planRed = _planEntering(redLeavers);
+    final planBoth = _planEntering(bothLeavers);
 
     final winners = redWon
         ? List<Map<String, dynamic>>.from(teamRed)
@@ -3577,7 +3586,9 @@ class _MatchScreenState extends State<MatchScreen>
       leavingSummary: "Time Branco (${whiteLeavers.length} jogadores)",
       stayingSummary: "Time Vermelho continua em campo",
       leavers: whiteLeavers,
-      entering: _calculateEnteringPlayers(whiteLeavers),
+      entering: planWhite.entering,
+      balanceNote: _balanceNote(planWhite),
+      queueNote: _queueNote(planWhite),
     );
 
     final optRed = MatchExitAction(
@@ -3590,7 +3601,9 @@ class _MatchScreenState extends State<MatchScreen>
       leavingSummary: "Time Vermelho (${redLeavers.length} jogadores)",
       stayingSummary: "Time Branco continua em campo",
       leavers: redLeavers,
-      entering: _calculateEnteringPlayers(redLeavers),
+      entering: planRed.entering,
+      balanceNote: _balanceNote(planRed),
+      queueNote: _queueNote(planRed),
     );
 
     final optBoth = MatchExitAction(
@@ -3605,7 +3618,9 @@ class _MatchScreenState extends State<MatchScreen>
       leavingSummary: "Time Vermelho e Time Branco",
       stayingSummary: "Nenhum time continua em campo",
       leavers: bothLeavers,
-      entering: _calculateEnteringPlayers(bothLeavers),
+      entering: planBoth.entering,
+      balanceNote: _balanceNote(planBoth),
+      queueNote: _queueNote(planBoth),
     );
 
     final enteringForSplit = EnteringPlayersCalculator.forSplit(
@@ -3649,6 +3664,23 @@ class _MatchScreenState extends State<MatchScreen>
 
     final manualOptions = [optWhite, optRed, optBoth, optSplit];
 
+    void confirmExit(MatchExitAction action, bool mixAll) {
+      if (action.type == MatchExitType.splitWinner) {
+        if (isTie) {
+          _showChooseWinnerForSplitDialog();
+        } else {
+          _splitWinner(
+            action.splitWinners ?? winners,
+            action.splitLosers ?? losers,
+          );
+        }
+      } else {
+        _processMatchExit(action.leavers);
+        // "Misturar todos": refaz os dois times em campo, equilibrados.
+        if (mixAll) _rebalanceCurrentTeams();
+      }
+    }
+
     if (!mounted) return;
     showDialog(
       context: context,
@@ -3662,34 +3694,88 @@ class _MatchScreenState extends State<MatchScreen>
         manualOptions: manualOptions,
         timerEnabled: _confirmTimerEnabled,
         timerDurationSeconds: kMatchFinishConfirmationDelaySeconds,
-        onConfirm: (action) {
-          if (action.type == MatchExitType.splitWinner) {
-            if (isTie) {
-              _showChooseWinnerForSplitDialog();
-            } else {
-              _splitWinner(
-                action.splitWinners ?? winners,
-                action.splitLosers ?? losers,
-              );
-            }
-          } else {
-            _processMatchExit(action.leavers);
-          }
-        },
+        onConfirm: (action) => confirmExit(action, false),
+        onConfirmMix: confirmExit,
       ),
     );
   }
 
-  /// Calcula quem da fila deve entrar caso [leavers] saiam de campo.
-  List<Map<String, dynamic>> _calculateEnteringPlayers(
-    List<Map<String, dynamic>> leavers,
-  ) =>
-      EnteringPlayersCalculator.forExit(
-        presentPlayers: presentPlayers,
-        teamRed: teamRed,
-        teamWhite: teamWhite,
-        leavers: leavers,
-      );
+  /// Plano de quem entra caso [leavers] saiam de campo. A MESMA conta serve
+  /// para o preview do diálogo e para confirmar (é determinística), então o
+  /// "Entra:" mostrado é sempre quem realmente entra.
+  ///
+  /// Regra: a fila anda na ordem, exceto as últimas vagas, que podem trocar
+  /// por alguém logo atrás se isso equilibrar bem mais os times. Quem foi
+  /// pulado entra garantido no jogo seguinte (marca `fila_pulado`).
+  /// No modo draft, ou se as vagas não fecham, vale a fila pura.
+  _EnteringPlan _planEntering(List<Map<String, dynamic>> leavers) {
+    final fifo = EnteringPlayersCalculator.forExit(
+      presentPlayers: presentPlayers,
+      teamRed: teamRed,
+      teamWhite: teamWhite,
+      leavers: leavers,
+    );
+    if (isDraftMode) return _EnteringPlan(fifo);
+
+    final leavingIds = leavers.map(_pid).toSet();
+    final stayRed =
+        teamRed.where((p) => !leavingIds.contains(_pid(p))).toList();
+    final stayWhite =
+        teamWhite.where((p) => !leavingIds.contains(_pid(p))).toList();
+    final capRed = widget.totalPlayers - stayRed.length;
+    final capWhite = widget.totalPlayers - stayWhite.length;
+    if (capRed < 0 || capWhite < 0 || capRed + capWhite != leavers.length) {
+      return _EnteringPlan(fifo);
+    }
+
+    final inField = {
+      for (final p in teamRed) _pid(p),
+      for (final p in teamWhite) _pid(p),
+    };
+    final queue = presentPlayers
+        .where((p) => p['desistiu'] != true && !inField.contains(_pid(p)))
+        .toList();
+    final byId = {for (final p in queue) _pid(p): p};
+    final pick = QueueBalancer.pickEntering(
+      queue: [
+        for (final p in queue)
+          QueueEntry(_balancePlayer(p), skippedLast: p['fila_pulado'] == true),
+      ],
+      stayersA: stayRed.map(_balancePlayer).toList(),
+      stayersB: stayWhite.map(_balancePlayer).toList(),
+      capA: capRed,
+      capB: capWhite,
+    );
+    final entering = [
+      for (final bp in pick.entering)
+        if (byId[bp.id] != null) byId[bp.id]!,
+    ];
+    return _EnteringPlan(
+      entering,
+      skippedIds: pick.skippedIds,
+      evaluation: pick.evaluation,
+    );
+  }
+
+  String? _balanceNote(_EnteringPlan plan) {
+    final ev = plan.evaluation;
+    if (ev == null) return null;
+    return 'diferença de força ≈ ${ev.diff.toStringAsFixed(1)} pt '
+        '(Vermelho ${ev.meanA.toStringAsFixed(1)} x '
+        'Branco ${ev.meanB.toStringAsFixed(1)})';
+  }
+
+  String? _queueNote(_EnteringPlan plan) {
+    if (plan.skippedIds.isEmpty) return null;
+    final names = [
+      for (final p in presentPlayers)
+        if (plan.skippedIds.contains(_pid(p))) p['name'].toString(),
+    ];
+    if (names.isEmpty) return null;
+    return '${names.join(', ')} ${names.length == 1 ? 'fica' : 'ficam'} '
+        'para o próximo jogo (entra${names.length == 1 ? '' : 'm'} garantido'
+        '${names.length == 1 ? '' : 's'}).';
+  }
 
   Future<void> _appendLocalHistory(Map<String, dynamic> matchRecord) async {
     await AppServices.instance.matchHistory
@@ -4126,15 +4212,18 @@ class _MatchScreenState extends State<MatchScreen>
         }
       }
 
-      List<Map<String, dynamic>> entering = [];
-      int needed = leavers.length;
-      for (var p in presentPlayers) {
-        if (entering.length >= needed) break;
-        if (p['desistiu'] == true) continue; // quem desistiu nunca entra
+      // Mesma conta do preview do diálogo (quem desistiu nunca entra).
+      final plan = _planEntering(leavers);
+      final List<Map<String, dynamic>> entering = plan.entering;
+      // Quem foi pulado entra garantido no próximo jogo; quem entrou limpa a marca.
+      final enteringIds = entering.map(_pid).toSet();
+      for (final p in presentPlayers) {
         final id = _pid(p);
-        if (!teamRed.any((t) => _pid(t) == id) &&
-            !teamWhite.any((t) => _pid(t) == id))
-          entering.add(p);
+        if (plan.skippedIds.contains(id)) {
+          p['fila_pulado'] = true;
+        } else if (enteringIds.contains(id)) {
+          p.remove('fila_pulado');
+        }
       }
 
       teamRed.removeWhere((p) => leavers.any((l) => _pid(l) == _pid(p)));
@@ -4316,4 +4405,16 @@ class _MatchScreenState extends State<MatchScreen>
     if (history.length > 50) history.removeAt(0);
     await prefs.setStringList('sync_history', history);
   }
+}
+
+/// Quem entra em campo (ver `_planEntering`).
+class _EnteringPlan {
+  final List<Map<String, dynamic>> entering;
+  final List<String> skippedIds;
+  final FillEvaluation? evaluation;
+  const _EnteringPlan(
+    this.entering, {
+    this.skippedIds = const [],
+    this.evaluation,
+  });
 }
