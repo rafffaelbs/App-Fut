@@ -35,7 +35,13 @@ class _SessionsScreenState extends State<SessionsScreen> {
   }
 
   Future<void> _checkAdmin() async {
-    final isAdmin = await AppServices.instance.permissions.isAdmin(widget.groupId);
+    // Fail-safe: erro na checagem (ex.: sem internet e sem valor guardado) = não é admin.
+    bool isAdmin = false;
+    try {
+      isAdmin = await AppServices.instance.permissions.isAdmin(widget.groupId);
+    } catch (_) {
+      isAdmin = false;
+    }
     if (mounted) setState(() => _isAdmin = isAdmin);
   }
 

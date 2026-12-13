@@ -63,9 +63,11 @@ Status: ✅ feito · 🔄 em andamento · ⏳ pendente · ⏸️ adiada · ❌ c
 | F2-t4 | Passo 5 de `docs/F2_T6_testes.md` (testes do admin das funções de token) | 2 | ⏳ | Enzo | T6 | — | — |
 | F2-t5 | Decidir se gira o token antes de divulgar o link (atualizar secret `FUT_TOKEN` e rodar o workflow) | 2 | ⏳ | Enzo | T7 | — | — |
 | T7b | Aposentar o site antigo (envio `sync_data`, `my_sync_code`; lista em ARCHITECTURE §14) | 2 | ⏳ **por último** | AG + Enzo | E1 e site novo em uso pelos amigos; revisão e teste de modo avião | `chore/remove-old-site` | — |
-| S1b | `createGhostPlayer` sem RETURNING e fim do plano B sem filtro | S1 | 🧪 código pronto (commit `85cabd0`), **falta checklist manual 1-4 e 9 e merge** | AG | nenhuma | `fix/ghost-player-insert` | — |
-| S1a | SQL da policy `players_select` (`docs/S1_players_select_rls.sql`) | S1 | ⏳ | Claude (SQL) + Enzo | S1b, instalar nos admins, backup | sem branch | — |
-| C1 | Preview "Entra:" no fim de partida (`match_screen.dart:3682-3702`) | C | 🧪 código pronto (commit `c45bbc7`), **falta teste de modo avião e merge** | AG | nenhuma (ordem: depois da C3a) | `fix/entering-preview` | — |
+| S1b | `createGhostPlayer` sem RETURNING e fim do plano B sem filtro | S1 | ✅ na `main` (commit `85cabd0`); checklist manual 1-4 e 9 feito em 13/12/2026 (grupo novo vazio não testado, DUVIDAS #54) | AG | nenhuma | `fix/ghost-player-insert` (já mesclada; branch removida) | 2026-12-13 |
+| S1a | SQL da policy `players_select` (`docs/S1_players_select_rls.sql`) | S1 | ⏳ falta só o backup e rodar o SQL (S1b ✅; app novo já nos admins, 13/12/2026) | Claude (SQL) + Enzo | backup | sem branch | — |
+| C1 | Preview "Entra:" no fim de partida (`match_screen.dart:3682-3702`) | C | 🧪 na `main` (commit `c45bbc7`); testes de modo avião feitos pelo Enzo em 13/12/2026 e passando (falta só confirmar a lista do Bloco 1 da TST1) | AG | nenhuma | `fix/entering-preview` (já mesclada; branch removida) | — |
+| C6 | Admin sem internet: guardar no aparelho o resultado de "sou admin" (só para as telas; offline não abria as configurações) | C | 🧪 código pronto na branch `fix/admin-offline` (sem commit ainda); **falta teste no aparelho** (modo avião: configurações carregam; time padrão certo) | Claude Code | nenhuma | `fix/admin-offline` | — |
+| TL2 | Limpar os warnings do `flutter analyze` (18 → 5; sobraram de propósito `match_screen`, `rating_calculator` e `tool/legacy`) | TL | 🧪 na `main` (commit `78a0cb0`); `analyze` = 0 erros e 5 warnings em 13/12/2026; **falta o teste leve no aparelho** (Enzo) | Claude Code | nenhuma | `chore/analyze-warnings` (já mesclada; branch removida) | — |
 | C2 | Nota do jogador pela história inteira | C | ✅ | Claude Code | nenhuma | `fix/rating-all-history` (já mesclada; branch removida) | 2026-11-15 (merge `027fb03`) |
 | C3 | Investigar senha e RLS do histórico (somente leitura) | C | ✅ | Claude Code | C2, C4 | sem branch | 2026-11-16 |
 | C3a | Esconder ações de edição de quem não é admin (menu ⋮ do grupo e histórico) | C | ✅ | AG | C3 ✅, C3b ✅ | `fix/admin-only-actions` | 2026-11-16 |
@@ -82,7 +84,7 @@ Status: ✅ feito · 🔄 em andamento · ⏳ pendente · ⏸️ adiada · ❌ c
 | T14 | `custom_badges`, `MatchHistoryStore` e limpeza ao importar | 3 | ⏳ | Claude | não consta | não consta | — |
 | T15 | Build Android do app público | 3 | ⏳ | AG | não consta | não consta | — |
 
-**Ordem das frentes:** C2 ✅, C4 ✅, C3 ✅, C3b ✅, C3a ✅, C3c ✅, C1, C5; depois as pendências da Fase 2 (F2-t1 a F2-t5) e a S1; depois a Fase 3; **T7b por último**.
+**Ordem das frentes:** C2 ✅, C4 ✅, C3 ✅, C3b ✅, C3a ✅, C3c ✅, C1, C6, C5; depois as pendências da Fase 2 (F2-t1 a F2-t5) e a S1; depois a Fase 3; **T7b por último**.
 
 ## Como usar
 

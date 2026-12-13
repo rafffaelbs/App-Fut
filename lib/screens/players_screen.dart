@@ -61,7 +61,12 @@ class _PlayersScreenState extends State<PlayersScreen> {
   }
 
   Future<void> _checkAdmin() async {
-    final isAdmin = await AppServices.instance.permissions.isAdmin(widget.groupId);
+    bool isAdmin = false;
+    try {
+      isAdmin = await AppServices.instance.permissions.isAdmin(widget.groupId);
+    } catch (_) {
+      isAdmin = false; // fail-safe: sem internet e sem valor guardado
+    }
     if (mounted) setState(() => _isAdmin = isAdmin);
   }
 
