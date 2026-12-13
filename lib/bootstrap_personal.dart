@@ -16,6 +16,7 @@ import 'data/supabase/supabase_auth_service.dart';
 import 'data/supabase/supabase_config.dart';
 import 'data/supabase/supabase_diagnostics_service.dart';
 import 'data/supabase/supabase_match_outbox.dart';
+import 'data/supabase/cached_permission_service.dart';
 import 'data/supabase/supabase_permission_service.dart';
 import 'data/supabase/supabase_site_sync_service.dart';
 
@@ -64,7 +65,9 @@ Future<void> bootstrapPersonal() async {
     sessionArrivals: SupabaseSessionArrivalsRepository(client: client),
     actionLogs: actionLogs,
     auth: auth,
-    permissions: permissions,
+    // Só a tela usa o cache do "sou admin" (offline); os repositórios acima
+    // continuam com a checagem estrita no servidor.
+    permissions: CachedPermissionService(permissions),
     outbox: outbox,
     matchHistory: matchHistory,
     customBadges: customBadges,
