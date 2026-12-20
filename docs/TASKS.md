@@ -1,7 +1,8 @@
-# TASKS.md — Índice e fonte única do estado das tarefas (v7, atualizado em 15/11/2026)
+# TASKS.md — Índice e fonte única do estado das tarefas (v8, atualizado em 20/12/2026)
 
 > Este arquivo é o **índice** e a **única tabela de estado** de todas as tarefas (para importar no Obsidian). Os prompts, branches e prompts de revisão ficam em um arquivo por fase. O agente (AG ou Claude Code) lê `docs/ARCHITECTURE.md` e **apenas o arquivo da fase atual**.
-> **Suíte de testes: 350 passando** (rodada em 16/11/2026, após a C3c; 0 erros no analyze, 14 warnings). Números antigos (217, 222, 308, 320) nos arquivos de fase são históricos.
+> **Suíte de testes:** a última contagem registrada é **360 passando** (03/12/2026, branch da C1). As features de 04-05/12 trouxeram testes novos que ainda não foram contados: rode `flutter test` para ter o número atual. Analyze em 03/12: 0 erros, 5 warnings (ver TL2). Números antigos (217, 222, 308, 320, 350) nos arquivos de fase são históricos.
+> **Estado da `main` (20/12/2026):** último commit `3b3948b` (05/12). C1, S1b e TL2 já estão na `main`, junto das features de 04-05/12 (D1 a D5), mescladas pela branch `test/apk-completo`.
 
 ## Arquivos
 
@@ -10,9 +11,10 @@
 | Fase 0 (T0, T0b, T0c, T0d, T0e, T0g) | `docs/F0-TASK.md` | ✅ concluída e integrada na `main` (histórico) |
 | Fase 1 (T1, T2, T3a a T3e, T4) e Fase 1b (T-B1 a T-B6c) | `docs/F1-TASK.md` | ✅ concluídas e integradas na `main` (histórico) |
 | Fase 2 (site somente leitura, T5 a T7b, E1) | `docs/F2-TASK.md` | ✅ **encerrada em 15/11/2026**: site no ar em `app-fut-site.pages.dev/fut`. E1 (E1a a E1d) concluída. Pendências de teste: F2-t1 a F2-t5 abaixo; T7b e T6c abaixo |
-| **Fase C: correções pós-Fase 2 (C1 a C5)** | `docs/C-TASK.md` | 🔄 **arquivo dos prompts da fase C** (cabeçalho, prompts de C1, C2, C3 e C5; a C4 foi executada, ver `docs/DIAGNOSTICO_AG_2026-11-15.md`) |
+| **Fase C: correções pós-Fase 2 (C1 a C5)** | `docs/C-TASK.md` | 🔄 quase encerrada: só falta a **C5** (C1 mesclada na `main` em 05/12). Arquivo dos prompts da fase C (cabeçalho, prompts de C1, C2, C3 e C5; a C4 foi executada, ver `docs/DIAGNOSTICO_AG_2026-11-15.md`) |
 | Fase 3 (app público offline, T8 a T15) | `docs/F3-TASK.md` | ⏳ depois da Fase 2 (encerrada em 15/11) e da fase C; prompts ainda não escritos. A estética do site chama-se **E1**, para não colidir com T8 a T15 |
-| **S1 — Segurança do RLS de `players`** (fora das fases) | `docs/S1-TASK.md` | ⏳ desenho concluído; S1b (app, AG) → instalar nos admins → S1a (SQL). Prioridade alta, não urgente. Trata da **leitura** de `players` (policy `players_select`, que expõe e-mail); a edição de colunas da própria linha é a DUVIDAS #28 |
+| **S1 — Segurança do RLS de `players`** (fora das fases) | `docs/S1-TASK.md` | 🔄 S1b ✅ na `main` (05/12) → instalar nos admins → S1a (SQL). Prioridade alta, não urgente. Trata da **leitura** de `players` (policy `players_select`, que expõe e-mail); a edição de colunas da própria linha é a DUVIDAS #28 |
+| **Melhorias de dezembro (D1 a D5)** (fora das fases) | sem arquivo próprio (feitas direto com o Claude Code; detalhe nos commits e em `docs/TESTES_PENDENTES.md`) | ✅ na `main` em 05/12/2026; testes manuais em `docs/TESTES_PENDENTES.md` |
 | Diagnóstico do AG de 15/11 | `docs/DIAGNOSTICO_AG_2026-11-15.md` | registro (A1 a A9) |
 
 Ponto de partida oficial: a `main` atual. A tag `pre-refactor` fica só como referência de comparação.
@@ -63,16 +65,23 @@ Status: ✅ feito · 🔄 em andamento · ⏳ pendente · ⏸️ adiada · ❌ c
 | F2-t4 | Passo 5 de `docs/F2_T6_testes.md` (testes do admin das funções de token) | 2 | ⏳ | Enzo | T6 | — | — |
 | F2-t5 | Decidir se gira o token antes de divulgar o link (atualizar secret `FUT_TOKEN` e rodar o workflow) | 2 | ⏳ | Enzo | T7 | — | — |
 | T7b | Aposentar o site antigo (envio `sync_data`, `my_sync_code`; lista em ARCHITECTURE §14) | 2 | ⏳ **por último** | AG + Enzo | E1 e site novo em uso pelos amigos; revisão e teste de modo avião | `chore/remove-old-site` | — |
-| S1b | `createGhostPlayer` sem RETURNING e fim do plano B sem filtro | S1 | 🧪 código pronto (commit `85cabd0`), **falta checklist manual 1-4 e 9 e merge** | AG | nenhuma | `fix/ghost-player-insert` | — |
+| S1b | `createGhostPlayer` sem RETURNING e fim do plano B sem filtro | S1 | ✅ na `main` (commit `85cabd0`; checklist manual 1-4 e 9 não registrado, ver TESTES_PENDENTES) | Claude Code | nenhuma | `fix/ghost-player-insert` | 2026-12-05 (merge `b0a466e`) |
 | S1a | SQL da policy `players_select` (`docs/S1_players_select_rls.sql`) | S1 | ⏳ | Claude (SQL) + Enzo | S1b, instalar nos admins, backup | sem branch | — |
-| C1 | Preview "Entra:" no fim de partida (`match_screen.dart:3682-3702`) | C | 🧪 código pronto (commit `c45bbc7`), **falta teste de modo avião e merge** | AG | nenhuma (ordem: depois da C3a) | `fix/entering-preview` | — |
+| C1 | Preview "Entra:" no fim de partida (cálculo em `lib/utils/entering_players_calculator.dart`) | C | ✅ na `main` (commit `c45bbc7`; teste de modo avião não registrado, ver TESTES_PENDENTES). Depois a D1 passou a calcular o "Entra:" pela fila equilibrada | Claude Code | nenhuma | `fix/entering-preview` | 2026-12-05 (base de `test/apk-completo`) |
 | C2 | Nota do jogador pela história inteira | C | ✅ | Claude Code | nenhuma | `fix/rating-all-history` (já mesclada; branch removida) | 2026-11-15 (merge `027fb03`) |
 | C3 | Investigar senha e RLS do histórico (somente leitura) | C | ✅ | Claude Code | C2, C4 | sem branch | 2026-11-16 |
 | C3a | Esconder ações de edição de quem não é admin (menu ⋮ do grupo e histórico) | C | ✅ | AG | C3 ✅, C3b ✅ | `fix/admin-only-actions` | 2026-11-16 |
 | C3b | Conferir o RLS real de `matches`/`sessions` (`pg_policies`) | C | ✅ RLS correto: as 5 tabelas exigem `is_group_admin` | Enzo (rodou o SQL) | C3 | sem branch | 2026-11-16 |
 | C3c | Confirmação do admin (autenticação do aparelho ou senha do app) nas ações destrutivas; remove o `"0101"` | C | ✅ | AG | C3a | `feat/admin-action-gate` | 2026-11-16 |
-| C4 | Atualizar os docs (este conjunto de mudanças) | C | ✅ | Claude Code | C2 | `docs/atualizacao-2026-11-15` | 2026-11-15 (commit na branch; falta o merge do Enzo) |
+| C4 | Atualizar os docs (este conjunto de mudanças) | C | ✅ | Claude Code | C2 | `docs/atualizacao-2026-11-15` | 2026-11-15 |
 | C5 | Mover `F2_T6_share_link.sql` para `docs/sql/` (sem token) | C | ⏳ | Enzo fornece o arquivo | nenhuma | `docs/share-link-sql` | — |
+| TL2 | Limpar warnings do analyze (parcial: 18 → 5) | fora das fases | ✅ parcial na `main` (commit `78a0cb0`). Os 5 restantes ficam de propósito (`match_screen`, `rating_calculator`, `tool/legacy`) | Claude Code | nenhuma | `chore/analyze-warnings` | 2026-12-05 (merge `1efbd95`) |
+| TL1 | Fatiar `match_screen` e `player_detail` (arquivos muito grandes) | fora das fases | ⏳ refactor grande; exige teste de modo avião | a definir | C1 e S1b ✅ | não criada | — |
+| D1 | Fila equilibrada no fim de partida (`QueueBalancer`; misturar times só após empate ou limite de vitórias; opção ligar/desligar em Configurações, chave `queue_balance_enabled`) | dezembro | ✅ na `main` (commits `4da0c54`, `a297ed7`, `3b3948b`); teste manual pendente | Claude Code | C1 | não consta | 2026-12-05 |
+| D2 | Novo histórico: tela de leitura, nova tela de edição de partida e assistência abaixo de cada artilheiro | dezembro | ✅ na `main` (commits `213c66e`, `ef8a285`, `a14d150`); teste manual pendente | Claude Code | nenhuma | `feat/history-redesign` | 2026-12-05 |
+| D3 | Uniformes: cor e tipo (camisa, colete, sem camisa) de cada lado, em Configurações (chaves `team_style_left` e `team_style_right`) | dezembro | ✅ na `main` (commit `51eaef0`); teste manual pendente | Claude Code | nenhuma | `feat/team-kits` | 2026-12-04 |
+| D4 | Estatísticas: jogos de goleiro contados à parte; gols e assistências contam sempre | dezembro | ✅ na `main` (commit `b77a679`); conferir números no app | Claude Code | nenhuma | não consta | 2026-12-04 |
+| D5 | App abre mais rápido: consultas em paralelo e histórico baixado uma vez só (memória de 20 s) | dezembro | ✅ na `main` (commit `604d7ee`); teste manual pendente | Claude Code | nenhuma | não consta | 2026-12-05 |
 | T8 | Schema drift + migrações | 3 | ⏳ | Claude | não consta | não consta | — |
 | T9 | Repositórios locais simples | 3 | ⏳ | AG | não consta | não consta | — |
 | T10 | Repositórios locais com transação + `LocalMatchOutbox` | 3 | ⏳ | Claude | não consta | não consta | — |
@@ -82,7 +91,7 @@ Status: ✅ feito · 🔄 em andamento · ⏳ pendente · ⏸️ adiada · ❌ c
 | T14 | `custom_badges`, `MatchHistoryStore` e limpeza ao importar | 3 | ⏳ | Claude | não consta | não consta | — |
 | T15 | Build Android do app público | 3 | ⏳ | AG | não consta | não consta | — |
 
-**Ordem das frentes:** C2 ✅, C4 ✅, C3 ✅, C3b ✅, C3a ✅, C3c ✅, C1, C5; depois as pendências da Fase 2 (F2-t1 a F2-t5) e a S1; depois a Fase 3; **T7b por último**.
+**Ordem das frentes:** C2 ✅, C4 ✅, C3 ✅, C3b ✅, C3a ✅, C3c ✅, C1 ✅, S1b ✅, TL2 ✅ (parcial), D1 a D5 ✅; agora os testes manuais de `docs/TESTES_PENDENTES.md`, a C5, as pendências da Fase 2 (F2-t1 a F2-t5) e a S1a; depois a Fase 3; **T7b por último**.
 
 ## Como usar
 
