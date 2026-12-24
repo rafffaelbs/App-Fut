@@ -5,7 +5,7 @@
 ## 1. C1 — preview "Entra:" · na main (commit `c45bbc7`)
 - **O que mudou:** cálculo de quem entra em `lib/utils/entering_players_calculator.dart` (função pura). `_processMatchExit`, fila offline e estado da partida não foram alterados. Corrigido também o "Dividir o time vencedor".
 - **Atenção:** o fim de partida mudou de novo na D1 (fila equilibrada, seção 4); teste os dois juntos.
-- **Teste manual (modo avião, ainda não registrado como feito):**
+- **Teste manual (modo avião; feito em 13/12 segundo o Obsidian, TST1):**
   1. Modo avião, pelada com 8 jogadores (4 em cada time). Finalize a partida: **Entra:** deve dizer "Nenhum jogador na fila".
   2. Repita com 2 extras na fila: **Entra:** mostra esses 2, nunca alguém do time que sai.
   3. Teste "Sair os 2 times" e "Dividir o time vencedor" e confira que o preview bate com quem entra depois de confirmar.
@@ -13,7 +13,7 @@
 
 ## 2. S1b — `createGhostPlayer` sem RETURNING · na main (commit `85cabd0`)
 - **O que mudou (só `players_repository.dart`):** jogador fantasma inserido sem pedir a linha de volta; vincula ao grupo; só então lê por id. Grupo sem elenco devolve lista vazia (não busca `players` sem filtro).
-- **Teste manual (checklist 1 a 4 e 9 do ARCHITECTURE, ainda não registrado):** criar jogador novo e vê-lo no elenco; adicioná-lo a uma pelada; abrir o grupo em modo avião e ver o elenco do cache; abrir grupo recém-criado sem jogadores (deve ficar vazio).
+- **Teste manual (checklist 1 a 4 e 9 do ARCHITECTURE; feito segundo o Obsidian, TST1):** criar jogador novo e vê-lo no elenco; adicioná-lo a uma pelada; abrir o grupo em modo avião e ver o elenco do cache; abrir grupo recém-criado sem jogadores (deve ficar vazio).
 - **Depois a S1a é sua:** instalar o app novo nos admins → backup → rodar `docs/S1_players_select_rls.sql`. Ver `docs/DUVIDAS.md` #54.
 
 ## 3. TL2 — warnings do analyze · na main (commit `78a0cb0`, parcial)
