@@ -717,3 +717,26 @@ Resolvido em fix/players-cache
 - **Plano B do elenco (`getPlayersByGroup`):** só mudou o ramo "consulta ok, mas elenco vazio" → agora devolve `[]`. O ramo de erro/rede **sem cache** continua caindo no `select()` sem filtro (como antes, para não mexer no comportamento offline). Com a policy nova (S1a) esse `select()` só devolveria os jogadores visíveis; avaliar se vale trocar por `[]` também.
 - **Teste que NÃO foi possível:** o cliente Supabase não é simulável nos testes atuais, então o ramo "elenco vazio → `[]` sem consulta sem filtro" e o "erro com cache" só estão cobertos por leitura do código e pelo teste manual. A ordem do `createGhostPlayer` está testada pela função pura `createGhostPlayerFlow`.
 - **Outros `.insert(...).select(...)` com `players` (grep em `lib/`):** `createPlayerWithUser` (`players_repository.dart`, grava `creator_id = userId`, fica legível, não muda) e `group_members_repository.dart:93` (conferir à mão na S1a se embute `players`). Nada além disso envolve a tabela `players`.
+
+### 55. S1a: a v2 do SQL quebrou toda escrita em `players` (aplicada e desfeita em 14/12/2026)
+- **O que aconteceu:** a v2 trocou só a `players_select`. Leituras funcionaram (Enzo viu 73 de 82, estranho 0, visitante 0, ranking sem perda de tempo), mas no app "criar jogador" deu `infinite recursion detected in policy for relation "players"` (42P17). Isso derruba qualquer escrita em `players` (criar, renomear, ícone, efeitos). Foi desfeito no mesmo dia com o bloco DESFAZER.
+- **Causa:** o Postgres, ao expandir uma policy de `players` que tem subconsulta, marca `players` como "em expansão". A `players_select` nova tem subconsulta; as policies antigas de INSERT/UPDATE/DELETE leem `players` em subconsulta, então passam a "citar a si mesmas" e o Postgres aborta (mesmo sem recursão real). A policy antiga de leitura não tinha subconsulta, por isso nunca apareceu.
+- **Correção (v3):** as 4 policies de escrita que liam `players` passam a usar funções `SECURITY DEFINER` com a mesma regra (`players_insert`, `players_update`, `players_delete`, `members_can_update_icon_and_sound`). Testado num Postgres local (imagem do Supabase + estrutura do backup): 18 testes de escrita/leitura/aprovação iguais à policy antiga, exceto as contagens de leitura, que é o objetivo da S1.
+- **Lição:** nunca aplicar mudança de RLS direto em produção; testar antes num Postgres local com a estrutura do backup (`supabase db dump`) e rodar escritas, não só leituras.
+- **Resolvido em 14/12/2026:** a v3 foi aplicada e o Enzo testou no celular (tudo certo). Os números do `teste123` (590 partidas e 1768 gols, contra 630 e 1920 do site) voltaram a bater depois; não se viu causa ligada à S1. A lentidão ao abrir pelada no celular **já existia sem a S1** (o site é rápido): ver #56.
+
+### 56. Abrir uma pelada no celular é lento (site é rápido; não é da S1)
+- **Visto em 14/12/2026 (Enzo):** no celular abrir uma pelada antiga demora; no site (que lê tudo numa só chamada, `get_group_snapshot`) é rápido. Continua lento com a policy antiga de `players` (S1 desfeita), então a causa é anterior.
+- **Pistas (não investigadas):** `matches_repository.dart` busca `match_lineups(*, players(*))` e `match_events(*)` por partida, e as policies de `match_lineups`/`match_events`/`matches` chamam funções de grupo por linha (`is_group_member`/`is_group_admin`); no teste local a leitura do grupo inteiro levou ~0,5 s com ou sem a S1. Também pode ser tempo de parse no aparelho.
+- **Quando:** pode importar para a versão offline (as telas de pelada lerão do cache local). Não resolver agora; medir no aparelho antes de mexer.
+
+---
+
+### 57. Escolhas de tipos SQLite e `sort_order` em `custom_badges` — Tarefa T8 (Fase 3)
+- **Contexto:** Ao espelhar o schema do Supabase no SQLite local via `drift` (`lib/data/local/tables.dart` e `lib/data/local/app_database.dart`, `schemaVersion = 1`), tipos específicos de PostgreSQL não existem nativamente em SQLite.
+- **Decisões técnicas aplicadas:**
+  1. **UUIDs, timestamps (`timestamptz`) e datas (`date`)** são armazenados como `TEXT` (datas/timestamps em formato ISO-8601), preservando compatibilidade direta com os models Dart e evitando perda de fuso/formato.
+  2. **Colunas `jsonb` (`players.advanced_stats` e `players.manual_badges`)** são armazenadas como `TEXT` contendo a string JSON serializada (ou `NULL`).
+  3. **FKs para `auth.users`** (como `groups.creator_id` e `players.creator_id`) foram relaxadas no SQLite por não existir tabela `auth.users` no app público offline.
+  4. **Tabela `custom_badges` (somente local):** além dos campos equivalentes ao formato salvo em `SharedPreferences` (`id`, `group_id`, `title`, `desc`, `icon`, `created_at`), foi incluída a coluna `sort_order` (`INTEGER NOT NULL DEFAULT 0`) para preservar a ordem exata da lista de insígnias personalizadas do grupo.
+  5. **Tabelas omitidas:** `rating_history` e `group_action_logs` não foram criadas no SQLite v1, conforme definido em `ARCHITECTURE.md` §§ 4.1, 4.2 e 6.
