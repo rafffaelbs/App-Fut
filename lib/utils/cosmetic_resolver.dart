@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app/app_services.dart';
 import '../constants/app_colors.dart';
 import '../constants/cosmetic_effects.dart';
 import '../models/cosmetic_effect.dart';
@@ -92,6 +93,19 @@ const _sapphireFrame = [AppColors.cosmeticSapphire, AppColors.cosmeticSapphireHi
 /// - Moldura: Bola de Ouro > Efeito de nome > Craque do Mês. O Craque do Mês
 ///   vira linha interna (moldura dupla) quando há outra moldura.
 ResolvedCosmetic resolveCosmetic(PlayerCosmetics c) {
+  final bool cosmeticsEnabled =
+      !AppServices.isInitialized || AppServices.instance.features.hasCosmetics;
+  if (!cosmeticsEnabled) {
+    return const ResolvedCosmetic(
+      source: PlayerCosmetics.none,
+      nameStyle: NameStyle.plain,
+      frame: null,
+      frameSource: FrameSource.none,
+      stars: 0,
+      allowsGlow: false,
+    );
+  }
+
   final effect = cosmeticEffectDef(c.nameEffect);
   final stars = c.monthlyStars.clamp(0, 6);
   final hasMonthly = stars > 0;

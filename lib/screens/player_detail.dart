@@ -14,6 +14,7 @@ import '../utils/constants.dart';
 import '../utils/player_identity.dart';
 import '../utils/player_session_summary.dart';
 import '../widgets/player/player_sessions_list.dart';
+import '../utils/attribute_labels.dart';
 import '../utils/overall_calculator.dart';
 import '../utils/rating_calculator.dart';
 import '../utils/stats_calculator.dart';
@@ -3635,7 +3636,7 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
         }
         final v = int.tryParse(txt);
         if (v == null || v < 0 || v > 100) {
-          setError('${kAttributeLabels[k]}: use um número inteiro de 0 a 100.');
+          setError('${attributeLabel(k)}: use um número inteiro de 0 a 100.');
           return null;
         }
         vals[k] = v;
@@ -3707,7 +3708,7 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
                     controller: ctrls[k],
                     keyboardType: TextInputType.number,
                     style: const TextStyle(color: Colors.white),
-                    decoration: deco('${kAttributeLabels[k]} · ${kAttributeDescriptions[k]}'),
+                    decoration: deco('${attributeLabel(k)} · ${kAttributeDescriptions[k]}'),
                     onChanged: (_) => setModal(() {}),
                   ),
                 );
