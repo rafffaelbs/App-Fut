@@ -56,6 +56,14 @@ class GroupBootstrap {
   List<Map<String, dynamic>>? getMemorySnapshot(String groupId) =>
       _memorySnapshots[groupId];
 
+  /// Limpa os snapshots em memória e o controle de última execução
+  /// (ex.: após importar um banco `.db` no app público).
+  void invalidateAll() {
+    _memorySnapshots.clear();
+    _lastRun.clear();
+    status.value = BootstrapStatus.idle;
+  }
+
   @visibleForTesting
   void clearMemorySnapshots() => _memorySnapshots.clear();
 
