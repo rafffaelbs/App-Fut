@@ -9,6 +9,7 @@ import '../models/team_style.dart';
 import '../widgets/shared/team_kit_icon.dart';
 import 'manage_badges_screen.dart';
 import 'admin_debug_screen.dart';
+import 'backup_screen.dart';
 import 'manage_members_screen.dart';
 import 'manage_seasons_screen.dart';
 import 'manage_join_requests_screen.dart';
@@ -679,6 +680,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           MaterialPageRoute(
                             builder: (context) => ManageJoinRequestsScreen(
                                 groupId: widget.groupId),
+                          ),
+                        );
+                      },
+                    ),
+                  if (features.hasDbExportImport &&
+                      AppServices.instance.backup != null)
+                    _buildNavigationTile(
+                      icon: Icons.backup_outlined,
+                      iconColor: AppColors.accentBlue,
+                      title: 'Backup do Banco (.db)',
+                      subtitle: 'Exportar ou importar os dados locais do aparelho',
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const BackupScreen(),
                           ),
                         );
                       },

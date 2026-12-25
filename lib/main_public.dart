@@ -21,13 +21,19 @@ Future<void> mainPublic() async {
 class PeladaRaizApp extends StatelessWidget {
   const PeladaRaizApp({super.key});
 
+  /// Rota raiz usada para recarregar o app após importação de backup `.db`.
+  static const String rootRoute = '/';
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: NeutralTheme.appName,
       theme: NeutralTheme.dark,
-      home: const PublicEntryGate(),
+      initialRoute: rootRoute,
+      routes: <String, WidgetBuilder>{
+        rootRoute: (_) => const PublicEntryGate(),
+      },
     );
   }
 }

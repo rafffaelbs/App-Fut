@@ -5,6 +5,7 @@ import 'app/app_services.dart';
 import 'data/local/app_database.dart';
 import 'data/local/local_action_logs_repository.dart';
 import 'data/local/local_auth_service.dart';
+import 'data/local/local_backup_service.dart';
 import 'data/local/local_custom_badges_repository.dart';
 import 'data/local/local_groups_repository.dart';
 import 'data/local/local_match_history_store.dart';
@@ -17,6 +18,7 @@ import 'data/local/local_players_repository.dart';
 import 'data/local/local_seasons_repository.dart';
 import 'data/local/local_session_arrivals_repository.dart';
 import 'data/local/local_sessions_repository.dart';
+import 'domain/services/backup_service.dart';
 
 /// Mantém a referência ao [AppDatabase] ativo do app público offline.
 ///
@@ -54,7 +56,10 @@ class PublicAppState {
 ///
 /// Aceita um [database] opcional para testes com banco em memória
 /// (`AppDatabase.forTesting(NativeDatabase.memory())`).
-Future<AppDatabase> bootstrapPublic({AppDatabase? database}) async {
+Future<AppDatabase> bootstrapPublic({
+  AppDatabase? database,
+  BackupService? backupService,
+}) async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final db = database ?? AppDatabase();
@@ -82,6 +87,15 @@ Future<AppDatabase> bootstrapPublic({AppDatabase? database}) async {
     currentUserIdProvider: () => auth.currentUserId,
   );
   const playerAccounts = LocalPlayerAccountRepository();
+  final backup =
+      backupService ??
+      LocalBackupService(
+        databaseProvider: () => PublicAppState.database,
+        closeDatabase: PublicAppState.closeDatabase,
+        reopenDatabase: () async {
+          await bootstrapPublic();
+        },
+      );
 
   AppServices.instance = AppServices(
     features: const AppFeatures.public(),
@@ -101,6 +115,7 @@ Future<AppDatabase> bootstrapPublic({AppDatabase? database}) async {
     customBadges: customBadges,
     siteSync: null,
     diagnostics: null,
+    backup: backup,
   );
 
   return db;
