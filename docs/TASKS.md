@@ -1,7 +1,7 @@
-# TASKS.md — Índice e fonte única do estado das tarefas (v7, atualizado em 15/11/2026)
+# TASKS.md — Índice e fonte única do estado das tarefas (v8, atualizado em 25/12/2026)
 
 > Este arquivo é o **índice** e a **única tabela de estado** de todas as tarefas (para importar no Obsidian). Os prompts, branches e prompts de revisão ficam em um arquivo por fase. O agente (AG ou Claude Code) lê `docs/ARCHITECTURE.md` e **apenas o arquivo da fase atual**.
-> **Suíte de testes: 350 passando** (rodada em 16/11/2026, após a C3c; 0 erros no analyze, 14 warnings). Números antigos (217, 222, 308, 320) nos arquivos de fase são históricos.
+> **Suíte de testes: 515 passando** (rodada em 25/12/2026, na branch `feat/fase3-app-publico`; 0 erros no analyze, apenas os 5 warnings já conhecidos). Números antigos (217, 222, 308, 320, 350) nos arquivos de fase são históricos.
 
 ## Arquivos
 
@@ -11,7 +11,7 @@
 | Fase 1 (T1, T2, T3a a T3e, T4) e Fase 1b (T-B1 a T-B6c) | `docs/F1-TASK.md` | ✅ concluídas e integradas na `main` (histórico) |
 | Fase 2 (site somente leitura, T5 a T7b, E1) | `docs/F2-TASK.md` | ✅ **encerrada em 15/11/2026**: site no ar em `app-fut-site.pages.dev/fut`. E1 (E1a a E1d) concluída. Pendências de teste: F2-t1 a F2-t5 abaixo; T7b e T6c abaixo |
 | **Fase C: correções pós-Fase 2 (C1 a C5)** | `docs/C-TASK.md` | 🔄 **arquivo dos prompts da fase C** (cabeçalho, prompts de C1, C2, C3 e C5; a C4 foi executada, ver `docs/DIAGNOSTICO_AG_2026-11-15.md`) |
-| Fase 3 (app público offline, T8 a T15) | `docs/F3-TASK.md` | ⏳ depois da Fase 2 (encerrada em 15/11) e da fase C; prompts ainda não escritos. A estética do site chama-se **E1**, para não colidir com T8 a T15 |
+| Fase 3 (app público offline — **Pelada Raiz**, T8 a T15) | `docs/F3-TASK.md` + `docs/RELATORIO_FASE3.md` | 🧪 **implementada e revisada na branch `feat/fase3-app-publico`** (24–25/12/2026); falta teste manual no celular antes do merge na `main` |
 | **S1 — Segurança do RLS de `players`** (fora das fases) | `docs/S1-TASK.md` | ⏳ desenho concluído; S1b (app, AG) → instalar nos admins → S1a (SQL). Prioridade alta, não urgente. Trata da **leitura** de `players` (policy `players_select`, que expõe e-mail); a edição de colunas da própria linha é a DUVIDAS #28 |
 | Diagnóstico do AG de 15/11 | `docs/DIAGNOSTICO_AG_2026-11-15.md` | registro (A1 a A9) |
 
@@ -75,14 +75,14 @@ Status: ✅ feito · 🔄 em andamento · ⏳ pendente · ⏸️ adiada · ❌ c
 | C3c | Confirmação do admin (autenticação do aparelho ou senha do app) nas ações destrutivas; remove o `"0101"` | C | ✅ | AG | C3a | `feat/admin-action-gate` | 2026-11-16 |
 | C4 | Atualizar os docs (este conjunto de mudanças) | C | ✅ | Claude Code | C2 | `docs/atualizacao-2026-11-15` | 2026-11-15 (commit na branch; falta o merge do Enzo) |
 | C5 | Mover `F2_T6_share_link.sql` para `docs/sql/` (sem token) | C | ⏳ | Enzo fornece o arquivo | nenhuma | `docs/share-link-sql` | — |
-| T8 | Schema drift + migrações | 3 | ⏳ | Claude | não consta | não consta | — |
-| T9 | Repositórios locais simples | 3 | ⏳ | AG | não consta | não consta | — |
-| T10 | Repositórios locais com transação + `LocalMatchOutbox` | 3 | ⏳ | Claude | não consta | não consta | — |
-| T11 | Exportar e importar `.db` | 3 | ⏳ | Claude | não consta | não consta | — |
-| T12 | `bootstrap_public` e `main_public` | 3 | ⏳ | AG | não consta | não consta | — |
-| T13 | Tema neutro e flags do app público | 3 | ⏳ | AG | não consta | não consta | — |
-| T14 | `custom_badges`, `MatchHistoryStore` e limpeza ao importar | 3 | ⏳ | Claude | não consta | não consta | — |
-| T15 | Build Android do app público | 3 | ⏳ | AG | não consta | não consta | — |
+| T8 | Schema drift + migrações (10 tabelas locais) | 3 | 🧪 | AG (swarm) | nenhuma | `feat/fase3-app-publico` | 2026-12-24 |
+| T9 | Repositórios locais simples (`Seasons`, `Sessions`, `Players`, `Auth`, `Permission`, `ActionLogs`) | 3 | 🧪 | AG (swarm) | T8 | `feat/fase3-app-publico` | 2026-12-24 |
+| T10 | Repositórios locais com transação (`Groups`, `SessionArrivals`, `Matches`) + `LocalMatchOutbox` | 3 | 🧪 | AG (swarm) | T8 | `feat/fase3-app-publico` | 2026-12-24 |
+| T11 | Exportar e importar `.db` (`VACUUM INTO`, `integrity_check`, backup automático, `BackupScreen`) | 3 | 🧪 | AG (swarm) | T10, T14, T12 | `feat/fase3-app-publico` | 2026-12-24 |
+| T12 | `bootstrap_public` e `main_public` (Pelada Raiz, onboarding primeiro uso, Troféus locais) | 3 | 🧪 | AG (swarm) | T9, T10, T13, T14 | `feat/fase3-app-publico` | 2026-12-24 |
+| T13 | Tema escuro neutro (`NeutralTheme`), `AppFeatures.public()`, rótulos RIT/FIN/FIS, cosméticos desligados | 3 | 🧪 | AG (swarm) | T8 | `feat/fase3-app-publico` | 2026-12-24 |
+| T14 | `LocalCustomBadgesRepository`, `LocalMatchHistoryStore` e `clearImportedCaches()` | 3 | 🧪 | AG (swarm) | T8 | `feat/fase3-app-publico` | 2026-12-24 |
+| T15 | Build Android do Pelada Raiz (flavors `public`/`personal`, `io.github.enzzodani.peladaraiz`, sem Firebase/INTERNET, `key.properties`, `docs/BUILD_PUBLIC_ANDROID.md`) | 3 | 🧪 | AG (swarm) | T8–T14 | `feat/fase3-app-publico` | 2026-12-24 |
 
 **Ordem das frentes:** C2 ✅, C4 ✅, C3 ✅, C3b ✅, C3a ✅, C3c ✅, C1, C6, C5; depois as pendências da Fase 2 (F2-t1 a F2-t5) e a S1; depois a Fase 3; **T7b por último**.
 
