@@ -34,12 +34,16 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
       AppServices.instance.features.hasCosmetics && _canAdminister;
   bool get _canEditGoalSounds =>
       AppServices.instance.features.hasGoalSounds && _canAdminister;
+  bool get _showOnlyBadgesTab =>
+      !AppServices.instance.features.hasCosmetics &&
+      !AppServices.instance.features.hasGoalSounds;
   static const Uuid _uuid = Uuid();
   late final TabController _tabController;
   int _currentTabIndex = 0;
 
-  // Aba de Áudios
-  final AudioPlayer _previewPlayer = AudioPlayer();
+  // Aba de Áudios (instanciado sob demanda para não acionar o plugin quando
+  // áudios estão desabilitados no app público)
+  AudioPlayer? _previewPlayer;
   String? _playingPreviewId; // id do jogador cujo áudio está tocando agora
   String? _uploadingPlayerId; // id do jogador com upload em andamento
 
@@ -49,7 +53,7 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
 
   @override
   void dispose() {
-    _previewPlayer.dispose();
+    _previewPlayer?.dispose();
     _tabController.dispose();
     super.dispose();
   }
@@ -68,7 +72,10 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(
+      length: _showOnlyBadgesTab ? 1 : 3,
+      vsync: this,
+    );
     _tabController.addListener(() {
       if (_tabController.indexIsChanging || _tabController.index != _currentTabIndex) {
         setState(() => _currentTabIndex = _tabController.index);
@@ -1129,21 +1136,22 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
   }
 
   Future<void> _togglePreview(String playerId, String soundRef) async {
+    final player = _previewPlayer ??= AudioPlayer();
     if (_playingPreviewId == playerId) {
-      await _previewPlayer.stop();
+      await player.stop();
       setState(() => _playingPreviewId = null);
       return;
     }
-    await _previewPlayer.stop();
+    await player.stop();
     setState(() => _playingPreviewId = playerId);
     final sounds = parseGoalSounds(soundRef);
     final soundToPlay = sounds.isNotEmpty ? sounds.first : soundRef;
     if (soundToPlay.startsWith('http://') || soundToPlay.startsWith('https://')) {
-      await _previewPlayer.play(UrlSource(soundToPlay));
+      await player.play(UrlSource(soundToPlay));
     } else {
-      await _previewPlayer.play(AssetSource('audio/$soundToPlay'));
+      await player.play(AssetSource('audio/$soundToPlay'));
     }
-    _previewPlayer.onPlayerComplete.first.then((_) {
+    player.onPlayerComplete.first.then((_) {
       if (mounted) setState(() => _playingPreviewId = null);
     }).catchError((_) {});
   }
@@ -1498,22 +1506,24 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
       appBar: AppBar(
         backgroundColor: AppColors.headerBlue,
         iconTheme: const IconThemeData(color: Colors.white),
-        title: const Text(
-          "Customizações",
-          style: TextStyle(color: Colors.white),
+        title: Text(
+          _showOnlyBadgesTab ? "Troféus e Insígnias" : "Customizações",
+          style: const TextStyle(color: Colors.white),
         ),
         centerTitle: true,
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor: Colors.amber,
-          labelColor: Colors.amber,
-          unselectedLabelColor: Colors.white54,
-          tabs: const [
-            Tab(text: "Troféus", icon: Icon(Icons.emoji_events)),
-            Tab(text: "Efeitos", icon: Icon(Icons.auto_awesome)),
-            Tab(text: "Áudios", icon: Icon(Icons.music_note)),
-          ],
-        ),
+        bottom: _showOnlyBadgesTab
+            ? null
+            : TabBar(
+                controller: _tabController,
+                indicatorColor: Colors.amber,
+                labelColor: Colors.amber,
+                unselectedLabelColor: Colors.white54,
+                tabs: const [
+                  Tab(text: "Troféus", icon: Icon(Icons.emoji_events)),
+                  Tab(text: "Efeitos", icon: Icon(Icons.auto_awesome)),
+                  Tab(text: "Áudios", icon: Icon(Icons.music_note)),
+                ],
+              ),
       ),
       body: TabBarView(
         controller: _tabController,
@@ -1725,11 +1735,13 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                     },
                   ),
 
-            // ABA 2: Efeitos
-            _buildEffectsTab(),
+            if (!_showOnlyBadgesTab) ...[
+              // ABA 2: Efeitos
+              _buildEffectsTab(),
 
-            // ABA 3: Áudios
-            _buildAudiosTab(),
+              // ABA 3: Áudios
+              _buildAudiosTab(),
+            ],
           ],
         ),
         floatingActionButton: (_currentTabIndex == 0 && _customBadges.isNotEmpty && !AppServices.instance.features.isReadOnly)

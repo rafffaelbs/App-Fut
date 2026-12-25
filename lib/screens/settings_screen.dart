@@ -589,8 +589,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   _buildNavigationTile(
                     icon: Icons.workspace_premium,
                     iconColor: Colors.amber,
-                    title: 'Gerenciamento de Customizáveis',
-                    subtitle: 'Áudios de gol, troféus e efeitos visuais',
+                    title: (!features.hasCosmetics && !features.hasGoalSounds)
+                        ? 'Troféus e Insígnias'
+                        : 'Gerenciamento de Customizáveis',
+                    subtitle: (!features.hasCosmetics && !features.hasGoalSounds)
+                        ? 'Gerencie insígnias personalizadas do grupo'
+                        : 'Áudios de gol, troféus e efeitos visuais',
                     onTap: () {
                       Navigator.push(
                         context,
