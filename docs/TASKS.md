@@ -1,7 +1,7 @@
 # TASKS.md — Índice e fonte única do estado das tarefas (v9, atualizado em 26/12/2026)
 
 > Este arquivo é o **índice** e a **única tabela de estado** de todas as tarefas (para importar no Obsidian). Os prompts, branches e prompts de revisão ficam em um arquivo por fase. O agente (AG ou Claude Code) lê `docs/ARCHITECTURE.md` e **apenas o arquivo da fase atual**.
-> **Suíte de testes: 533 passando** (rodada em 26/12/2026, na branch `feat/fase3-app-publico` após merge da `main` `0e5f2fc`; 0 erros no analyze, apenas os 5 warnings já conhecidos). Números antigos (217, 222, 308, 320, 350, 515) nos arquivos de fase são históricos.
+> **Suíte de testes: 533 passando** (rodada em 26/12/2026 antes do merge da Fase 3 na `main`; 0 erros no analyze, 3 warnings já conhecidos). Números antigos (217, 222, 308, 320, 350, 515) nos arquivos de fase são históricos.
 
 ## Arquivos
 
@@ -11,7 +11,7 @@
 | Fase 1 (T1, T2, T3a a T3e, T4) e Fase 1b (T-B1 a T-B6c) | `docs/F1-TASK.md` | ✅ concluídas e integradas na `main` (histórico) |
 | Fase 2 (site somente leitura, T5 a T7b, E1) | `docs/F2-TASK.md` | ✅ **encerrada em 15/11/2026**: site no ar em `app-fut-site.pages.dev/fut`. E1 (E1a a E1d) concluída. Pendências de teste: F2-t1 a F2-t5 abaixo; T7b e T6c abaixo |
 | **Fase C: correções pós-Fase 2 (C1 a C5)** | `docs/C-TASK.md` | 🔄 **arquivo dos prompts da fase C** (cabeçalho, prompts de C1, C2, C3 e C5; a C4 foi executada, ver `docs/DIAGNOSTICO_AG_2026-11-15.md`) |
-| Fase 3 (app público offline — **Peladex**, T8 a T15 + R6 a R11 + Onda 3) | `docs/F3-TASK.md` + `docs/RELATORIO_FASE3.md` | 🧪 **integrada com a `main` (`0e5f2fc`) e APKs split de release gerados na branch `feat/fase3-app-publico`** (26/12/2026); `applicationId = io.github.enzzodani.peladex`, keystore definitiva `CN=Peladex` |
+| Fase 3 (app público offline — **Peladex**, T8 a T15 + R6 a R11 + Onda 3) | `docs/F3-TASK.md` + `docs/RELATORIO_FASE3.md` | ✅ **mesclada na `main` (merge `3c9abb2`, 26/12/2026)**, depois dos testes do Enzo nos dois apps; `applicationId = io.github.enzzodani.peladex`, keystore definitiva `CN=Peladex` |
 | **S1 — Segurança do RLS de `players`** (fora das fases) | `docs/S1-TASK.md` | ✅ S1b na `main` e S1a (v3) aplicada em 14/12/2026. Estranho e visitante não leem jogadores de grupos alheios. Fica a DUVIDAS #28 (edição de colunas da própria linha) |
 | Diagnóstico do AG de 15/11 | `docs/DIAGNOSTICO_AG_2026-11-15.md` | registro (A1 a A9) |
 

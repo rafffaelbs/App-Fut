@@ -3,7 +3,7 @@
 > Documento de referência para quem executa as tarefas (Antigravity / Claude Code).
 > Base: `docs/INVENTARIO_SUPABASE.md`. Em caso de conflito entre este documento e o código, **pare e registre em `docs/DUVIDAS.md`** em vez de decidir sozinho.
 >
-> **Status (25/12/2026; Fase 3 pronta na branch `feat/fase3-app-publico` aguardando teste manual):** Fase 1, Fase 1b, Fase 2, S1 e correções principais da Fase C (C1, C2, C3, C3a, C3b, C3c, C4, C6, TL2) estão concluídas (falta C5 e T7b). A **Fase 3 (app público offline — Peladex, T8 a T15)** foi implementada e revisada na branch `feat/fase3-app-publico`: 515 testes passando, 0 erros no `flutter analyze` (apenas os 5 warnings já conhecidos), isolamento do Supabase limpo, build web ok e APKs Android (`public` e `personal`) gerados e validados. Detalhes e checklist de homologação em `docs/RELATORIO_FASE3.md`.
+> **Status (25/12/2026; Fase 3 testada e mesclada na `main` em 26/12/2026):** Fase 1, Fase 1b, Fase 2, S1 e correções principais da Fase C (C1, C2, C3, C3a, C3b, C3c, C4, C6, TL2) estão concluídas (falta C5 e T7b). A **Fase 3 (app público offline — Peladex, T8 a T15)** foi implementada e revisada na branch `feat/fase3-app-publico`: 515 testes passando, 0 erros no `flutter analyze` (apenas os 5 warnings já conhecidos), isolamento do Supabase limpo, build web ok e APKs Android (`public` e `personal`) gerados e validados. Detalhes e checklist de homologação em `docs/RELATORIO_FASE3.md`.
 
 ## 1. Objetivo
 
