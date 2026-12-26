@@ -18,6 +18,19 @@ val hasReleaseSigning = keystorePropertiesFile.exists().also { exists ->
     !keystoreProperties.getProperty(key).isNullOrBlank()
 }
 
+val requestedTasks = gradle.startParameter.taskNames.map { it.lowercase() }
+val isPublicReleaseRequested = requestedTasks.any { taskName ->
+    taskName.contains("publicrelease") ||
+        (taskName.contains("public") && taskName.contains("release"))
+}
+if (isPublicReleaseRequested && !hasReleaseSigning) {
+    throw GradleException(
+        "Assinatura ausente para o build release do flavor 'public' (Peladex). " +
+            "Crie o arquivo android/key.properties com storeFile, storePassword, " +
+            "keyAlias e keyPassword (veja docs/BUILD_PUBLIC_ANDROID.md)."
+    )
+}
+
 android {
     namespace = "com.example.app_do_fut"
     compileSdk = flutter.compileSdkVersion
@@ -44,25 +57,18 @@ android {
 
     flavorDimensions += "app"
 
-    productFlavors {
-        create("personal") {
-            dimension = "app"
-            applicationId = "com.example.app_do_fut"
-            resValue("string", "app_name", "app_do_fut")
-        }
-        create("public") {
-            dimension = "app"
-            applicationId = "io.github.enzzodani.peladaraiz"
-            resValue("string", "app_name", "Pelada Raiz")
-        }
-    }
-
     signingConfigs {
         if (hasReleaseSigning) {
             create("release") {
                 val storeFilePath = keystoreProperties.getProperty("storeFile")
                 val resolvedStoreFile = file(storeFilePath).let { candidate ->
                     if (candidate.exists()) candidate else rootProject.file(storeFilePath)
+                }
+                if (isPublicReleaseRequested && !resolvedStoreFile.exists()) {
+                    throw GradleException(
+                        "Arquivo keystore não encontrado em '$storeFilePath' (definido em android/key.properties). " +
+                            "Verifique o caminho antes de gerar o release do flavor 'public' (Peladex)."
+                    )
                 }
                 storeFile = resolvedStoreFile
                 storePassword = keystoreProperties.getProperty("storePassword")
@@ -72,15 +78,29 @@ android {
         }
     }
 
+    productFlavors {
+        create("personal") {
+            dimension = "app"
+            applicationId = "com.example.app_do_fut"
+            resValue("string", "app_name", "app_do_fut")
+            // O flavor personal em release continua usando a assinatura de debug
+            // para instalar por cima do app já existente no aparelho do Enzo.
+            signingConfig = signingConfigs.getByName("debug")
+        }
+        create("public") {
+            dimension = "app"
+            applicationId = "io.github.enzzodani.peladex"
+            resValue("string", "app_name", "Peladex")
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // Usa android/key.properties quando presente; caso contrário, fallback para debug
-            // para permitir builds locais sem keystore configurada.
-            signingConfig = if (hasReleaseSigning) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
-            }
+            // Não definimos signingConfig aqui para que cada productFlavor aplique
+            // sua própria assinatura (personal = debug, public = android/key.properties).
         }
     }
 }
