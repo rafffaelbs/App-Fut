@@ -49,6 +49,9 @@ class LastSessionSummary {
   final int matches;
   final int totalGoals;
 
+  /// Jogadores por time da pelada: a tela aberta pelo card precisa dele.
+  final int playerCount;
+
   /// Maior goleada (null se não houver partida com diferença de gols > 0).
   final int? bigWinRedScore;
   final int? bigWinWhiteScore;
@@ -71,6 +74,7 @@ class LastSessionSummary {
     required this.date,
     required this.matches,
     required this.totalGoals,
+    required this.playerCount,
     required this.bigWinRedScore,
     required this.bigWinWhiteScore,
     required this.bigWinWinner,
@@ -300,7 +304,8 @@ PlayerMonthStat? topAssisterOfMonth(
   return list.isEmpty ? null : list.first;
 }
 
-/// Pelada mais recente já finalizada (e com ao menos uma partida).
+/// Pelada mais recente com ao menos uma partida. O status não entra na conta:
+/// o app cria a pelada como "em andamento" e não tem como finalizá-la.
 LastSessionSummary? lastSessionSummary(
   List<dynamic> history,
   List<SessionModel> sessions,
@@ -312,10 +317,7 @@ LastSessionSummary? lastSessionSummary(
   }..remove('');
 
   final candidates = sessions
-      .where((s) =>
-          s.id.isNotEmpty &&
-          s.status == SessionModel.statusFinished &&
-          withMatches.contains(s.id))
+      .where((s) => s.id.isNotEmpty && withMatches.contains(s.id))
       .toList()
     ..sort((a, b) {
       final c = b.sessionDate.compareTo(a.sessionDate);
@@ -363,6 +365,7 @@ LastSessionSummary? lastSessionSummary(
     date: s.sessionDate.toLocal(),
     matches: count,
     totalGoals: totalGoals,
+    playerCount: s.playerCount > 0 ? s.playerCount : 5,
     bigWinRedScore: bestRed,
     bigWinWhiteScore: bestWhite,
     bigWinWinner:
