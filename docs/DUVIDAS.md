@@ -745,3 +745,6 @@ Resolvido em fix/players-cache
 - *(Renumerado de #57 na `main` ao mesclar com `feat/fase3-app-publico`, onde #57 já estava em uso.)*
 - **O que viu:** em `lib/utils/stats_calculator.dart:340-349`, `calculateStats` processa `match['players']['red']` e `['white']` (`isGk: false`) antes de `gk_red` e `gk_white` (`isGk: true`). Como `processPlayer` (linha 297) usa `if (playerId.isEmpty || processed.contains(playerId)) return;`, se o mesmo `playerId` aparecer tanto na linha quanto no gol na mesma partida, ele é contado apenas como jogador de linha (`games += 1`, `gk_games` não sobe).
 - **Ação:** nenhuma alteração em `stats_calculator.dart` (regra de não mexer nas fórmulas dos calculators). Com R2 bloqueando goleiro ativo na linha, o app não produz mais esse cenário.
+
+## Maior goleada no dashboard (26/12/2026, fix/final-polish)
+No teste manual de 26/12 o card "Última pelada" (`lib/screens/web/home_dashboard_screen.dart`) mostrou a maior goleada de um jeito que o Enzo estranhou. Hipótese: o placar saía sempre na ordem vermelho x branco ("Branco 0 x 3"). Passou a sair vencedor x perdedor. O critério de escolha não mudou: maior diferença e, no empate, a partida com mais gols (4x1 ganha de 3x0). Falta conferir os placares reais da pelada de teste.

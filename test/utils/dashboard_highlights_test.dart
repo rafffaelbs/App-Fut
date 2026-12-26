@@ -113,6 +113,25 @@ void main() {
     expect(r.topScorers.map((e) => e.playerId), ['a', 'b']);
   });
 
+  test('maior goleada sai como vencedor x perdedor (vitória do branco)', () {
+    final h = [match('s1', red: ['a'], white: ['b'], sr: 0, sw: 3, events: [])];
+    final r = lastSessionSummary(h, sessions)!;
+    expect(r.bigWinWinner, 'white');
+    expect(r.bigWinWinnerScore, 3);
+    expect(r.bigWinLoserScore, 0);
+  });
+
+  test('maior goleada: empate na diferença fica com a de mais gols', () {
+    final h = [
+      match('s1', red: ['a'], white: ['b'], sr: 3, sw: 0, events: []),
+      match('s1', red: ['a'], white: ['b'], sr: 1, sw: 4, events: []),
+    ];
+    final r = lastSessionSummary(h, sessions)!;
+    expect(r.bigWinWinner, 'white');
+    expect(r.bigWinWinnerScore, 4);
+    expect(r.bigWinLoserScore, 1);
+  });
+
   test('última pelada: ignora em andamento e sem partidas', () {
     final s = [
       sess('s1', oct),

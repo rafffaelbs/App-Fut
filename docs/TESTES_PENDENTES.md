@@ -64,3 +64,9 @@
   4. Finalize a partida (ainda em modo avião) e confira o selo de pendentes na AppBar.
   5. Desligue o modo avião, aguarde o envio (ou toque em "Tentar agora") e confira que a partida subiu uma só vez.
   6. Abra a aba **Goleiros** do Ranking: os 2 goleiros devem aparecer com `gk_games = 1` (sem mínimo de jogos).
+
+## 8. Correções finais · branch `fix/final-polish`
+Vale para os dois apps.
+- **Goleiro na fila:** em modo avião, com um goleiro em cada lado, abra a aba **Próximos**: os dois aparecem esmaecidos com "Jogando de goleiro no time X", na posição deles. Arraste um deles. Encerre a partida e confira se o "Entra:" respeita a ordem da fila, saindo 1 time e saindo os 2.
+- **Prêmio repetido:** entregue um prêmio a um jogador e abra "Entregar Prêmio" de novo: o prêmio aparece cinza, com "Este jogador já tem este prêmio". Se um jogador já ficou com o prêmio duplicado, retire uma vez (apaga as duas cópias) e entregue de novo.
+- **Maior goleada:** no Início, o card "Última pelada" mostra o vencedor primeiro (ex.: "Branco 3 x 0").

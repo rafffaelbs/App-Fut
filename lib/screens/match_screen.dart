@@ -2557,14 +2557,22 @@ class _MatchScreenState extends State<MatchScreen>
     );
   }
 
+  /// Texto do card da fila para quem está no gol agora (null = não é goleiro).
+  String? _goalkeeperNote(Map<String, dynamic> player) {
+    final pid = _pid(player);
+    if (activeGkRed != null && _pid(activeGkRed!) == pid) {
+      return 'Jogando de goleiro no time ${_ls.shortLabel}';
+    }
+    if (activeGkWhite != null && _pid(activeGkWhite!) == pid) {
+      return 'Jogando de goleiro no time ${_rs.shortLabel}';
+    }
+    return null;
+  }
+
   Widget _buildNextTeamsTab() {
-    final waiting = waitingPlayers(
-      presentPlayers,
-      teamRed,
-      teamWhite,
-      _pid,
-      excludedIds: _activeGkIds,
-    );
+    // O goleiro ativo continua na fila (só fica marcado): no fim da partida
+    // ele concorre às vagas na posição em que está.
+    final waiting = waitingPlayers(presentPlayers, teamRed, teamWhite, _pid);
     if (waiting.isEmpty)
       return const Center(
         child: Text(
@@ -2689,6 +2697,7 @@ class _MatchScreenState extends State<MatchScreen>
           isCompleteTeam ? batchColors[(teamBatch - 1) % batchColors.length] : null,
       isFirstInBatch: isFirstPlayerInTeam,
       isLastInBatch: isLastPlayerInTeam,
+      goalkeeperNote: _goalkeeperNote(player),
       onTap: () => _showChegadaOptions(player),
     );
   }

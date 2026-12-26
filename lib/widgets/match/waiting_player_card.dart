@@ -36,6 +36,10 @@ class WaitingPlayerCard extends StatelessWidget {
   final PlayerFrameInfo? frame;
   final VoidCallback onTap;
 
+  /// Preenchido quando o jogador está no gol agora: o card fica esmaecido e
+  /// mostra este texto no lugar do tempo de banco.
+  final String? goalkeeperNote;
+
   const WaitingPlayerCard({
     super.key,
     required this.player,
@@ -48,6 +52,7 @@ class WaitingPlayerCard extends StatelessWidget {
     this.batchColor,
     this.isFirstInBatch = true,
     this.isLastInBatch = true,
+    this.goalkeeperNote,
   });
 
   @override
@@ -60,7 +65,7 @@ class WaitingPlayerCard extends StatelessWidget {
         ? player['community'] as CommunityAttributes
         : CommunityAttributes.fromMap(player);
 
-    return Container(
+    final card = Container(
       margin: EdgeInsets.only(bottom: isLastInBatch ? 12 : 2),
       decoration: BoxDecoration(
         color: AppColors.headerBlue,
@@ -118,14 +123,24 @@ class WaitingPlayerCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 4),
-                      _WaitingClock(
-                        stats: benchStats ??
-                            WaitingBenchStats(
-                              hasPlayed: true,
-                              waitingSince: waitingSince,
-                              completedMatchesSinceLastPlayed: 0,
-                            ),
-                      ),
+                      if (goalkeeperNote != null)
+                        Text(
+                          goalkeeperNote!,
+                          style: const TextStyle(
+                            color: AppColors.textMuted,
+                            fontSize: 12,
+                            fontStyle: FontStyle.italic,
+                          ),
+                        )
+                      else
+                        _WaitingClock(
+                          stats: benchStats ??
+                              WaitingBenchStats(
+                                hasPlayed: true,
+                                waitingSince: waitingSince,
+                                completedMatchesSinceLastPlayed: 0,
+                              ),
+                        ),
                     ],
                   ),
                 ),
@@ -145,6 +160,7 @@ class WaitingPlayerCard extends StatelessWidget {
         ),
       ),
     );
+    return goalkeeperNote == null ? card : Opacity(opacity: 0.6, child: card);
   }
 }
 

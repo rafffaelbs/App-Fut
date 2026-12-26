@@ -10,6 +10,7 @@ import 'package:audioplayers/audioplayers.dart';
 import '../models/season_model.dart';
 import '../models/player_badge_model.dart';
 import 'package:app_do_fut/app/app_services.dart';
+import 'package:app_do_fut/utils/badge_utils.dart';
 import '../utils/constants.dart';
 import '../utils/player_identity.dart';
 import '../utils/player_session_summary.dart';
@@ -1668,6 +1669,7 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
 
   Future<void> _saveManualBadge(String? id, String icon, String title) async {
     if (!_canAdminister) return;
+    if (hasManualBadge(manualBadges, id)) return; // já tem este prêmio
     final prefs = await SharedPreferences.getInstance();
     final String playersKey = 'players_${widget.groupId}';
 
@@ -1683,11 +1685,13 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
 
       if (index != -1) {
         loadedPlayers[index]['manual_badges'] ??= [];
-        loadedPlayers[index]['manual_badges'].add({
-          'id': id,
-          'icon': icon,
-          'title': title,
-        });
+        if (!hasManualBadge(loadedPlayers[index]['manual_badges'], id)) {
+          loadedPlayers[index]['manual_badges'].add({
+            'id': id,
+            'icon': icon,
+            'title': title,
+          });
+        }
         await prefs.setString(playersKey, jsonEncode(loadedPlayers));
       }
     }
@@ -1701,7 +1705,8 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
       final player = await AppServices.instance.players.getPlayerById(
         widget.playerId,
       );
-      if (player != null) {
+      if (player != null &&
+          !(id != null && player.manualBadges.any((b) => b.id == id))) {
         // Need to add it to their existing badges to be safe
         final updatedBadges = List.of(player.manualBadges);
         updatedBadges.add(PlayerBadgeModel(id: id, icon: icon, title: title));
@@ -2178,7 +2183,9 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
                     if (claimedByName != null) break;
                   }
 
-                  final bool isClaimed = claimedByName != null;
+                  final bool isOwned =
+                      hasManualBadge(manualBadges, badge['id']?.toString());
+                  final bool isClaimed = isOwned || claimedByName != null;
 
                   return ListTile(
                     contentPadding: EdgeInsets.zero,
@@ -2237,9 +2244,11 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
                       ),
                     ),
                     subtitle: Text(
-                      isClaimed
-                          ? 'Resgatado por $claimedByName'
-                          : badge['desc'],
+                      isOwned
+                          ? 'Este jogador já tem este prêmio'
+                          : isClaimed
+                              ? 'Resgatado por $claimedByName'
+                              : badge['desc'],
                       style: TextStyle(
                         color: isClaimed
                             ? Colors.redAccent.withOpacity(0.8)

@@ -56,6 +56,12 @@ class LastSessionSummary {
   /// 'red' ou 'white' (time vencedor da maior goleada).
   final String? bigWinWinner;
 
+  /// Placar da maior goleada na ordem vencedor x perdedor.
+  int? get bigWinWinnerScore =>
+      bigWinWinner == 'white' ? bigWinWhiteScore : bigWinRedScore;
+  int? get bigWinLoserScore =>
+      bigWinWinner == 'white' ? bigWinRedScore : bigWinWhiteScore;
+
   /// Artilheiro(s) da pelada (vários em caso de empate); vazio se ninguém fez gol.
   final List<PlayerMonthStat> topScorers;
 

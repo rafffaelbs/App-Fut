@@ -852,7 +852,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     }
     final goleada = s.bigWinWinner == null
         ? 'Sem goleada registrada'
-        : '${TeamStyleManager.instance.styleOf(s.bigWinWinner).shortLabel} ${s.bigWinRedScore} x ${s.bigWinWhiteScore}';
+        : '${TeamStyleManager.instance.styleOf(s.bigWinWinner).shortLabel} ${s.bigWinWinnerScore} x ${s.bigWinLoserScore}';
     final artilheiros = s.topScorers.isEmpty
         ? 'Ninguém marcou'
         : '${s.topScorers.map((p) => p.name).join(', ')} (${s.topScorers.first.goals})';
