@@ -1,7 +1,7 @@
 # TASKS.md — Índice e fonte única do estado das tarefas (v9, atualizado em 26/12/2026)
 
 > Este arquivo é o **índice** e a **única tabela de estado** de todas as tarefas (para importar no Obsidian). Os prompts, branches e prompts de revisão ficam em um arquivo por fase. O agente (AG ou Claude Code) lê `docs/ARCHITECTURE.md` e **apenas o arquivo da fase atual**.
-> **Suíte de testes: 533 passando** (rodada em 26/12/2026 antes do merge da Fase 3 na `main`; 0 erros no analyze, 3 warnings já conhecidos). Números antigos (217, 222, 308, 320, 350, 515) nos arquivos de fase são históricos.
+> **Suíte de testes: 533 passando** (rodada em 26/12/2026 antes do merge da Fase 3 na `main`; 0 erros no analyze, apenas os 5 warnings já conhecidos). Números antigos (217, 222, 308, 320, 350, 515) nos arquivos de fase são históricos.
 
 ## Arquivos
 
