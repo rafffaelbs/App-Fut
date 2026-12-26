@@ -50,3 +50,17 @@
   1. Abrir Configurações em uma instalação nova (sem preferências salvas) e confirmar que **Obrigatoriedade de Goleiro** e **Fila Equilibrada** aparecem desligadas.
   2. No aparelho do Enzo (com preferências já salvas), atualizar o app, abrir Configurações e confirmar que os valores já escolhidos para **Obrigatoriedade de Goleiro** e **Fila Equilibrada** continuam iguais.
   3. Tocar no ícone de ajuda (`?`) no topo das Configurações e conferir o painel de resumo.
+
+## 7. Onda 2 — Partida (R1, R2, R3 e R5) · branch `fix/goalkeeper-lineup`
+- **O que mudou:**
+  - **R1:** `_finishMatch` agora usa `buildMatchLineupMaps` (`lib/utils/match_lineup_builder.dart`), garantindo uma linha com `is_goalkeeper: true` para `gkRedSnap` (`'red'`) e `gkWhiteSnap` (`'white'`), sem duplicar se o jogador já estiver na linha.
+  - **R2:** goleiro ativo (`activeGkRed`/`activeGkWhite`) não pode mais ser escalado na linha (`_addToTeam`, `_planEntering`, `_splitWinner`, `_buildNextTeamsTab` e `_showGoalkeeperSelectionDialog`).
+  - **R3:** `match_screen.dart` usa `kDefaultRequireGk` e `kDefaultQueueBalanceEnabled` (padrão `false`, sem renomear chaves).
+  - **R5:** corrigida a duplicação do último evento em `MatchEventsPanel` (`lib/widgets/match/match_events_panel.dart`): o cabeçalho exibia `events.last` e a lista abaixo repetia todos os `events.reversed`. Agora a lista abaixo renderiza `events.reversed.skip(1)`.
+- **Teste manual obrigatório (modo avião — ARCHITECTURE §8, item 9):**
+  1. Ative o modo avião e abra uma pelada com jogadores suficientes para 2 times + 2 goleiros fora da linha.
+  2. Escale um goleiro em cada lado e confirme que nenhum goleiro ativo aparece na fila nem pode ser adicionado à linha.
+  3. Registre 1 gol e abra/arraste o painel de eventos da partida em andamento: o gol deve aparecer **uma única vez**.
+  4. Finalize a partida (ainda em modo avião) e confira o selo de pendentes na AppBar.
+  5. Desligue o modo avião, aguarde o envio (ou toque em "Tentar agora") e confira que a partida subiu uma só vez.
+  6. Abra a aba **Goleiros** do Ranking: os 2 goleiros devem aparecer com `gk_games = 1` (sem mínimo de jogos).

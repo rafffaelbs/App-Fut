@@ -729,3 +729,7 @@ Resolvido em fix/players-cache
 - **Visto em 14/12/2026 (Enzo):** no celular abrir uma pelada antiga demora; no site (que lê tudo numa só chamada, `get_group_snapshot`) é rápido. Continua lento com a policy antiga de `players` (S1 desfeita), então a causa é anterior.
 - **Pistas (não investigadas):** `matches_repository.dart` busca `match_lineups(*, players(*))` e `match_events(*)` por partida, e as policies de `match_lineups`/`match_events`/`matches` chamam funções de grupo por linha (`is_group_member`/`is_group_admin`); no teste local a leitura do grupo inteiro levou ~0,5 s com ou sem a S1. Também pode ser tempo de parse no aparelho.
 - **Quando:** pode importar para a versão offline (as telas de pelada lerão do cache local). Não resolver agora; medir no aparelho antes de mexer.
+
+### 57. `stats_calculator.dart:297` ignora goleiro se o mesmo id também estiver na linha (achado R1/R2)
+- **O que viu:** em `lib/utils/stats_calculator.dart:340-349`, `calculateStats` processa `match['players']['red']` e `['white']` (`isGk: false`) antes de `gk_red` e `gk_white` (`isGk: true`). Como `processPlayer` (linha 297) usa `if (playerId.isEmpty || processed.contains(playerId)) return;`, se o mesmo `playerId` aparecer tanto na linha quanto no gol na mesma partida, ele é contado apenas como jogador de linha (`games += 1`, `gk_games` não sobe).
+- **Ação:** nenhuma alteração em `stats_calculator.dart` (regra de não mexer nas fórmulas dos calculators). Com R2 bloqueando goleiro ativo na linha, o app não produz mais esse cenário.
