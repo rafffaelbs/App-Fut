@@ -202,9 +202,15 @@ const int kMatchFinishConfirmationDelaySeconds = 3;
 /// Chave do SharedPreferences para habilitar/desabilitar o timer de proteção.
 const String kPrefConfirmTimerEnabled = 'confirm_timer_enabled';
 
+/// Valor padrão de "goleiro obrigatório" quando a preferência ainda não foi gravada.
+const bool kDefaultRequireGk = false;
+
+/// Valor padrão de "fila equilibrada" quando a preferência ainda não foi gravada.
+const bool kDefaultQueueBalanceEnabled = false;
+
 /// Chave do SharedPreferences da "fila equilibrada": quando ligada, no fim da
 /// partida até 2 vagas podem ir para alguém um pouco atrás na fila se isso
 /// deixar os times mais parecidos (quem foi pulado entra garantido no jogo
-/// seguinte). Desligada = a fila anda na ordem pura. Padrão: ligada.
+/// seguinte). Desligada = a fila anda na ordem pura. Padrão: desligada.
 const String kPrefQueueBalanceEnabled = 'queue_balance_enabled';
 
