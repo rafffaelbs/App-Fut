@@ -181,11 +181,11 @@ void main() {
     });
   });
 
-  group('NeutralTheme (Pelada Raiz)', () {
+  group('NeutralTheme (Peladex)', () {
     test('configura tema escuro neutro Material 3 com fontes locais', () {
       final theme = NeutralTheme.dark;
 
-      expect(NeutralTheme.appName, 'Pelada Raiz');
+      expect(NeutralTheme.appName, 'Peladex');
       expect(theme.brightness, Brightness.dark);
       expect(theme.useMaterial3, isTrue);
       expect(theme.scaffoldBackgroundColor, NeutralColors.background);

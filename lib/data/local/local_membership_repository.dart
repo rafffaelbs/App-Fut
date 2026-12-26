@@ -10,7 +10,7 @@ import 'local_auth_service.dart';
 import 'local_players_repository.dart';
 
 /// Implementação local (SQLite/drift) de [MembershipRepository] para o app
-/// público offline ("Pelada Raiz").
+/// público offline ("Peladex").
 ///
 /// Como o app público é monousuário (o dono do aparelho é sempre admin),
 /// consultas de membros e vínculo próprio leem do SQLite local, enquanto

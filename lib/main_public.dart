@@ -11,13 +11,13 @@ Future<void> main() async {
   await mainPublic();
 }
 
-/// Ponto de entrada do app público offline ("Pelada Raiz").
+/// Ponto de entrada do app público offline ("Peladex").
 Future<void> mainPublic() async {
   await bootstrapPublic();
   runApp(const PeladaRaizApp());
 }
 
-/// Aplicativo raiz do flavor público offline ("Pelada Raiz").
+/// Aplicativo raiz do flavor público offline ("Peladex").
 class PeladaRaizApp extends StatelessWidget {
   const PeladaRaizApp({super.key});
 

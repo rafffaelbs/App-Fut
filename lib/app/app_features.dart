@@ -22,7 +22,7 @@ class AppFeatures {
   /// Configuração do site web somente leitura (sem login, link secreto).
   const factory AppFeatures.webReadonly() = _WebReadonlyAppFeatures;
 
-  /// Configuração do app público offline ("Pelada Raiz", SQLite local).
+  /// Configuração do app público offline ("Peladex", SQLite local).
   const factory AppFeatures.public() = _PublicAppFeatures;
 
   /// Autenticação com Supabase Auth (login / sign up).

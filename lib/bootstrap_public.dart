@@ -52,7 +52,7 @@ class PublicAppState {
 }
 
 /// Inicializa o banco SQLite local (drift) e monta [AppServices.instance]
-/// com todas as implementações locais do app público ("Pelada Raiz").
+/// com todas as implementações locais do app público ("Peladex").
 ///
 /// Aceita um [database] opcional para testes com banco em memória
 /// (`AppDatabase.forTesting(NativeDatabase.memory())`).

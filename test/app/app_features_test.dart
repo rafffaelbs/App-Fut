@@ -45,7 +45,7 @@ void main() {
   });
 
   group('AppFeatures.public()', () {
-    test('possui todos os valores esperados para o flavor public (Pelada Raiz)', () {
+    test('possui todos os valores esperados para o flavor public (Peladex)', () {
       const features = AppFeatures.public();
 
       expect(features.hasAuth, isFalse);

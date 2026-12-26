@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Paleta escura neutra do app público **Pelada Raiz**.
+/// Paleta escura neutra do app público **Peladex**.
 ///
 /// Inspiração geral em apps de placar/estatísticas esportivas (superfícies
 /// grafite escuras, alto contraste de leitura e acento verde de gramado),
@@ -34,14 +34,14 @@ class NeutralColors {
   static const danger = Color(0xFFEF4444);
 }
 
-/// Tema escuro neutro do app público **Pelada Raiz**.
+/// Tema escuro neutro do app público **Peladex**.
 ///
 /// Usa as mesmas fontes locais (`Inter` para UI e `Oswald` para números)
 /// empacotadas no projeto para funcionar 100% offline.
 class NeutralTheme {
   const NeutralTheme._();
 
-  static const appName = 'Pelada Raiz';
+  static const appName = 'Peladex';
   static const uiFont = 'Inter';
   static const numberFont = 'Oswald';
 
