@@ -132,7 +132,19 @@ void main() {
     expect(r.bigWinLoserScore, 1);
   });
 
-  test('última pelada: ignora em andamento e sem partidas', () {
+  test('última pelada: a em andamento com partidas é a mais recente', () {
+    final s = [
+      sess('s1', oct),
+      sess('s2', DateTime(2026, 11, 1), status: SessionModel.statusInProgress),
+    ];
+    final r = lastSessionSummary([
+      match('s1', red: ['a']),
+      match('s2', red: ['a']),
+    ], s)!;
+    expect(r.sessionId, 's2');
+  });
+
+  test('última pelada: ignora pelada sem partidas', () {
     final s = [
       sess('s1', oct),
       sess('s2', DateTime(2026, 11, 1), status: SessionModel.statusInProgress),

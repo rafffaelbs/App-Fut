@@ -300,7 +300,8 @@ PlayerMonthStat? topAssisterOfMonth(
   return list.isEmpty ? null : list.first;
 }
 
-/// Pelada mais recente já finalizada (e com ao menos uma partida).
+/// Pelada mais recente com ao menos uma partida. O status não entra na conta:
+/// o app cria a pelada como "em andamento" e não tem como finalizá-la.
 LastSessionSummary? lastSessionSummary(
   List<dynamic> history,
   List<SessionModel> sessions,
@@ -312,10 +313,7 @@ LastSessionSummary? lastSessionSummary(
   }..remove('');
 
   final candidates = sessions
-      .where((s) =>
-          s.id.isNotEmpty &&
-          s.status == SessionModel.statusFinished &&
-          withMatches.contains(s.id))
+      .where((s) => s.id.isNotEmpty && withMatches.contains(s.id))
       .toList()
     ..sort((a, b) {
       final c = b.sessionDate.compareTo(a.sessionDate);
