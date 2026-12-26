@@ -15,6 +15,7 @@ import '../utils/overall_calculator.dart';
 import '../utils/team_balancer.dart';
 
 import '../utils/roster_utils.dart';
+import '../utils/match_lineup_builder.dart';
 import '../utils/stats_calculator.dart';
 import '../services/group_bootstrap.dart';
 import '../services/team_style_manager.dart';
@@ -22,7 +23,6 @@ import '../models/team_style.dart';
 import 'package:uuid/uuid.dart';
 import 'package:app_do_fut/app/app_services.dart';
 import '../models/session_model.dart';
-import '../models/match_lineup_model.dart';
 import '../models/match_event_model.dart';
 
 import '../widgets/match/match_scoreboard.dart';
@@ -77,7 +77,7 @@ class _MatchScreenState extends State<MatchScreen>
   List<FinishedMatchInfo> _finishedMatches = [];
   DateTime? _sessionStartTime;
   bool _confirmTimerEnabled = true;
-  bool _queueBalanceEnabled = true; // fila equilibrada (ver _planEntering)
+  bool _queueBalanceEnabled = kDefaultQueueBalanceEnabled; // fila equilibrada (ver _planEntering)
   List<Map<String, dynamic>> teamRed = [];
   List<Map<String, dynamic>> teamWhite = [];
 
@@ -111,7 +111,7 @@ class _MatchScreenState extends State<MatchScreen>
   bool _pitchUseChips = false;
   // Jogador destacado no campo ao tocar num evento da timeline.
   final ValueNotifier<String?> _highlightedPlayer = ValueNotifier(null);
-  bool _requireGk = true;
+  bool _requireGk = kDefaultRequireGk;
 
   int get totalSecondsElapsed {
     if (!isMatchRunning || _lastStartTime == null)
@@ -344,9 +344,13 @@ class _MatchScreenState extends State<MatchScreen>
     final bool useCards = prefs.getBool('pitch_use_cards') ??
         (!(prefs.getBool('pitch_use_chips') ?? false));
     _pitchUseChips = !useCards;
-    _requireGk = prefs.getBool('require_gk') ?? true;
+    final defaults = resolveMatchToggleDefaults(
+      requireGkPref: prefs.getBool('require_gk'),
+      queueBalancePref: prefs.getBool(kPrefQueueBalanceEnabled),
+    );
+    _requireGk = defaults.requireGk;
     _confirmTimerEnabled = prefs.getBool(kPrefConfirmTimerEnabled) ?? true;
-    _queueBalanceEnabled = prefs.getBool(kPrefQueueBalanceEnabled) ?? true;
+    _queueBalanceEnabled = defaults.queueBalanceEnabled;
     unawaited(_loadSessionMatches());
 
     final String? dbData = prefs.getString('players_${widget.groupId}');
@@ -1386,6 +1390,11 @@ class _MatchScreenState extends State<MatchScreen>
     _saveMatchState();
   }
 
+  Set<String> get _activeGkIds => activeGoalkeeperIds(
+        activeGkRed: activeGkRed,
+        activeGkWhite: activeGkWhite,
+      );
+
   void _addToTeam(Map<String, dynamic> player, bool isRedTeam) {
     if (player['desistiu'] == true) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1395,9 +1404,15 @@ class _MatchScreenState extends State<MatchScreen>
     }
     List<Map<String, dynamic>> target = isRedTeam ? teamRed : teamWhite;
     List<Map<String, dynamic>> other = isRedTeam ? teamWhite : teamRed;
+    final pid = _pid(player);
     setState(() {
-      if (target.any((p) => _pid(p) == _pid(player)) ||
-          other.any((p) => _pid(p) == _pid(player))) {
+      if (target.any((p) => _pid(p) == pid) ||
+          other.any((p) => _pid(p) == pid) ||
+          isActiveGoalkeeperId(
+            pid,
+            activeGkRed: activeGkRed,
+            activeGkWhite: activeGkWhite,
+          )) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text("${player['name']} já está jogando!")),
         );
@@ -1467,9 +1482,13 @@ class _MatchScreenState extends State<MatchScreen>
   ) {
     final otherGk = isRedTeam ? activeGkWhite : activeGkRed;
     final otherGkId = otherGk != null ? _pid(otherGk) : null;
-    final waiting = waitingPlayers(presentPlayers, teamRed, teamWhite, _pid)
-        .where((p) => _pid(p) != otherGkId)
-        .toList();
+    final waiting = waitingPlayers(
+      presentPlayers,
+      teamRed,
+      teamWhite,
+      _pid,
+      excludedIds: _activeGkIds,
+    ).where((p) => _pid(p) != otherGkId).toList();
     if (waiting.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -2539,7 +2558,13 @@ class _MatchScreenState extends State<MatchScreen>
   }
 
   Widget _buildNextTeamsTab() {
-    final waiting = waitingPlayers(presentPlayers, teamRed, teamWhite, _pid);
+    final waiting = waitingPlayers(
+      presentPlayers,
+      teamRed,
+      teamWhite,
+      _pid,
+      excludedIds: _activeGkIds,
+    );
     if (waiting.isEmpty)
       return const Center(
         child: Text(
@@ -3495,19 +3520,12 @@ class _MatchScreenState extends State<MatchScreen>
     // --- Persistência: nada aqui espera a rede ---------------------------
     final String matchId = const Uuid().v4();
 
-    final List<Map<String, dynamic>> lineupMaps = [];
-    void addLineup(Map<String, dynamic> p, String team, Map<String, dynamic>? gk) {
-      final pid = playerIdFromObject(p);
-      if (pid.isEmpty) return;
-      lineupMaps.add(MatchLineupModel(
-        matchId: '',
-        playerId: pid,
-        team: team,
-        isGoalkeeper: gk != null && pid == playerIdFromObject(gk),
-      ).toMap(includeId: false)..remove('match_id'));
-    }
-    for (final p in redSnap) addLineup(p, 'red', gkRedSnap);
-    for (final p in whiteSnap) addLineup(p, 'white', gkWhiteSnap);
+    final List<Map<String, dynamic>> lineupMaps = buildMatchLineupMaps(
+      redPlayers: redSnap,
+      whitePlayers: whiteSnap,
+      gkRed: gkRedSnap,
+      gkWhite: gkWhiteSnap,
+    );
 
     final List<Map<String, dynamic>> eventMaps = eventsSnap.map((ev) {
       final pid = eventPlayerId(ev, 'player');
@@ -3775,6 +3793,7 @@ class _MatchScreenState extends State<MatchScreen>
     final inField = {
       for (final p in teamRed) _pid(p),
       for (final p in teamWhite) _pid(p),
+      ..._activeGkIds,
     };
     final queue = presentPlayers
         .where((p) => p['desistiu'] != true && !inField.contains(_pid(p)))
@@ -4168,10 +4187,11 @@ class _MatchScreenState extends State<MatchScreen>
 
       // Gets the players outside (waiting queue)
       final Set<String> winnerIds = winners.map(_pid).toSet();
+      final Set<String> blockedIds = {...winnerIds, ..._activeGkIds};
       final List<Map<String, dynamic>> bench = presentPlayers
           .where((p) {
             final id = _pid(p);
-            return p['desistiu'] != true && !winnerIds.contains(id);
+            return p['desistiu'] != true && !blockedIds.contains(id);
           })
           .take(totalNeeded)
           .toList();

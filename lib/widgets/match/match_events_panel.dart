@@ -69,8 +69,8 @@ class MatchEventsPanel extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (events.length > 1 || events.isNotEmpty)
-                  for (final e in events.reversed)
+                if (events.length > 1)
+                  for (final e in events.reversed.skip(1))
                     _EventRow(event: e, onTap: onEventTap),
               ],
             ),

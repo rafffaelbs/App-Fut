@@ -36,11 +36,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // Preferências simples
   bool _showRadar = true;
   bool _confirmTimerEnabled = true;
-  bool _queueBalanceEnabled = true;
+  bool _queueBalanceEnabled = kDefaultQueueBalanceEnabled;
 
   // Comportamentos padrão da partida
   bool _pitchHorizontal = true;
-  bool _requireGk = true;
+  bool _requireGk = kDefaultRequireGk;
   bool _useCards = false;
 
   // Estilos de rating no avatar
@@ -72,9 +72,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _hasAdminPassword = hasPass;
       _showRadar = prefs.getBool('show_radar_chart') ?? true;
       _confirmTimerEnabled = prefs.getBool(kPrefConfirmTimerEnabled) ?? true;
-      _queueBalanceEnabled = prefs.getBool(kPrefQueueBalanceEnabled) ?? true;
+      _queueBalanceEnabled =
+          prefs.getBool(kPrefQueueBalanceEnabled) ?? kDefaultQueueBalanceEnabled;
       _pitchHorizontal = prefs.getBool('pitch_horizontal') ?? true;
-      _requireGk = prefs.getBool('require_gk') ?? true;
+      _requireGk = prefs.getBool('require_gk') ?? kDefaultRequireGk;
       _useCards = prefs.getBool('pitch_use_cards') ??
           (!(prefs.getBool('pitch_use_chips') ?? true));
 
@@ -563,6 +564,144 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  void _showSettingsHelpSheet(BuildContext context, {required bool showBackup}) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.headerBlue,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.borderSubtle,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Row(
+                  children: [
+                    Icon(Icons.help_outline, color: AppColors.accentBlue, size: 22),
+                    SizedBox(width: 8),
+                    Text(
+                      'Resumo das Configurações',
+                      style: TextStyle(
+                        color: AppColors.textWhite,
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Guia rápido das principais opções deste aparelho:',
+                  style: TextStyle(color: AppColors.textDim, fontSize: 13),
+                ),
+                const SizedBox(height: 16),
+                _buildHelpItem(
+                  icon: Icons.sports_handball,
+                  title: 'Obrigatoriedade de Goleiro',
+                  description:
+                      'Ligado: a partida só começa depois de escolher um goleiro em cada time. Desligado: você pode jogar sem goleiro fixo.',
+                ),
+                _buildHelpItem(
+                  icon: Icons.low_priority,
+                  title: 'Fila Equilibrada',
+                  description:
+                      'Ligado: até 2 vagas podem ir para quem está um pouco atrás na fila para equilibrar os times (quem for pulado entra no próximo jogo). Desligado: a fila segue a ordem de chegada.',
+                ),
+                _buildHelpItem(
+                  icon: Icons.checkroom,
+                  title: 'Uniformes dos Times',
+                  description:
+                      'Define a cor e o tipo (camisa, colete ou sem camisa) de cada lado na partida, no histórico e nas estatísticas deste aparelho.',
+                ),
+                if (showBackup)
+                  _buildHelpItem(
+                    icon: Icons.backup_outlined,
+                    title: 'Backup do Banco (.db)',
+                    description:
+                        'Permite exportar ou importar os dados locais do grupo. Faça isso entre partidas, pois o placar em andamento não entra no arquivo.',
+                  ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.accentBlue,
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: () => Navigator.of(sheetContext).pop(),
+                    child: const Text('Entendi'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildHelpItem({
+    required IconData icon,
+    required String title,
+    required String description,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.deepBlue,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.borderSubtle),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: AppColors.accentBlue, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: AppColors.textWhite,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  description,
+                  style: const TextStyle(
+                    color: AppColors.textDim,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final features = AppServices.instance.features;
@@ -579,6 +718,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         centerTitle: true,
         elevation: 0,
+        actions: [
+          IconButton(
+            key: const ValueKey('settings_help_button'),
+            icon: const Icon(Icons.help_outline, color: Colors.white),
+            tooltip: 'Ajuda das Configurações',
+            onPressed: () => _showSettingsHelpSheet(
+              context,
+              showBackup: features.hasDbExportImport,
+            ),
+          ),
+        ],
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
@@ -595,7 +745,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         : 'Gerenciamento de Customizáveis',
                     subtitle: (!features.hasCosmetics && !features.hasGoalSounds)
                         ? 'Gerencie insígnias personalizadas do grupo'
-                        : 'Áudios de gol, troféus e efeitos visuais',
+                        : 'Configure áudios de gol, troféus e efeitos visuais do grupo.',
                     onTap: () {
                       Navigator.push(
                         context,
@@ -611,7 +761,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       icon: Icons.terminal,
                       iconColor: AppColors.highlightGreen,
                       title: 'Admin & Debug Cache',
-                      subtitle: 'Diagnóstico, inspeção de cache e testes',
+                      subtitle: 'Ferramentas de diagnóstico, inspeção de cache e testes de conexão.',
                       onTap: () {
                         Navigator.push(
                           context,
@@ -627,7 +777,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       icon: Icons.admin_panel_settings,
                       iconColor: AppColors.highlightGreen,
                       title: 'Gerenciar Membros',
-                      subtitle: 'Administradores, membros ativos e permissões',
+                      subtitle: 'Veja os membros do grupo e defina quem é administrador.',
                       onTap: () {
                         Navigator.push(
                           context,
@@ -642,7 +792,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     icon: Icons.calendar_month,
                     iconColor: AppColors.accentBlue,
                     title: 'Gerenciar Temporadas',
-                    subtitle: 'Criar, fechar e ver histórico de temporadas',
+                    subtitle: 'Crie, encerre e consulte o histórico das temporadas do grupo.',
                     onTap: () {
                       Navigator.push(
                         context,
@@ -657,7 +807,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     icon: Icons.sports_soccer,
                     iconColor: AppColors.highlightGreen,
                     title: 'Formações Táticas Padrão',
-                    subtitle: 'Definir formações do campinho por tamanho de time (4x4 a 11x11)',
+                    subtitle: 'Escolha a formação padrão do campo tático para cada tamanho de time (4x4 a 11x11).',
                     onTap: () {
                       Navigator.push(
                         context,
@@ -673,7 +823,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       icon: Icons.how_to_reg,
                       iconColor: AppColors.highlightGreen,
                       title: 'Solicitações de Entrada',
-                      subtitle: 'Aprovar ou recusar novos jogadores',
+                      subtitle: 'Aprove ou recuse pedidos de novos jogadores para entrar no grupo.',
                       onTap: () {
                         Navigator.push(
                           context,
@@ -710,7 +860,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   icon: Icons.radar,
                   title: 'Exibir Gráfico Radar',
                   subtitle:
-                      'Mostra o gráfico pentagonal/hexagonal no perfil e no X1',
+                      'Ligado: mostra o gráfico de atributos no perfil do jogador e no X1. Desligado: oculta o gráfico.',
                   value: _showRadar,
                   onChanged: (val) async {
                     setState(() => _showRadar = val);
@@ -722,7 +872,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   icon: Icons.timer_outlined,
                   title: 'Timer de Proteção ao Encerrar',
                   subtitle:
-                      'Bloqueia o botão Confirmar por 3s para evitar cliques sem ler',
+                      'Ligado: bloqueia o botão Confirmar por 3 segundos ao encerrar a partida. Desligado: permite confirmar na hora.',
                   value: _confirmTimerEnabled,
                   onChanged: (val) async {
                     setState(() => _confirmTimerEnabled = val);
@@ -736,7 +886,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   icon: Icons.crop_landscape,
                   title: 'Campo Tático Horizontal',
                   subtitle:
-                      'Ligado: campo na horizontal (padrão). Desligado: campo na vertical',
+                      'Ligado: exibe o campinho deitado (horizontal). Desligado: exibe o campinho em pé (vertical).',
                   value: _pitchHorizontal,
                   onChanged: (val) async {
                     setState(() => _pitchHorizontal = val);
@@ -748,7 +898,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   icon: Icons.sports_handball,
                   title: 'Obrigatoriedade de Goleiro',
                   subtitle:
-                      'Exige que ambos os times tenham goleiros definidos para iniciar',
+                      'Ligado: a partida só começa depois de escolher um goleiro em cada time. Desligado: você pode jogar sem goleiro fixo.',
                   value: _requireGk,
                   onChanged: (val) async {
                     setState(() => _requireGk = val);
@@ -760,7 +910,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   icon: Icons.low_priority,
                   title: 'Fila Equilibrada',
                   subtitle:
-                      'Ligado: no fim da partida, até 2 vagas podem ir para alguém um pouco atrás na fila se os times ficarem mais parecidos (quem foi pulado entra garantido no jogo seguinte). Desligado: fila na ordem pura',
+                      'Ligado: até 2 vagas podem ir para quem está um pouco atrás na fila para equilibrar os times (quem for pulado entra no próximo jogo). Desligado: a fila segue a ordem de chegada.',
                   value: _queueBalanceEnabled,
                   onChanged: (val) async {
                     setState(() => _queueBalanceEnabled = val);
@@ -1032,7 +1182,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     SizedBox(height: 2),
                     Text(
-                      'Escolha entre cards estilo FIFA ou chips circulares com foto.',
+                      'Escolha como os jogadores aparecem no campinho: em chips circulares com foto ou em cards estilo FIFA.',
                       style: TextStyle(color: AppColors.textDim, fontSize: 12),
                     ),
                   ],

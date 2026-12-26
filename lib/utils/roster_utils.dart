@@ -14,11 +14,13 @@ List<Map<String, dynamic>> waitingPlayers(
   List<Map<String, dynamic>> present,
   List<Map<String, dynamic>> teamRed,
   List<Map<String, dynamic>> teamWhite,
-  String Function(Map<String, dynamic>) idOf,
-) {
+  String Function(Map<String, dynamic>) idOf, {
+  Set<String> excludedIds = const {},
+}) {
   final playing = <String>{
     ...teamRed.map(idOf),
     ...teamWhite.map(idOf),
+    ...excludedIds,
   };
   return present
       .where((p) => !hasGivenUp(p) && !playing.contains(idOf(p)))

@@ -1,7 +1,7 @@
 # S1-TASK.md — Segurança: quem pode ler a tabela `players`
 
 > Tarefa de segurança fora das fases de produto. O agente lê `docs/ARCHITECTURE.md` e este arquivo.
-> Status (08/11/2026): **desenho concluído (Passos 0 e 1 feitos).** Falta: S1b (mudança no app, AG) → instalar nos admins → S1a (SQL) → testes. Nada foi aplicado no banco. Prioridade: alta, **não urgente**.
+> Status (14/12/2026): **CONCLUÍDA.** S1b na `main`; S1a aplicada em produção em 14/12/2026 (a v2 do SQL quebrou as escritas em `players` com `42P17` e foi desfeita; a v3 corrige e foi testada num Postgres local antes). Testes do banco (vejo 73 de 82, estranho 0, visitante 0, ranking sem perda) e do celular passaram. Ver DUVIDAS #55. O texto abaixo é o histórico do desenho.
 
 ## Cabeçalho a colar no INÍCIO de todo prompt do AG desta tarefa
 

@@ -12,7 +12,7 @@
 | Fase 2 (site somente leitura, T5 a T7b, E1) | `docs/F2-TASK.md` | ✅ **encerrada em 15/11/2026**: site no ar em `app-fut-site.pages.dev/fut`. E1 (E1a a E1d) concluída. Pendências de teste: F2-t1 a F2-t5 abaixo; T7b e T6c abaixo |
 | **Fase C: correções pós-Fase 2 (C1 a C5)** | `docs/C-TASK.md` | 🔄 **arquivo dos prompts da fase C** (cabeçalho, prompts de C1, C2, C3 e C5; a C4 foi executada, ver `docs/DIAGNOSTICO_AG_2026-11-15.md`) |
 | Fase 3 (app público offline — **Peladex**, T8 a T15 + R6 a R11) | `docs/F3-TASK.md` + `docs/RELATORIO_FASE3.md` | 🧪 **implementada e revisada na branch `feat/fase3-app-publico`** (24–26/12/2026); `applicationId = io.github.enzzodani.peladex` confirmado pelo Enzo |
-| **S1 — Segurança do RLS de `players`** (fora das fases) | `docs/S1-TASK.md` | ⏳ desenho concluído; S1b (app, AG) → instalar nos admins → S1a (SQL). Prioridade alta, não urgente. Trata da **leitura** de `players` (policy `players_select`, que expõe e-mail); a edição de colunas da própria linha é a DUVIDAS #28 |
+| **S1 — Segurança do RLS de `players`** (fora das fases) | `docs/S1-TASK.md` | ✅ S1b na `main` e S1a (v3) aplicada em 14/12/2026. Estranho e visitante não leem jogadores de grupos alheios. Fica a DUVIDAS #28 (edição de colunas da própria linha) |
 | Diagnóstico do AG de 15/11 | `docs/DIAGNOSTICO_AG_2026-11-15.md` | registro (A1 a A9) |
 
 Ponto de partida oficial: a `main` atual. A tag `pre-refactor` fica só como referência de comparação.
@@ -64,7 +64,7 @@ Status: ✅ feito · 🔄 em andamento · ⏳ pendente · ⏸️ adiada · ❌ c
 | F2-t5 | Decidir se gira o token antes de divulgar o link (atualizar secret `FUT_TOKEN` e rodar o workflow) | 2 | ⏳ | Enzo | T7 | — | — |
 | T7b | Aposentar o site antigo (envio `sync_data`, `my_sync_code`; lista em ARCHITECTURE §14) | 2 | ⏳ **por último** | AG + Enzo | E1 e site novo em uso pelos amigos; revisão e teste de modo avião | `chore/remove-old-site` | — |
 | S1b | `createGhostPlayer` sem RETURNING e fim do plano B sem filtro | S1 | ✅ na `main` (commit `85cabd0`); checklist manual 1-4 e 9 feito em 13/12/2026 (grupo novo vazio não testado, DUVIDAS #54) | AG | nenhuma | `fix/ghost-player-insert` (já mesclada; branch removida) | 2026-12-13 |
-| S1a | SQL da policy `players_select` (`docs/S1_players_select_rls.sql`) | S1 | ⏳ falta só o backup e rodar o SQL (S1b ✅; app novo já nos admins, 13/12/2026) | Claude (SQL) + Enzo | backup | sem branch | — |
+| S1a | SQL da policy `players_select` (`docs/S1_players_select_rls.sql`) | S1 | ✅ v3 aplicada em produção em 14/12/2026 e testada pelo Enzo no celular (criar/renomear jogador, abrir pelada, ranking, conta nova pedindo entrada e admin aprovando; site ok). A v2 tinha sido desfeita no mesmo dia por erro 42P17 (DUVIDAS #55). Backup em `~/backups-fut/` | Claude (SQL) + Enzo | backup | sem branch | 2026-12-14 |
 | C1 | Preview "Entra:" no fim de partida (`match_screen.dart:3682-3702`) | C | 🧪 na `main` (commit `c45bbc7`); testes de modo avião feitos pelo Enzo em 13/12/2026 e passando (falta só confirmar a lista do Bloco 1 da TST1) | AG | nenhuma | `fix/entering-preview` (já mesclada; branch removida) | — |
 | C6 | Admin sem internet: guardar no aparelho o resultado de "sou admin" (só para as telas; offline não abria as configurações) | C | ✅ na `main` (commits `74b4b81` e merge `d948ebc`, 13/12/2026); **falta o teste no aparelho** (abrir com internet, depois modo avião: configurações carregam; não admin não vê a engrenagem) | Claude Code | nenhuma | `fix/admin-offline` (já mesclada) | 2026-12-13 |
 | TL2 | Limpar os warnings do `flutter analyze` (18 → 5; sobraram de propósito `match_screen`, `rating_calculator` e `tool/legacy`) | TL | 🧪 na `main` (commit `78a0cb0`); `analyze` = 0 erros e 5 warnings em 13/12/2026; **falta o teste leve no aparelho** (Enzo) | Claude Code | nenhuma | `chore/analyze-warnings` (já mesclada; branch removida) | — |
@@ -84,7 +84,7 @@ Status: ✅ feito · 🔄 em andamento · ⏳ pendente · ⏸️ adiada · ❌ c
 | T14 | `LocalCustomBadgesRepository`, `LocalMatchHistoryStore` e `clearImportedCaches()` | 3 | 🧪 | AG (swarm) | T8 | `feat/fase3-app-publico` | 2026-12-24 |
 | T15 | Build Android do Peladex (flavors `public`/`personal`, assinatura por flavor, `io.github.enzzodani.peladex`, sem Firebase/INTERNET, `key.properties`, `docs/BUILD_PUBLIC_ANDROID.md`) | 3 | 🧪 | AG (swarm) | T8–T14 | `feat/fase3-app-publico` | 2026-12-26 |
 
-**Ordem das frentes:** C2 ✅, C4 ✅, C3 ✅, C3b ✅, C3a ✅, C3c ✅, C1, C6, C5; depois as pendências da Fase 2 (F2-t1 a F2-t5) e a S1; depois a Fase 3; **T7b por último**.
+**Ordem das frentes:** C2 ✅, C4 ✅, C3 ✅, C3b ✅, C3a ✅, C3c ✅, C1, C6, C5; depois as pendências da Fase 2 (F2-t1 a F2-t5; a S1 já está feita); depois a Fase 3; **T7b por último**.
 
 ## Como usar
 
