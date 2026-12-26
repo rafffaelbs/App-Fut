@@ -2,6 +2,7 @@
 
 > Este arquivo é o **índice** e a **única tabela de estado** de todas as tarefas (para importar no Obsidian). Os prompts, branches e prompts de revisão ficam em um arquivo por fase. O agente (AG ou Claude Code) lê `docs/ARCHITECTURE.md` e **apenas o arquivo da fase atual**.
 > **Suíte de testes: 533 passando** (rodada em 26/12/2026 antes do merge da Fase 3 na `main`; 0 erros no analyze, apenas os 5 warnings já conhecidos). Números antigos (217, 222, 308, 320, 350, 515) nos arquivos de fase são históricos.
+> **Alinhado ao Obsidian em 24/12/2026** (nota `Project CleanSheet`): F2-t1, F2-t3, F2-t5, C6 e os testes TST1 (C1, S1b, TL2) constam como feitos lá; F2-t2 foi cancelada. Itens marcados "segundo o Obsidian" não foram conferidos no código. **S1a confirmada no banco em 24/12.**
 
 ## Arquivos
 
@@ -13,6 +14,7 @@
 | **Fase C: correções pós-Fase 2 (C1 a C5)** | `docs/C-TASK.md` | 🔄 **arquivo dos prompts da fase C** (cabeçalho, prompts de C1, C2, C3 e C5; a C4 foi executada, ver `docs/DIAGNOSTICO_AG_2026-11-15.md`) |
 | Fase 3 (app público offline — **Peladex**, T8 a T15 + R6 a R11 + Onda 3) | `docs/F3-TASK.md` + `docs/RELATORIO_FASE3.md` | ✅ **mesclada na `main` (merge `3c9abb2`, 26/12/2026)**, depois dos testes do Enzo nos dois apps; `applicationId = io.github.enzzodani.peladex`, keystore definitiva `CN=Peladex` |
 | **S1 — Segurança do RLS de `players`** (fora das fases) | `docs/S1-TASK.md` | ✅ S1b na `main` e S1a (v3) aplicada em 14/12/2026. Estranho e visitante não leem jogadores de grupos alheios. Fica a DUVIDAS #28 (edição de colunas da própria linha) |
+| **Melhorias de dezembro (D1 a D5)** (fora das fases) | sem arquivo próprio (feitas direto com o Claude Code; detalhe nos commits e em `docs/TESTES_PENDENTES.md`) | ✅ na `main` em 05/12/2026; testes manuais em `docs/TESTES_PENDENTES.md` |
 | Diagnóstico do AG de 15/11 | `docs/DIAGNOSTICO_AG_2026-11-15.md` | registro (A1 a A9) |
 
 Ponto de partida oficial: a `main` atual. A tag `pre-refactor` fica só como referência de comparação.
@@ -49,7 +51,7 @@ Status: ✅ feito · 🔄 em andamento · ⏳ pendente · ⏸️ adiada · ❌ c
 | T5 | Telas seguras para web e modo somente leitura | 2 | ✅ | AG (revisão Claude) | Fases 1 e 1b | `feat/web-readonly-screens` | 2026-11-08 |
 | T6 | Tabela de token + funções SQL (`group_share_tokens`) | 2 | ✅ | Claude (SQL) + Enzo | nenhuma | sem branch | 2026-11-04 |
 | T6b | Repositórios via token e `bootstrap_web` | 2 | ✅ | AG (revisão Claude) | T5, T6 | `feat/web-token-repos` | 2026-11-14 |
-| T7 | Build e deploy no Cloudflare Pages | 2 | ✅ (falta o teste no iPhone: F2-t1) | AG + Enzo | T6b | `feat/web-deploy` | 2026-11-14 |
+| T7 | Build e deploy no Cloudflare Pages | 2 | ✅ (teste no iPhone F2-t1 feito, segundo o Obsidian) | AG + Enzo | T6b | `feat/web-deploy` | 2026-11-14 |
 | T6c | Tela do admin no app: ver, copiar, girar e desativar o link | 2 | ⏸️ adiada (backlog) | AG (revisão Claude) | F2-t4 (passo 5 de `F2_T6_testes.md`) | `feat/share-link-admin` | — |
 | E1.0 | Levantamento e ideias do dashboard | 2 | ✅ | Claude Code | nenhuma | sem branch | 2026-11-15 |
 | E1a | Aba "Peladas" na carta do jogador | 2 | ✅ | AG | E1.0 | `feat/player-recent-sessions` | 2026-11-15 (commit `b2ea3fa`) |
@@ -57,24 +59,30 @@ Status: ✅ feito · 🔄 em andamento · ⏳ pendente · ⏸️ adiada · ❌ c
 | E1c | Melhorias no dashboard e estatísticas da temporada | 2 | ✅ | AG | E1b | não consta | 2026-11-15 (commit `9432713`) |
 | E1d | Estilos de avatar, "Atualizações" e sino de notificações | 2 | ✅ | AG | E1c | não consta | 2026-11-15 (commit `9432713`) |
 | E1e | Cards de resumo no dashboard (partidas, sessões, jogadores, gols) | 2 | ✅ | AG | E1d | `feat/dashboard-overview-cards` | 2026-11-16 |
-| F2-t1 | Teste no iPhone: "Adicionar à Tela de Início" abre o site (não "Link inválido") | 2 | ⏳ | Enzo (com um amigo) | T7 | — | — |
-| F2-t2 | Teste do erro de conexão no site publicado (bloquear `*supabase.co*` → "Tentar de novo") | 2 | ⏳ | Enzo | T7 | — | — |
-| F2-t3 | Conferir que `_redirects` não expõe o token (`curl .../_redirects`) | 2 | ⏳ | Enzo | T7 | — | — |
+| F2-t1 | Teste no iPhone: "Adicionar à Tela de Início" abre o site (não "Link inválido") | 2 | ✅ (segundo o Obsidian, 24/12) | Enzo (com um amigo) | T7 | — | — |
+| F2-t2 | Teste do erro de conexão no site publicado (bloquear `*supabase.co*` → "Tentar de novo") | 2 | ❌ cancelada (segundo o Obsidian, 24/12) | Enzo | T7 | — | — |
+| F2-t3 | Conferir que `_redirects` não expõe o token (`curl .../_redirects`) | 2 | ✅ (segundo o Obsidian, 24/12) | Enzo | T7 | — | — |
 | F2-t4 | Passo 5 de `docs/F2_T6_testes.md` (testes do admin das funções de token) | 2 | ⏳ | Enzo | T6 | — | — |
-| F2-t5 | Decidir se gira o token antes de divulgar o link (atualizar secret `FUT_TOKEN` e rodar o workflow) | 2 | ⏳ | Enzo | T7 | — | — |
-| T7b | Aposentar o site antigo (envio `sync_data`, `my_sync_code`; lista em ARCHITECTURE §14) | 2 | ⏳ **por último** | AG + Enzo | E1 e site novo em uso pelos amigos; revisão e teste de modo avião | `chore/remove-old-site` | — |
+| F2-t5 | Decidir se gira o token antes de divulgar o link (atualizar secret `FUT_TOKEN` e rodar o workflow) | 2 | ✅ (segundo o Obsidian, 24/12) | Enzo | T7 | — | — |
+| T7b | Aposentar o site antigo (envio `sync_data`, `my_sync_code`; lista em ARCHITECTURE §14) | 2 | ⏳ **liberada em 24/12/2026** (o Enzo não usa mais o site antigo; thread própria; exige teste de modo avião) | AG + Enzo | E1 e site novo em uso pelos amigos; revisão e teste de modo avião | `chore/remove-old-site` | — |
 | S1b | `createGhostPlayer` sem RETURNING e fim do plano B sem filtro | S1 | ✅ na `main` (commit `85cabd0`); checklist manual 1-4 e 9 feito em 13/12/2026 (grupo novo vazio não testado, DUVIDAS #54) | AG | nenhuma | `fix/ghost-player-insert` (já mesclada; branch removida) | 2026-12-13 |
 | S1a | SQL da policy `players_select` (`docs/S1_players_select_rls.sql`) | S1 | ✅ v3 aplicada em produção em 14/12/2026 e testada pelo Enzo no celular (criar/renomear jogador, abrir pelada, ranking, conta nova pedindo entrada e admin aprovando; site ok). A v2 tinha sido desfeita no mesmo dia por erro 42P17 (DUVIDAS #55). Backup em `~/backups-fut/` | Claude (SQL) + Enzo | backup | sem branch | 2026-12-14 |
-| C1 | Preview "Entra:" no fim de partida (`match_screen.dart:3682-3702`) | C | 🧪 na `main` (commit `c45bbc7`); testes de modo avião feitos pelo Enzo em 13/12/2026 e passando (falta só confirmar a lista do Bloco 1 da TST1) | AG | nenhuma | `fix/entering-preview` (já mesclada; branch removida) | — |
+| C1 | Preview "Entra:" no fim de partida (cálculo em `lib/utils/entering_players_calculator.dart`) | C | ✅ na `main` (commit `c45bbc7`; teste de modo avião feito em 13/12, segundo o Obsidian). Depois a D1 passou a calcular o "Entra:" pela fila equilibrada | Claude Code | nenhuma | `fix/entering-preview` | 2026-12-05 (base de `test/apk-completo`) |
 | C6 | Admin sem internet: guardar no aparelho o resultado de "sou admin" (só para as telas; offline não abria as configurações) | C | ✅ na `main` (commits `74b4b81` e merge `d948ebc`, 13/12/2026); **falta o teste no aparelho** (abrir com internet, depois modo avião: configurações carregam; não admin não vê a engrenagem) | Claude Code | nenhuma | `fix/admin-offline` (já mesclada) | 2026-12-13 |
-| TL2 | Limpar os warnings do `flutter analyze` (18 → 5; sobraram de propósito `match_screen`, `rating_calculator` e `tool/legacy`) | TL | 🧪 na `main` (commit `78a0cb0`); `analyze` = 0 erros e 5 warnings em 13/12/2026; **falta o teste leve no aparelho** (Enzo) | Claude Code | nenhuma | `chore/analyze-warnings` (já mesclada; branch removida) | — |
 | C2 | Nota do jogador pela história inteira | C | ✅ | Claude Code | nenhuma | `fix/rating-all-history` (já mesclada; branch removida) | 2026-11-15 (merge `027fb03`) |
 | C3 | Investigar senha e RLS do histórico (somente leitura) | C | ✅ | Claude Code | C2, C4 | sem branch | 2026-11-16 |
 | C3a | Esconder ações de edição de quem não é admin (menu ⋮ do grupo e histórico) | C | ✅ | AG | C3 ✅, C3b ✅ | `fix/admin-only-actions` | 2026-11-16 |
 | C3b | Conferir o RLS real de `matches`/`sessions` (`pg_policies`) | C | ✅ RLS correto: as 5 tabelas exigem `is_group_admin` | Enzo (rodou o SQL) | C3 | sem branch | 2026-11-16 |
 | C3c | Confirmação do admin (autenticação do aparelho ou senha do app) nas ações destrutivas; remove o `"0101"` | C | ✅ | AG | C3a | `feat/admin-action-gate` | 2026-11-16 |
-| C4 | Atualizar os docs (este conjunto de mudanças) | C | ✅ | Claude Code | C2 | `docs/atualizacao-2026-11-15` | 2026-11-15 (commit na branch; falta o merge do Enzo) |
+| C4 | Atualizar os docs (este conjunto de mudanças) | C | ✅ | Claude Code | C2 | `docs/atualizacao-2026-11-15` | 2026-11-15 |
 | C5 | Mover `F2_T6_share_link.sql` para `docs/sql/` (sem token) | C | ⏳ | Enzo fornece o arquivo | nenhuma | `docs/share-link-sql` | — |
+| TL2 | Limpar warnings do analyze (parcial: 18 → 5) | fora das fases | ✅ parcial na `main` (commit `78a0cb0`). Os 5 restantes ficam de propósito (`match_screen`, `rating_calculator`, `tool/legacy`) | Claude Code | nenhuma | `chore/analyze-warnings` | 2026-12-05 (merge `1efbd95`) |
+| TL1 | Fatiar `match_screen` e `player_detail` (arquivos muito grandes) | fora das fases | ⏳ refactor grande; exige teste de modo avião | a definir | C1 e S1b ✅ | não criada | — |
+| D1 | Fila equilibrada no fim de partida (`QueueBalancer`; misturar times só após empate ou limite de vitórias; opção ligar/desligar em Configurações, chave `queue_balance_enabled`) | dezembro | ✅ na `main` (commits `4da0c54`, `a297ed7`, `3b3948b`); teste manual pendente | Claude Code | C1 | não consta | 2026-12-05 |
+| D2 | Novo histórico: tela de leitura, nova tela de edição de partida e assistência abaixo de cada artilheiro | dezembro | ✅ na `main` (commits `213c66e`, `ef8a285`, `a14d150`); teste manual pendente | Claude Code | nenhuma | `feat/history-redesign` | 2026-12-05 |
+| D3 | Uniformes: cor e tipo (camisa, colete, sem camisa) de cada lado, em Configurações (chaves `team_style_left` e `team_style_right`) | dezembro | ✅ na `main` (commit `51eaef0`); teste manual pendente | Claude Code | nenhuma | `feat/team-kits` | 2026-12-04 |
+| D4 | Estatísticas: jogos de goleiro contados à parte; gols e assistências contam sempre | dezembro | ✅ na `main` (commit `b77a679`); conferir números no app | Claude Code | nenhuma | não consta | 2026-12-04 |
+| D5 | App abre mais rápido: consultas em paralelo e histórico baixado uma vez só (memória de 20 s) | dezembro | ✅ na `main` (commit `604d7ee`); teste manual pendente | Claude Code | nenhuma | não consta | 2026-12-05 |
 | T8 | Schema drift + migrações (10 tabelas locais) | 3 | 🧪 | AG (swarm) | nenhuma | `feat/fase3-app-publico` | 2026-12-24 |
 | T9 | Repositórios locais simples (`Seasons`, `Sessions`, `Players`, `Auth`, `Permission`, `ActionLogs`) | 3 | 🧪 | AG (swarm) | T8 | `feat/fase3-app-publico` | 2026-12-24 |
 | T10 | Repositórios locais com transação (`Groups`, `SessionArrivals`, `Matches`) + `LocalMatchOutbox` | 3 | 🧪 | AG (swarm) | T8 | `feat/fase3-app-publico` | 2026-12-24 |
@@ -84,7 +92,7 @@ Status: ✅ feito · 🔄 em andamento · ⏳ pendente · ⏸️ adiada · ❌ c
 | T14 | `LocalCustomBadgesRepository`, `LocalMatchHistoryStore` e `clearImportedCaches()` | 3 | 🧪 | AG (swarm) | T8 | `feat/fase3-app-publico` | 2026-12-24 |
 | T15 | Build Android do Peladex (flavors `public`/`personal`, assinatura por flavor, `io.github.enzzodani.peladex`, sem Firebase/INTERNET, `key.properties`, `docs/BUILD_PUBLIC_ANDROID.md`) | 3 | 🧪 | AG (swarm) | T8–T14 | `feat/fase3-app-publico` | 2026-12-26 |
 
-**Ordem das frentes:** C2 ✅, C4 ✅, C3 ✅, C3b ✅, C3a ✅, C3c ✅, C1, C6, C5; depois as pendências da Fase 2 (F2-t1 a F2-t5; a S1 já está feita); depois a Fase 3; **T7b por último**.
+**Ordem das frentes:** C2 ✅, C4 ✅, C3 ✅, C3b ✅, C3a ✅, C3c ✅, C1 ✅, C6 ✅, S1 ✅, TL2 ✅ (parcial), D1 a D5 ✅, Fase 3 ✅ (mesclada em 26/12); faltam a C5 e as pendências da Fase 2; **T7b por último**.
 
 ## Como usar
 
