@@ -49,6 +49,9 @@ class LastSessionSummary {
   final int matches;
   final int totalGoals;
 
+  /// Jogadores por time da pelada: a tela aberta pelo card precisa dele.
+  final int playerCount;
+
   /// Maior goleada (null se não houver partida com diferença de gols > 0).
   final int? bigWinRedScore;
   final int? bigWinWhiteScore;
@@ -71,6 +74,7 @@ class LastSessionSummary {
     required this.date,
     required this.matches,
     required this.totalGoals,
+    required this.playerCount,
     required this.bigWinRedScore,
     required this.bigWinWhiteScore,
     required this.bigWinWinner,
@@ -361,6 +365,7 @@ LastSessionSummary? lastSessionSummary(
     date: s.sessionDate.toLocal(),
     matches: count,
     totalGoals: totalGoals,
+    playerCount: s.playerCount > 0 ? s.playerCount : 5,
     bigWinRedScore: bestRed,
     bigWinWhiteScore: bestWhite,
     bigWinWinner:

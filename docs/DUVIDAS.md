@@ -751,3 +751,6 @@ No teste manual de 26/12 o card "Última pelada" (`lib/screens/web/home_dashboar
 
 ## Card "Última pelada" não mostra a pelada mais recente (26/12/2026, teste da 1.2.0+4)
 `lastSessionSummary` (`lib/utils/dashboard_highlights.dart`) só considera peladas com status `finalizada`. Toda pelada nova nasce `em_andamento` (`lib/widgets/session/session_form_sheet.dart`), editar mantém o status e `finalizeSession` (`lib/data/supabase/sessions_repository.dart`) não é chamado em lugar nenhum. Causa achada por leitura do código, não conferida nos dados. Já existia antes da `fix/final-polish`. Corrigido na `fix/last-session-card`: o card passou a considerar a pelada mais recente com partidas, sem olhar o status (o status salvo não muda).
+
+## Aba Campo quebrava no resumo aberto pela "Última pelada" (26/12/2026, teste da 1.2.0+5)
+O card abria o `TournamentDashboardScreen` com `totalPlayers: 0` (desde `b2ea3fa`), e a `match_screen` divide pelo número de jogadores por time (`IntegerDivisionByZeroException`). Passou a enviar o `playerCount` da pelada. Só ficou visível quando o card passou a abrir peladas em andamento.

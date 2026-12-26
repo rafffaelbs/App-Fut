@@ -922,7 +922,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             groupId: widget.groupId,
             tournamentId: s.sessionId,
             tournamentName: s.name,
-            totalPlayers: 0,
+            totalPlayers: s.playerCount,
           ),
         ),
       ),
