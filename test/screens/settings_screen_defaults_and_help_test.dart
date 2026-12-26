@@ -147,6 +147,7 @@ void main() {
           hasAdminDebug: false,
           hasDbExportImport: true,
           isReadOnly: false,
+          useLocalizedCardLabels: true,
         );
         await _pumpSettings(tester, features: featuresWithBackup);
 
