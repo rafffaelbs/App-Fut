@@ -1,8 +1,8 @@
 # Relatório da Fase 3 — App Público Offline ("Peladex")
 
-- **Data:** 25/12/2026
-- **Branch consolidada (fora da `main`):** `feat/fase3-app-publico` *(todas as branches intermediárias `feat/f3-*` foram integradas e removidas)*
-- **Status geral:** 🧪 **Implementada, revisada e validada automaticamente (T8 a T15).** Aguardando validação manual no celular antes do merge na `main`.
+- **Data:** 26/12/2026 (Onda 3 — integração com `main` e APKs finais de release)
+- **Branch consolidada (fora da `main`):** `feat/fase3-app-publico` *(inclui merge de `main` `0e5f2fc` em `8a27c21` + fix de teste `debda37`; ainda não mesclada na `main`)*
+- **Status geral:** 🧪 **Integrada com a `main`, validada automaticamente e com APKs split de release gerados e inspecionados (T8 a T15 + R6 a R11 + Onda 3).** Aguardando validação manual final no celular antes do merge na `main`.
 - **Banco de homologação para teste:** `build/homologacao_pelada_raiz.db` (fora do git, pronto para copiar e importar no app).
 
 ---
@@ -39,22 +39,37 @@ A Fase 3 criou o app público **Peladex** *(anteriormente Pelada Raiz)* usando a
 - **Nome e identificador:** **Peladex** *(anteriormente Pelada Raiz)* · `applicationId = io.github.enzzodani.peladex` *(confirmado pelo Enzo em 26/12/2026; instala ao lado do app pessoal sem conflito)*.
 - **Repositório único de código:** permanece único por enquanto **no código** (3 entrypoints: `main_personal.dart`, `main_web.dart`, `main_public.dart`); cada app é gerado separadamente por flavor/entrypoint. Separação em repositórios distintos fica para depois, se desejado.
 - **Visual e recursos no público:** tema escuro neutro (`NeutralTheme`), cosméticos desligados (inclusive para `.db` importado), Troféus/Insígnias gerenciados localmente no SQLite, rótulos da carta em português (`RIT, FIN, PAS, DRI, DEF, FIS`), sem login, sem convites, sem Firebase e sem permissão de internet.
-- **Tamanho e distribuição do APK:** APK universal = `~75 MB` (`77,6 MB`); recomendado usar `--split-per-abi` (`app-public-arm64-v8a-release.apk`) para distribuição direta. Não haverá publicação na Play Store por enquanto (distribuição por GitHub e Aptoide, decidida à parte).
+- **Backlog futuro (decisão do Enzo em 26/12/2026):** futuramente migrar cosméticos (`hasCosmetics`) e áudios personalizados (`hasGoalSounds`, revisando/filtrando a lista de áudios para o app público) para o Peladex — quanto mais features compartilhadas entre os dois apps, melhor. Por enquanto `AppFeatures.public()` permanece com `hasCosmetics: false` e `hasGoalSounds: false`.
+- **Tamanho e distribuição do APK:** com `--split-per-abi`, o APK `arm64-v8a` do Peladex caiu para `32,4 MB` (`32.409.999 bytes`, contra `77,6 MB` no universal). Não haverá publicação na Play Store por enquanto (distribuição por GitHub e Aptoide, decidida à parte).
 - **Fora da Fase 3 (próximos passos separados):** remoção do site antigo em React (`T7b`, branch separada `chore/remove-old-site`) e pendências antigas (`C5`, `F2-t1` a `F2-t5`).
 
 ---
 
-## 4. Validações Automatizadas (Branch `feat/fase3-app-publico`)
+## 4. Validações Automatizadas (Branch `feat/fase3-app-publico` após merge de `main` `0e5f2fc`)
 
 | Verificação | Resultado |
 |---|---|
-| `flutter analyze` (sem flags de tolerância) | ✅ **0 erros**, apenas os **5 avisos já conhecidos** (0 avisos em todos os arquivos novos da Fase 3) |
-| `flutter test` | ✅ **515/515 testes passando** |
+| `flutter analyze` (sem flags de tolerância) | ✅ **0 erros**, apenas os **5 warnings já conhecidos** (`254 issues found` incluindo infos; exit 1 esperado pelos warnings/infos) |
+| `flutter test` | ✅ **533/533 testes passando** (`TEST_EXIT=0`) |
 | Isolamento Supabase (`grep` regra 2) | ✅ **Saída vazia** (limpo) |
-| Isolamento SQLite (`main_personal`, `bootstrap_personal`, `main_web`, `bootstrap_web`, `settings_screen`, `backup_screen`) | ✅ **0 imports** de `lib/data/local/` |
-| Build web (`flutter build web --release -t lib/main_web.dart`) | ✅ **Compilou sem erros** (`✓ Built build/web`) |
-| APK Release `public` (`flutter build apk --release --flavor public -t lib/main_public.dart`) | ✅ **OK** (~75 MB universal; permissões apenas `USE_BIOMETRIC`, `USE_FINGERPRINT` e `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` — sem `INTERNET`) |
-| APK Debug `personal` (`flutter build apk --debug --flavor personal -t lib/main_personal.dart`) | ✅ **OK** (`com.example.app_do_fut`, mantém `INTERNET`) |
+| Build web (`flutter build web --release -t lib/main_web.dart`) | ✅ **Compilou sem erros** (`✓ Built build/web`, `52,8s`) |
+| APKs Release split `personal` (`--flavor personal -t lib/main_personal.dart`) | ✅ **OK** (`PERSONAL_EXIT=0`, `com.example.app_do_fut`, label `app_do_fut`, `INTERNET` **presente**, assinado com `CN=Android Debug`) |
+| APKs Release split `public` (`--flavor public -t lib/main_public.dart`) | ✅ **OK** (`PUBLIC_EXIT=0`, `io.github.enzzodani.peladex`, label `Peladex`, `INTERNET` **ausente**, assinado com keystore definitiva `CN=Peladex`) |
+
+### 4.1 Tabela de APKs de Release (`--split-per-abi`, 26/12/2026)
+
+| Flavor | ABI | Caminho | Bytes | Tamanho (decimal / MiB) | `applicationId` | `INTERNET` | Assinatura (DN / SHA-256) |
+|---|---|---|---|---|---|---|---|
+| `personal` | `armeabi-v7a` | `build/app/outputs/flutter-apk/app-armeabi-v7a-personal-release.apk` | `30390625` | `30,4 MB` / `28,98 MiB` | `com.example.app_do_fut` | **Presente** | `CN=Android Debug` (`1d4cce0a...b2e6cc1`) |
+| `personal` | `arm64-v8a` | `build/app/outputs/flutter-apk/app-arm64-v8a-personal-release.apk` | `32604695` | `32,6 MB` / `31,09 MiB` | `com.example.app_do_fut` | **Presente** | `CN=Android Debug` (`1d4cce0a...b2e6cc1`) |
+| `personal` | `x86_64` | `build/app/outputs/flutter-apk/app-x86_64-personal-release.apk` | `34171112` | `34,2 MB` / `32,59 MiB` | `com.example.app_do_fut` | **Presente** | `CN=Android Debug` (`1d4cce0a...b2e6cc1`) |
+| `public` | `armeabi-v7a` | `build/app/outputs/flutter-apk/app-armeabi-v7a-public-release.apk` | `30163161` | `30,2 MB` / `28,77 MiB` | `io.github.enzzodani.peladex` | **Ausente** | `CN=Peladex` (`febb16b1...9971ff`) |
+| `public` | `arm64-v8a` | `build/app/outputs/flutter-apk/app-arm64-v8a-public-release.apk` | `32409999` | `32,4 MB` / `30,91 MiB` | `io.github.enzzodani.peladex` | **Ausente** | `CN=Peladex` (`febb16b1...9971ff`) |
+| `public` | `x86_64` | `build/app/outputs/flutter-apk/app-x86_64-public-release.apk` | `33910888` | `33,9 MB` / `32,34 MiB` | `io.github.enzzodani.peladex` | **Ausente** | `CN=Peladex` (`febb16b1...9971ff`) |
+
+- Permissões `personal`: `android.permission.INTERNET`, `android.permission.USE_BIOMETRIC`, `android.permission.USE_FINGERPRINT`, `com.example.app_do_fut.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`.
+- Permissões `public`: `android.permission.USE_BIOMETRIC`, `android.permission.USE_FINGERPRINT`, `io.github.enzzodani.peladex.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` *(sem `INTERNET`)*.
+- Assinatura `public` (keystore definitiva): `CN=Peladex, OU=Peladex, O=Enzo Daniel, L=Brasil, ST=BR, C=BR` · SHA-256: `febb16b1a7652fbdbabaf93ea7e4437dcede2bf7430c31936223cecf889971ff`.
 
 ---
 
@@ -64,7 +79,7 @@ A Fase 3 criou o app público **Peladex** *(anteriormente Pelada Raiz)* usando a
 
 ### Bloco 1 — Instalação e isolamento do app pessoal
 - [x] Gerar o APK na branch `feat/fase3-app-publico`:
-  - Com split (recomendado para celular): `flutter build apk --release --split-per-abi --flavor public -t lib/main_public.dart` (instalar `build/app/outputs/flutter-apk/app-public-arm64-v8a-release.apk`)
+  - Com split (recomendado para celular): `flutter build apk --release --split-per-abi --flavor public -t lib/main_public.dart` (instalar `build/app/outputs/flutter-apk/app-arm64-v8a-public-release.apk`)
   - Ou universal: `flutter build apk --release --flavor public -t lib/main_public.dart`
 - [x] Confirmar que o **Peladex** instala **ao lado** do app pessoal (ícone neutro próprio, sem substituir o App do Fut).
 - [x] Conferir nas permissões do Android que o Peladex **não pede permissão de Internet**.

@@ -1,7 +1,7 @@
 # F3-TASK.md — Fase 3: app público offline "Peladex" (🧪 pronta na branch `feat/fase3-app-publico`)
 
-> **Status (26/12/2026):** Todas as tarefas **T8 a T15** e ajustes **R6 a R11** (assinatura por flavor, validação de Firebase, retenção de 3 backups + `PRAGMA foreign_key_check`, testes de rollback de `createGroup`/`deleteMatch`, atualização de docs e rename Pelada Raiz → Peladex com `applicationId = io.github.enzzodani.peladex`) foram consolidados na branch **`feat/fase3-app-publico`**. Falta apenas concluir os itens finais de validação manual antes do merge na `main`.
-> Relatório completo + checklist de homologação: `docs/RELATORIO_FASE3.md`. Guia de build Android e keystore: `docs/BUILD_PUBLIC_ANDROID.md`.
+> **Status (26/12/2026 — Onda 3):** Todas as tarefas **T8 a T15** e ajustes **R6 a R11** foram consolidados na branch **`feat/fase3-app-publico`**, a `main` (`0e5f2fc`, com Ondas 1 e 2) foi mesclada (merge `8a27c21` + ajuste de teste `debda37`), **533/533 testes** passando, `flutter analyze` com 0 erros e apenas os 5 warnings conhecidos, build web ok e APKs split de release (`personal` e `public`, este assinado com a keystore definitiva `CN=Peladex`) gerados e inspecionados. Aguardando validação manual final do Enzo antes do merge na `main`.
+> Relatório completo + tabela de APKs + checklist de homologação: `docs/RELATORIO_FASE3.md`. Guia de build Android e keystore: `docs/BUILD_PUBLIC_ANDROID.md`.
 
 ## Cabeçalho a colar no INÍCIO de todo prompt
 
