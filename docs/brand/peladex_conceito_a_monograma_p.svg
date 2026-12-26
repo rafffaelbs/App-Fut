@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Background: NeutralColors.background (#0E1114) -->
+  <rect width="1024" height="1024" fill="#0E1114"/>
+
+  <!-- Conceito A: Monograma "P" geométrico (haste + círculo central/bola) -->
+  <!-- Haste vertical (off-white #F3F4F6) -->
+  <rect x="292" y="232" width="104" height="560" rx="20" fill="#F3F4F6"/>
+
+  <!-- Arco / bojo circular do "P" em esmeralda (#10B981) com espessura igual à haste (104px) -->
+  <!-- Topo exato alinhado em y=232 (424 - 192 = 232) e base em y=616 (424 + 192 = 616) -->
+  <path
+    d="M 432 232 L 548 232 A 192 192 0 1 1 548 616 L 432 616 L 432 512 L 548 512 A 88 88 0 1 0 548 336 L 432 336 Z"
+    fill="#10B981"
+  />
+
+  <!-- Ponto central (bola / marca de saída) -->
+  <circle cx="548" cy="424" r="32" fill="#F3F4F6"/>
+</svg>

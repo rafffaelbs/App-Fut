@@ -1,25 +1,27 @@
-# Build Android do App Público (Pelada Raiz)
+# Build Android do App Público (Peladex)
 
-Guia passo a passo para gerar a chave de assinatura (`keystore`), configurar o arquivo `android/key.properties` e compilar o APK ou AAB do **Pelada Raiz** (`io.github.enzzodani.peladaraiz`).
+Guia passo a passo para gerar a chave de assinatura (`keystore`), configurar o arquivo `android/key.properties` e compilar os APKs do **Peladex** (`io.github.enzzodani.peladex`).
 
 ---
 
 ## 1. Resumo dos flavors Android
 
-O mesmo repositório gera dois apps Android independentes (que podem até ficar instalados lado a lado no mesmo celular):
+O mesmo repositório de código gera dois apps Android independentes (que podem ficar instalados lado a lado no mesmo celular):
 
-| Flavor | Nome no celular | `applicationId` | Ponto de entrada | Modo |
-|---|---|---|---|---|
-| `personal` | `app_do_fut` | `com.example.app_do_fut` | `lib/main_personal.dart` | Online (Supabase) |
-| `public` | **Pelada Raiz** | `io.github.enzzodani.peladaraiz` | `lib/main_public.dart` | 100% offline (SQLite) |
+| Flavor | Nome no celular | `applicationId` | Assinatura de release | Ponto de entrada | Modo |
+|---|---|---|---|---|---|
+| `personal` | `app_do_fut` | `com.example.app_do_fut` | Chave de `debug` (para instalar por cima do app já existente do Enzo) | `lib/main_personal.dart` | Online (Supabase) |
+| `public` | **Peladex** | `io.github.enzzodani.peladex` | Keystore de `android/key.properties` (obrigatória no release) | `lib/main_public.dart` | 100% offline (SQLite) |
 
 O flavor `public` não usa Firebase nem `google-services.json`, usa ícone neutro próprio e não declara permissão de `INTERNET` na versão de release.
 
+O flavor `personal` também compila sem o plugin `google-services` (nenhum código em `lib/` ou `pubspec.yaml` usa Firebase).
+
 ---
 
-## 2. Gerar a keystore (fazer apenas uma vez)
+## 2. Gerar a keystore do Peladex (fazer apenas uma vez)
 
-A keystore é a "assinatura digital" do app. **Guarde o arquivo `.jks` e as senhas em local seguro (backup fora do repositório)** — se perder essa chave depois de publicar o app, não será possível enviar atualizações com o mesmo `applicationId`.
+A keystore é a "assinatura digital" do app. **Guarde o arquivo `.jks` e as senhas em local seguro (backup fora do repositório)** — se perder essa chave depois de distribuir o app, não será possível enviar atualizações com o mesmo `applicationId`.
 
 > **Importante:** nunca faça commit da keystore (`.jks` / `.keystore`) nem do `android/key.properties`. Ambos já estão bloqueados no `.gitignore`.
 
@@ -27,11 +29,11 @@ No terminal (Linux/macOS):
 
 ```bash
 keytool -genkey -v \
-  -keystore ~/pelada-raiz-upload-keystore.jks \
+  -keystore ~/peladex-upload-keystore.jks \
   -keyalg RSA \
   -keysize 2048 \
   -validity 10000 \
-  -alias pelada-raiz
+  -alias peladex
 ```
 
 O `keytool` vai pedir:
@@ -48,46 +50,47 @@ Crie o arquivo `android/key.properties` (na pasta `android/`, **fora do git**) c
 ```properties
 storePassword=SUA_SENHA_DA_KEYSTORE
 keyPassword=SUA_SENHA_DA_CHAVE
-keyAlias=pelada-raiz
-storeFile=/home/SEU_USUARIO/pelada-raiz-upload-keystore.jks
+keyAlias=peladex
+storeFile=/home/SEU_USUARIO/peladex-upload-keystore.jks
 ```
 
-> **Dica:** se você não criar `android/key.properties`, o build `--release` ainda funciona localmente usando a assinatura de `debug` como fallback — útil para testar no seu celular, mas **não serve para publicar na Google Play**.
+> **Comportamento sem `android/key.properties`:** o build **release** do flavor `public` **falha de propósito** com uma mensagem clara em português pedindo a configuração de `android/key.properties` (não cai em silêncio na chave de debug). O flavor `personal` em release continua usando a assinatura de debug.
 
 ---
 
-## 4. Gerar o APK ou AAB do Pelada Raiz (`public`)
+## 4. Gerar os APKs de release (split por ABI)
 
-### APK (para instalar direto no celular ou distribuir fora da loja)
+Distribuição atual prevista: **APK** (GitHub e Aptoide, decidida à parte). Não há publicação na Play Store por enquanto.
 
-```bash
-flutter build apk --release --flavor public -t lib/main_public.dart
-```
-
-Arquivo gerado:
-- `build/app/outputs/flutter-apk/app-public-release.apk`
-
-### AAB (App Bundle — formato exigido pela Google Play)
+### Flavor `personal` (App do Fut)
 
 ```bash
-flutter build appbundle --release --flavor public -t lib/main_public.dart
+flutter build apk --release --split-per-abi --flavor personal -t lib/main_personal.dart
 ```
 
-Arquivo gerado:
-- `build/app/outputs/bundle/publicRelease/app-public-release.aab`
+### Flavor `public` (Peladex)
+
+```bash
+flutter build apk --release --split-per-abi --flavor public -t lib/main_public.dart
+```
+
+Arquivos gerados (exemplos):
+- `build/app/outputs/flutter-apk/app-personal-arm64-v8a-release.apk`
+- `build/app/outputs/flutter-apk/app-public-arm64-v8a-release.apk`
 
 ---
 
-## 5. Comandos úteis do flavor pessoal (`personal`)
-
-O app pessoal continua funcionando normalmente, apenas passando `--flavor personal`:
+## 5. Comandos úteis de desenvolvimento
 
 ```bash
-# Debug no celular
+# App pessoal em debug no celular
 flutter run --flavor personal -t lib/main_personal.dart
 
-# APK de release do app pessoal
-flutter build apk --release --flavor personal -t lib/main_personal.dart
+# Build debug do app pessoal (sem precisar de key.properties)
+flutter build apk --debug --flavor personal -t lib/main_personal.dart
+
+# Build debug do Peladex (sem precisar de key.properties)
+flutter build apk --debug --flavor public -t lib/main_public.dart
 ```
 
 ---
@@ -95,7 +98,7 @@ flutter build apk --release --flavor personal -t lib/main_personal.dart
 ## 6. Conferência rápida antes de distribuir
 
 1. Verifique que `git status` não mostra `android/key.properties` nem nenhum arquivo `.jks`/`.keystore`.
-2. Instale `app-public-release.apk` em um celular (ou emulador) em **modo avião** e teste:
+2. Instale `app-public-arm64-v8a-release.apk` em um celular (ou emulador) em **modo avião** e teste:
    - Criar grupo inicial e jogador dono;
    - Criar pelada, jogar e finalizar partida;
    - Conferir ranking, estatísticas e histórico;

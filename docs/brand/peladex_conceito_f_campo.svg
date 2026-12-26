@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Background: NeutralColors.background (#0E1114) -->
+  <rect width="1024" height="1024" fill="#0E1114"/>
+
+  <!-- Conceito F: Campo de futebol horizontal/tático minimalista com bola -->
+  <g fill="none">
+    <!-- Retângulo externo do gramado -->
+    <rect x="176" y="268" width="672" height="488" rx="44" fill="#161B20" stroke="#10B981" stroke-width="34"/>
+
+    <!-- Linha de meio-campo -->
+    <line x1="512" y1="268" x2="512" y2="756" stroke="#10B981" stroke-width="26"/>
+
+    <!-- Círculo central -->
+    <circle cx="512" cy="512" r="112" fill="#161B20" stroke="#10B981" stroke-width="26"/>
+
+    <!-- Grande área esquerda -->
+    <rect x="176" y="392" width="128" height="240" rx="8" stroke="#10B981" stroke-width="24"/>
+
+    <!-- Grande área direita -->
+    <rect x="720" y="392" width="128" height="240" rx="8" stroke="#10B981" stroke-width="24"/>
+
+    <!-- Bola / marca central em off-white (#F3F4F6) -->
+    <circle cx="512" cy="512" r="46" fill="#F3F4F6"/>
+    <polygon points="512,486 536,504 527,533 497,533 488,504" fill="#0E1114"/>
+  </g>
+</svg>

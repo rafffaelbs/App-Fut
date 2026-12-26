@@ -3,7 +3,7 @@
 > Documento de referência para quem executa as tarefas (Antigravity / Claude Code).
 > Base: `docs/INVENTARIO_SUPABASE.md`. Em caso de conflito entre este documento e o código, **pare e registre em `docs/DUVIDAS.md`** em vez de decidir sozinho.
 >
-> **Status (25/12/2026; Fase 3 pronta na branch `feat/fase3-app-publico` aguardando teste manual):** Fase 1, Fase 1b, Fase 2, S1 e correções principais da Fase C (C1, C2, C3, C3a, C3b, C3c, C4, C6, TL2) estão concluídas (falta C5 e T7b). A **Fase 3 (app público offline — Pelada Raiz, T8 a T15)** foi implementada e revisada na branch `feat/fase3-app-publico`: 515 testes passando, 0 erros no `flutter analyze` (apenas os 5 warnings já conhecidos), isolamento do Supabase limpo, build web ok e APKs Android (`public` e `personal`) gerados e validados. Detalhes e checklist de homologação em `docs/RELATORIO_FASE3.md`.
+> **Status (25/12/2026; Fase 3 pronta na branch `feat/fase3-app-publico` aguardando teste manual):** Fase 1, Fase 1b, Fase 2, S1 e correções principais da Fase C (C1, C2, C3, C3a, C3b, C3c, C4, C6, TL2) estão concluídas (falta C5 e T7b). A **Fase 3 (app público offline — Peladex, T8 a T15)** foi implementada e revisada na branch `feat/fase3-app-publico`: 515 testes passando, 0 erros no `flutter analyze` (apenas os 5 warnings já conhecidos), isolamento do Supabase limpo, build web ok e APKs Android (`public` e `personal`) gerados e validados. Detalhes e checklist de homologação em `docs/RELATORIO_FASE3.md`.
 
 ## 1. Objetivo
 
@@ -51,13 +51,13 @@ lib/
     app_features.dart  # flags por flavor (personal, webReadonly, public + useLocalizedCardLabels)
   bootstrap_personal.dart
   bootstrap_web.dart         # web somente leitura (usa SupabaseConfig.client, sem importar supabase_flutter)
-  bootstrap_public.dart      # app público offline Pelada Raiz (SQLite local, sem importar supabase_flutter)
+  bootstrap_public.dart      # app público offline Peladex (SQLite local, sem importar supabase_flutter)
   main_personal.dart
   main_web.dart              # entrypoint do site (`flutter build web -t lib/main_web.dart`)
-  main_public.dart           # entrypoint do Pelada Raiz (`flutter build apk --release --flavor public -t lib/main_public.dart`)
+  main_public.dart           # entrypoint do Peladex (`flutter build apk --release --split-per-abi --flavor public -t lib/main_public.dart`)
   screens/backup_screen.dart               # tela de Exportar/Importar `.db` (só quando hasDbExportImport)
   screens/web/home_dashboard_screen.dart   # aba "Início" (site e app; DUVIDAS #44)
-  theme/neutral_theme.dart                 # tema escuro neutro do Pelada Raiz (sem alterar app_theme.dart)
+  theme/neutral_theme.dart                 # tema escuro neutro do Peladex (sem alterar app_theme.dart)
   services/              # group_bootstrap.dart, avatar_style_manager.dart (estilo de avatar por tela), dashboard_store.dart (destaques calculados uma vez por grupo)
   utils/                 # novos: dashboard_highlights.dart, group_milestones_calculator.dart, player_session_summary.dart, attribute_labels.dart (RIT/FIN/PAS/DRI/DEF/FIS no público)
   widgets/shared/notifications_sheet.dart; widgets/player/player_sessions_list.dart; models/milestone_update.dart

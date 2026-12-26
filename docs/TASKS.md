@@ -11,7 +11,7 @@
 | Fase 1 (T1, T2, T3a a T3e, T4) e Fase 1b (T-B1 a T-B6c) | `docs/F1-TASK.md` | ✅ concluídas e integradas na `main` (histórico) |
 | Fase 2 (site somente leitura, T5 a T7b, E1) | `docs/F2-TASK.md` | ✅ **encerrada em 15/11/2026**: site no ar em `app-fut-site.pages.dev/fut`. E1 (E1a a E1d) concluída. Pendências de teste: F2-t1 a F2-t5 abaixo; T7b e T6c abaixo |
 | **Fase C: correções pós-Fase 2 (C1 a C5)** | `docs/C-TASK.md` | 🔄 **arquivo dos prompts da fase C** (cabeçalho, prompts de C1, C2, C3 e C5; a C4 foi executada, ver `docs/DIAGNOSTICO_AG_2026-11-15.md`) |
-| Fase 3 (app público offline — **Pelada Raiz**, T8 a T15) | `docs/F3-TASK.md` + `docs/RELATORIO_FASE3.md` | 🧪 **implementada e revisada na branch `feat/fase3-app-publico`** (24–25/12/2026); falta teste manual no celular antes do merge na `main` |
+| Fase 3 (app público offline — **Peladex**, T8 a T15 + R6 a R11) | `docs/F3-TASK.md` + `docs/RELATORIO_FASE3.md` | 🧪 **implementada e revisada na branch `feat/fase3-app-publico`** (24–26/12/2026); `applicationId = io.github.enzzodani.peladex` confirmado pelo Enzo |
 | **S1 — Segurança do RLS de `players`** (fora das fases) | `docs/S1-TASK.md` | ⏳ desenho concluído; S1b (app, AG) → instalar nos admins → S1a (SQL). Prioridade alta, não urgente. Trata da **leitura** de `players` (policy `players_select`, que expõe e-mail); a edição de colunas da própria linha é a DUVIDAS #28 |
 | Diagnóstico do AG de 15/11 | `docs/DIAGNOSTICO_AG_2026-11-15.md` | registro (A1 a A9) |
 
@@ -78,11 +78,11 @@ Status: ✅ feito · 🔄 em andamento · ⏳ pendente · ⏸️ adiada · ❌ c
 | T8 | Schema drift + migrações (10 tabelas locais) | 3 | 🧪 | AG (swarm) | nenhuma | `feat/fase3-app-publico` | 2026-12-24 |
 | T9 | Repositórios locais simples (`Seasons`, `Sessions`, `Players`, `Auth`, `Permission`, `ActionLogs`) | 3 | 🧪 | AG (swarm) | T8 | `feat/fase3-app-publico` | 2026-12-24 |
 | T10 | Repositórios locais com transação (`Groups`, `SessionArrivals`, `Matches`) + `LocalMatchOutbox` | 3 | 🧪 | AG (swarm) | T8 | `feat/fase3-app-publico` | 2026-12-24 |
-| T11 | Exportar e importar `.db` (`VACUUM INTO`, `integrity_check`, backup automático, `BackupScreen`) | 3 | 🧪 | AG (swarm) | T10, T14, T12 | `feat/fase3-app-publico` | 2026-12-24 |
-| T12 | `bootstrap_public` e `main_public` (Pelada Raiz, onboarding primeiro uso, Troféus locais) | 3 | 🧪 | AG (swarm) | T9, T10, T13, T14 | `feat/fase3-app-publico` | 2026-12-24 |
+| T11 | Exportar e importar `.db` (`VACUUM INTO`, `integrity_check`, `foreign_key_check`, retenção das 3 cópias pré-importação mais recentes, `BackupScreen`) | 3 | 🧪 | AG (swarm) | T10, T14, T12 | `feat/fase3-app-publico` | 2026-12-26 |
+| T12 | `bootstrap_public` e `main_public` (Peladex, onboarding primeiro uso, Troféus locais) | 3 | 🧪 | AG (swarm) | T9, T10, T13, T14 | `feat/fase3-app-publico` | 2026-12-24 |
 | T13 | Tema escuro neutro (`NeutralTheme`), `AppFeatures.public()`, rótulos RIT/FIN/FIS, cosméticos desligados | 3 | 🧪 | AG (swarm) | T8 | `feat/fase3-app-publico` | 2026-12-24 |
 | T14 | `LocalCustomBadgesRepository`, `LocalMatchHistoryStore` e `clearImportedCaches()` | 3 | 🧪 | AG (swarm) | T8 | `feat/fase3-app-publico` | 2026-12-24 |
-| T15 | Build Android do Pelada Raiz (flavors `public`/`personal`, `io.github.enzzodani.peladaraiz`, sem Firebase/INTERNET, `key.properties`, `docs/BUILD_PUBLIC_ANDROID.md`) | 3 | 🧪 | AG (swarm) | T8–T14 | `feat/fase3-app-publico` | 2026-12-24 |
+| T15 | Build Android do Peladex (flavors `public`/`personal`, assinatura por flavor, `io.github.enzzodani.peladex`, sem Firebase/INTERNET, `key.properties`, `docs/BUILD_PUBLIC_ANDROID.md`) | 3 | 🧪 | AG (swarm) | T8–T14 | `feat/fase3-app-publico` | 2026-12-26 |
 
 **Ordem das frentes:** C2 ✅, C4 ✅, C3 ✅, C3b ✅, C3a ✅, C3c ✅, C1, C6, C5; depois as pendências da Fase 2 (F2-t1 a F2-t5) e a S1; depois a Fase 3; **T7b por último**.
 

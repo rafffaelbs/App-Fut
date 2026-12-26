@@ -1,4 +1,11 @@
 -- =====================================================================
+-- AVISO IMPORTANTE (26/12/2026):
+-- O banco em produção usa a função `visible_player_ids()` na policy
+-- `players_select` (confirmado em 24/12). Este rascunho abaixo usa
+-- `can_read_player` e NÃO DEVE SER RODADO em produção.
+-- =====================================================================
+--
+-- =====================================================================
 -- S1_players_select_rls.sql  ·  Segurança S1  ·  RASCUNHO (não rodar ainda)
 -- =====================================================================
 -- Problema: a policy players_select é (auth.uid() IS NOT NULL): qualquer usuário
