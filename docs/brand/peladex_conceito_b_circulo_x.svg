@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Background: NeutralColors.primary (#10B981) -->
+  <rect width="1024" height="1024" fill="#10B981"/>
+
+  <!-- Conceito B: Círculo central do campo + marca geométrica "X" sutil (PeladeX) -->
+  <!-- Escudo/campo vertical arredondado sutil não, círculo puro para máxima simplicidade -->
+  <g fill="none">
+    <!-- Linha de meio de campo atravessando o ícone com respiro lateral -->
+    <line x1="208" y1="512" x2="816" y2="512" stroke="#04140D" stroke-width="56" stroke-linecap="round"/>
+
+    <!-- Círculo central do campo -->
+    <circle cx="512" cy="512" r="228" fill="#10B981" stroke="#04140D" stroke-width="56"/>
+
+    <!-- Dois cortes diagonais limpos formando um "X" esportivo dentro do círculo -->
+    <line x1="408" y1="408" x2="616" y2="616" stroke="#04140D" stroke-width="52" stroke-linecap="round"/>
+    <line x1="616" y1="408" x2="408" y2="616" stroke="#04140D" stroke-width="52" stroke-linecap="round"/>
+
+    <!-- Marca central (saída de bola) em off-white -->
+    <circle cx="512" cy="512" r="38" fill="#F3F4F6"/>
+  </g>
+</svg>

@@ -1679,9 +1679,11 @@ class _MatchScreenState extends State<MatchScreen>
                 "Usar cards no campo tático",
                 style: TextStyle(color: Colors.white),
               ),
-              subtitle: const Text(
-                "Desligado: chips com foto (padrão). Ligado: cards estilo FIFA",
-                style: TextStyle(color: Colors.white54, fontSize: 12),
+              subtitle: Text(
+                AppServices.instance.features.useLocalizedCardLabels
+                    ? "Desligado: chips com foto (padrão). Ligado: cards com estatísticas"
+                    : "Desligado: chips com foto (padrão). Ligado: cards estilo FIFA",
+                style: const TextStyle(color: Colors.white54, fontSize: 12),
               ),
               value: !_pitchUseChips,
               onChanged: (val) async {

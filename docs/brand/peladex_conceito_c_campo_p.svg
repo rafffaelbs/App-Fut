@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Background: NeutralColors.background (#0E1114) -->
+  <rect width="1024" height="1024" fill="#0E1114"/>
+
+  <!-- Conceito C: Contorno de meio-campo formando um "P" minimalista + bola -->
+  <g fill="none">
+    <!-- Grande área / meio-campo em forma de "P" contornado -->
+    <path
+      d="M 304 776 L 304 288 C 304 248 336 216 376 216 L 560 216 C 692 216 780 304 780 424 C 780 544 692 632 560 632 L 304 632"
+      stroke="#10B981"
+      stroke-width="76"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+
+    <!-- Bola / marca do pênalti em destaque off-white -->
+    <circle cx="548" cy="424" r="64" fill="#F3F4F6"/>
+  </g>
+</svg>

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Background: NeutralColors.background (#0E1114) -->
+  <rect width="1024" height="1024" fill="#0E1114"/>
+
+  <!-- Conceito D: Monograma "P" com bola de futebol minimalista no bojo -->
+  <!-- Haste vertical do "P" (verde esmeralda #10B981) -->
+  <rect x="278" y="216" width="108" height="592" rx="28" fill="#10B981"/>
+
+  <!-- Barra superior sutil conectando a haste à bola -->
+  <rect x="330" y="216" width="234" height="84" fill="#10B981"/>
+
+  <!-- Bola de futebol minimalista formando o bojo do "P" -->
+  <defs>
+    <clipPath id="ballClipD">
+      <circle cx="0" cy="0" r="184"/>
+    </clipPath>
+  </defs>
+  <g transform="translate(564, 412)">
+    <!-- Corpo da bola -->
+    <circle cx="0" cy="0" r="196" fill="#F3F4F6"/>
+
+    <!-- Pentágono e costuras recortados dentro do anel verde -->
+    <g clip-path="url(#ballClipD)">
+      <polygon
+        points="0,-68 65,-21 40,55 -40,55 -65,-21"
+        fill="#0E1114"
+      />
+      <g stroke="#0E1114" stroke-width="24" stroke-linecap="round">
+        <line x1="0" y1="-68" x2="0" y2="-190"/>
+        <line x1="65" y1="-21" x2="180" y2="-58"/>
+        <line x1="40" y1="55" x2="112" y2="154"/>
+        <line x1="-40" y1="55" x2="-112" y2="154"/>
+        <line x1="-65" y1="-21" x2="-180" y2="-58"/>
+      </g>
+    </g>
+
+    <!-- Anel de contorno sutil para contraste -->
+    <circle cx="0" cy="0" r="196" fill="none" stroke="#10B981" stroke-width="26"/>
+  </g>
+</svg>

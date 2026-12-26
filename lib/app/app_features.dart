@@ -13,6 +13,7 @@ class AppFeatures {
     required this.hasAdminDebug,
     required this.hasDbExportImport,
     required this.isReadOnly,
+    required this.useLocalizedCardLabels,
   });
 
   /// Configuração padrão do app personal (Blue Lock / Supabase).
@@ -20,6 +21,9 @@ class AppFeatures {
 
   /// Configuração do site web somente leitura (sem login, link secreto).
   const factory AppFeatures.webReadonly() = _WebReadonlyAppFeatures;
+
+  /// Configuração do app público offline ("Peladex", SQLite local).
+  const factory AppFeatures.public() = _PublicAppFeatures;
 
   /// Autenticação com Supabase Auth (login / sign up).
   final bool hasAuth;
@@ -51,6 +55,9 @@ class AppFeatures {
   /// Modo somente leitura (bloqueia qualquer ação de escrita).
   final bool isReadOnly;
 
+  /// Usa rótulos localizados em português nos atributos do card (RIT/FIN/PAS/DRI/DEF/FIS).
+  final bool useLocalizedCardLabels;
+
   /// Indica se o usuário pode executar ações de administração no contexto do grupo.
   bool canAdminister(bool isAdmin) => !isReadOnly && isAdmin;
 }
@@ -68,6 +75,7 @@ class _PersonalAppFeatures extends AppFeatures {
           hasAdminDebug: true,
           hasDbExportImport: false,
           isReadOnly: false,
+          useLocalizedCardLabels: false,
         );
 }
 
@@ -84,5 +92,23 @@ class _WebReadonlyAppFeatures extends AppFeatures {
           hasAdminDebug: false,
           hasDbExportImport: false,
           isReadOnly: true,
+          useLocalizedCardLabels: false,
+        );
+}
+
+class _PublicAppFeatures extends AppFeatures {
+  const _PublicAppFeatures()
+      : super(
+          hasAuth: false,
+          hasMembershipManagement: false,
+          hasCosmetics: false,
+          hasGoalSounds: false,
+          hasAuditLog: false,
+          hasSiteSync: false,
+          hasCloudDraftSync: false,
+          hasAdminDebug: false,
+          hasDbExportImport: true,
+          isReadOnly: false,
+          useLocalizedCardLabels: true,
         );
 }

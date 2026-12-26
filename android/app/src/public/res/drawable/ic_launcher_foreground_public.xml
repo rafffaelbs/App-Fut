@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Escudo neutro escuro com borda verde de gramado (Peladex) -->
+    <path
+        android:fillColor="#161B20"
+        android:strokeColor="#10B981"
+        android:strokeWidth="3.2"
+        android:strokeLineJoin="round"
+        android:pathData="M54,22 L78,30 L78,53 C78,68 67.5,79.5 54,85 C40.5,79.5 30,68 30,53 L30,30 Z" />
+
+    <!-- Faixa interna sutil do escudo -->
+    <path
+        android:fillColor="#1E252C"
+        android:pathData="M54,26.5 L73.5,33 L73.5,52.5 C73.5,64.8 64.8,74.5 54,79.4 L54,26.5 Z" />
+
+    <!-- Bola de futebol estilizada no centro -->
+    <path
+        android:fillColor="#F3F4F6"
+        android:strokeColor="#10B981"
+        android:strokeWidth="1.6"
+        android:pathData="M54,37 A15,15 0 1,1 53.99,37 Z" />
+
+    <!-- Pentágono central da bola -->
+    <path
+        android:fillColor="#0E1114"
+        android:pathData="M54,45.2 L60.2,49.7 L57.8,57 L50.2,57 L47.8,49.7 Z" />
+
+    <!-- Gomos laterais sutis -->
+    <path
+        android:strokeColor="#0E1114"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:pathData="M54,45.2 L54,38.5 M60.2,49.7 L66.5,47.2 M57.8,57 L62,62.5 M50.2,57 L46,62.5 M47.8,49.7 L41.5,47.2" />
+
+    <!-- Detalhe verde no topo do escudo -->
+    <path
+        android:fillColor="#34D399"
+        android:pathData="M54,27.5 L57,31.5 L54,33.5 L51,31.5 Z" />
+</vector>

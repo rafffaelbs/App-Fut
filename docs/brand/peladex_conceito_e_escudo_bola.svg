@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Background: NeutralColors.background (#0E1114) -->
+  <rect width="1024" height="1024" fill="#0E1114"/>
+
+  <!-- Conceito E: Escudo esportivo minimalista + meio-campo + bola -->
+  <g>
+    <!-- Escudo base (borda #10B981, preenchimento #161B20) -->
+    <path
+      d="M 512 164 L 776 250 L 776 508 C 776 680 658 806 512 864 C 366 806 248 680 248 508 L 248 250 Z"
+      fill="#161B20"
+      stroke="#10B981"
+      stroke-width="38"
+      stroke-linejoin="round"
+    />
+
+    <!-- Meio do escudo em tom levemente mais elevado (#1E252C) para dar profundidade flat -->
+    <path
+      d="M 512 184 L 756 264 L 756 506 C 756 664 646 782 512 838 Z"
+      fill="#1E252C"
+    />
+
+    <!-- Linha central do campo (vertical sutil) -->
+    <line x1="512" y1="196" x2="512" y2="830" stroke="#10B981" stroke-width="18" stroke-opacity="0.45"/>
+
+    <!-- Bola de futebol limpa no centro -->
+    <defs>
+      <clipPath id="ballClipE">
+        <circle cx="0" cy="0" r="134"/>
+      </clipPath>
+    </defs>
+    <g transform="translate(512, 488)">
+      <circle cx="0" cy="0" r="144" fill="#F3F4F6"/>
+      <g clip-path="url(#ballClipE)">
+        <polygon
+          points="0,-52 49,-16 30,42 -30,42 -49,-16"
+          fill="#0E1114"
+        />
+        <g stroke="#0E1114" stroke-width="18" stroke-linecap="round">
+          <line x1="0" y1="-52" x2="0" y2="-140"/>
+          <line x1="49" y1="-16" x2="133" y2="-43"/>
+          <line x1="30" y1="42" x2="82" y2="114"/>
+          <line x1="-30" y1="42" x2="-82" y2="114"/>
+          <line x1="-49" y1="-16" x2="-133" y2="-43"/>
+        </g>
+      </g>
+      <circle cx="0" cy="0" r="144" fill="none" stroke="#10B981" stroke-width="20"/>
+    </g>
+
+    <!-- Três listras / faixa verde discreta no topo (detalhe clássico de camisa/escudo) -->
+    <path d="M 512 224 L 544 264 L 512 288 L 480 264 Z" fill="#34D399"/>
+  </g>
+</svg>

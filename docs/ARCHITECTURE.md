@@ -3,7 +3,7 @@
 > Documento de referência para quem executa as tarefas (Antigravity / Claude Code).
 > Base: `docs/INVENTARIO_SUPABASE.md`. Em caso de conflito entre este documento e o código, **pare e registre em `docs/DUVIDAS.md`** em vez de decidir sozinho.
 >
-> **Status (16/11/2026; C2, C3, C3a, C3b e C3c concluídas e mescladas; falta C1 e C5):** Fase 1, Fase 1b e Fase 2 concluídas; fase C (correções pós-Fase 2) em andamento (`docs/C-TASK.md`, estado em `docs/TASKS.md`).** T0 a T7 e tarefas estéticas/funcionais da Fase 2 (E1a, E1b, E1c, E1d) estão concluídas (site somente leitura no Cloudflare Pages, link por token, dashboard web/app, estatísticas da temporada no padrão do ranking, personalização de estilos de avatar fundo vs auréola, atualizações e notificações pessoais). 350 testes passando (rodados em 16/11/2026, já com a C3c), 0 erros no analyze (só avisos antigos: 14 warnings, o resto `info`). Bugs resolvidos e pendências: seção 11, `docs/F2-TASK.md` e `docs/BACKLOG.md`.
+> **Status (25/12/2026; Fase 3 pronta na branch `feat/fase3-app-publico` aguardando teste manual):** Fase 1, Fase 1b, Fase 2, S1 e correções principais da Fase C (C1, C2, C3, C3a, C3b, C3c, C4, C6, TL2) estão concluídas (falta C5 e T7b). A **Fase 3 (app público offline — Peladex, T8 a T15)** foi implementada e revisada na branch `feat/fase3-app-publico`: 515 testes passando, 0 erros no `flutter analyze` (apenas os 5 warnings já conhecidos), isolamento do Supabase limpo, build web ok e APKs Android (`public` e `personal`) gerados e validados. Detalhes e checklist de homologação em `docs/RELATORIO_FASE3.md`.
 
 ## 1. Objetivo
 
@@ -40,24 +40,26 @@ O app public terá botões **Exportar banco (.db)** e **Importar banco (.db)** c
 lib/
   domain/
     repositories/      # interfaces (classes abstratas) — Fase 1 / T1
-    services/          # AuthService, PermissionService, MatchOutbox, SiteSyncService, DiagnosticsService
+    services/          # AuthService, PermissionService, MatchOutbox, SiteSyncService, DiagnosticsService, BackupService
   data/
     supabase/          # implementações Supabase* (e supabase_config.dart, cache_store.dart, site_data_generator.dart)
       readonly/        # web somente leitura por token (9 arquivos): snapshot_source.dart (chama a RPC get_group_snapshot), readonly_services.dart e token_*_repository.dart (groups, matches, membership, players, seasons, session_arrivals, sessions)
     prefs/             # implementações em SharedPreferences (histórico local de partidas, insígnias personalizadas) — T3e
-    local/             # drift/SQLite (Fase 3)
+    local/             # drift/SQLite (Fase 3): app_database.dart/.g.dart, tables.dart, local_*_repository.dart, local_match_outbox.dart, local_match_history_store.dart, local_backup_service.dart, imported_cache_cleaner.dart
   app/
-    app_services.dart  # guarda as implementações ativas (substitui SupabaseService.instance)
-    app_features.dart  # flags por flavor
+    app_services.dart  # guarda as implementações ativas (substitui SupabaseService.instance; inclui BackupService? opcional)
+    app_features.dart  # flags por flavor (personal, webReadonly, public + useLocalizedCardLabels)
   bootstrap_personal.dart
   bootstrap_web.dart         # web somente leitura (usa SupabaseConfig.client, sem importar supabase_flutter)
-  bootstrap_public.dart      # Fase 3
+  bootstrap_public.dart      # app público offline Peladex (SQLite local, sem importar supabase_flutter)
   main_personal.dart
   main_web.dart              # entrypoint do site (`flutter build web -t lib/main_web.dart`)
-  main_public.dart           # Fase 3
+  main_public.dart           # entrypoint do Peladex (`flutter build apk --release --split-per-abi --flavor public -t lib/main_public.dart`)
+  screens/backup_screen.dart               # tela de Exportar/Importar `.db` (só quando hasDbExportImport)
   screens/web/home_dashboard_screen.dart   # aba "Início" (site e app; DUVIDAS #44)
+  theme/neutral_theme.dart                 # tema escuro neutro do Peladex (sem alterar app_theme.dart)
   services/              # group_bootstrap.dart, avatar_style_manager.dart (estilo de avatar por tela), dashboard_store.dart (destaques calculados uma vez por grupo)
-  utils/                 # novos: dashboard_highlights.dart, group_milestones_calculator.dart, player_session_summary.dart
+  utils/                 # novos: dashboard_highlights.dart, group_milestones_calculator.dart, player_session_summary.dart, attribute_labels.dart (RIT/FIN/PAS/DRI/DEF/FIS no público)
   widgets/shared/notifications_sheet.dart; widgets/player/player_sessions_list.dart; models/milestone_update.dart
   (constants, models, screens, theme, utils, widgets: como estão; a pasta lib/config/ deixou de existir, o supabase_config.dart está em lib/data/supabase/)
 tool/legacy/           # scripts de migração antigos (fora dos apps)
@@ -170,10 +172,11 @@ abstract class DiagnosticsService {     // hoje: cache_sync_manager (painel de d
 | `hasAdminDebug` (painel de debug, teste de conexão) | true | false | false |
 | `hasDbExportImport` | false | true | false |
 | `isReadOnly` | false | false | true |
+| `useLocalizedCardLabels` (RIT/FIN/PAS/DRI/DEF/FIS na carta e textos) | false | true | false |
 
 Regra: tela de admin/engrenagem/edição aparece se `AppFeatures` permitir **e** `PermissionService.isAdmin` for true (e `isReadOnly` for false). No código: `bool canAdminister(bool isAdmin) => !isReadOnly && isAdmin;` em `AppFeatures`, usado em 9 telas. Ações de escrita que **não** exigiam admin na versão original só ganharam `!isReadOnly` (lista completa em `docs/DUVIDAS.md` #19).
 
-**Estado da T4:** implementada. `hasMembershipManagement`, `hasCosmetics`, `hasGoalSounds`, `hasSiteSync`, `hasCloudDraftSync`, `hasAdminDebug` e `isReadOnly` já são consultadas pelas telas. **Ainda sem uso:** `hasAuth`, `hasAuditLog`, `hasDbExportImport` (serão ligadas nas Fases 2 e 3). Para o site (Fase 2): **decidido: `match_screen` não existe na web.** (O arquivo ainda entra no build web por causa do import em `tournament_dashboard_screen.dart:6`, mas a tela não é oferecida com `isReadOnly`; teste em `test/screens/tournament_dashboard_readonly_test.dart`.)
+**Estado das flags (25/12/2026):** `personal()`, `webReadonly()` e `public()` implementadas. `hasAuth`, `hasMembershipManagement`, `hasCosmetics`, `hasGoalSounds`, `hasSiteSync`, `hasCloudDraftSync`, `hasAdminDebug`, `hasDbExportImport`, `isReadOnly` e `useLocalizedCardLabels` já são consultadas pelas telas. **Ainda sem uso:** `hasAuditLog`. Para o site (Fase 2): **decidido: `match_screen` não existe na web.**
 
 ## 6. Dados locais e transações (Fase 3 — responsabilidade do Claude)
 

@@ -80,13 +80,17 @@ class DashboardStore {
     return _running = _run(groupId).whenComplete(() => _running = null);
   }
 
-  @visibleForTesting
-  void reset() {
+  /// Descarta o resultado em memória para forçar recálculo na próxima abertura
+  /// (ex.: após importar um banco `.db` no app público).
+  void invalidate() {
     data = null;
     _groupId = null;
     _running = null;
     status.value = DashboardStatus.idle;
   }
+
+  @visibleForTesting
+  void reset() => invalidate();
 
   Future<void> _run(String groupId) async {
     status.value = DashboardStatus.loading;

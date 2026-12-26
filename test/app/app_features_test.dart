@@ -16,6 +16,7 @@ void main() {
       expect(features.hasAdminDebug, isTrue);
       expect(features.hasDbExportImport, isFalse);
       expect(features.isReadOnly, isFalse);
+      expect(features.useLocalizedCardLabels, isFalse);
     });
   });
 
@@ -33,11 +34,36 @@ void main() {
       expect(features.hasAdminDebug, isFalse);
       expect(features.hasDbExportImport, isFalse);
       expect(features.isReadOnly, isTrue);
+      expect(features.useLocalizedCardLabels, isFalse);
     });
 
     test('canAdminister sempre retorna false mesmo com isAdmin=true', () {
       const features = AppFeatures.webReadonly();
       expect(features.canAdminister(true), isFalse);
+      expect(features.canAdminister(false), isFalse);
+    });
+  });
+
+  group('AppFeatures.public()', () {
+    test('possui todos os valores esperados para o flavor public (Peladex)', () {
+      const features = AppFeatures.public();
+
+      expect(features.hasAuth, isFalse);
+      expect(features.hasMembershipManagement, isFalse);
+      expect(features.hasCosmetics, isFalse);
+      expect(features.hasGoalSounds, isFalse);
+      expect(features.hasAuditLog, isFalse);
+      expect(features.hasSiteSync, isFalse);
+      expect(features.hasCloudDraftSync, isFalse);
+      expect(features.hasAdminDebug, isFalse);
+      expect(features.hasDbExportImport, isTrue);
+      expect(features.isReadOnly, isFalse);
+      expect(features.useLocalizedCardLabels, isTrue);
+    });
+
+    test('canAdminister respeita isAdmin pois isReadOnly=false', () {
+      const features = AppFeatures.public();
+      expect(features.canAdminister(true), isTrue);
       expect(features.canAdminister(false), isFalse);
     });
   });
@@ -55,6 +81,7 @@ void main() {
         hasAdminDebug: true,
         hasDbExportImport: false,
         isReadOnly: false,
+        useLocalizedCardLabels: false,
       );
 
       expect(features.canAdminister(true), isTrue);
@@ -72,6 +99,7 @@ void main() {
         hasAdminDebug: true,
         hasDbExportImport: false,
         isReadOnly: false,
+        useLocalizedCardLabels: false,
       );
 
       expect(features.canAdminister(false), isFalse);
@@ -89,6 +117,7 @@ void main() {
         hasAdminDebug: false,
         hasDbExportImport: false,
         isReadOnly: true,
+        useLocalizedCardLabels: false,
       );
 
       expect(features.canAdminister(true), isFalse);
@@ -106,6 +135,7 @@ void main() {
         hasAdminDebug: false,
         hasDbExportImport: false,
         isReadOnly: true,
+        useLocalizedCardLabels: false,
       );
 
       expect(features.canAdminister(false), isFalse);

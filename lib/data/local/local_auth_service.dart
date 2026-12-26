@@ -1,0 +1,32 @@
+import '../../domain/services/auth_service.dart';
+
+/// Implementação local de [AuthService] para o app público offline.
+///
+/// Não há login nem múltiplas contas: o dono do aparelho é sempre considerado
+/// autenticado com o identificador fixo [localOwnerId].
+class LocalAuthService implements AuthService {
+  static const String localOwnerId = 'local-owner';
+
+  const LocalAuthService();
+
+  @override
+  String? get currentUserId => localOwnerId;
+
+  @override
+  String? get currentUserEmail => null;
+
+  @override
+  bool get isSignedIn => true;
+
+  @override
+  Stream<bool> get signedInChanges => const Stream<bool>.empty();
+
+  @override
+  Future<void> signIn(String email, String password) async {}
+
+  @override
+  Future<void> signUp(String email, String password) async {}
+
+  @override
+  Future<void> signOut() async {}
+}

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../app/app_services.dart';
 import '../../constants/app_colors.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/attribute_labels.dart';
 import '../../utils/cosmetic_resolver.dart';
 import '../../utils/overall_calculator.dart';
 import '../shared/cosmetic_frame.dart';
@@ -113,7 +115,11 @@ class FifaCard extends StatelessWidget {
     final m = _m;
     final tier = tierForOverall(overall);
     final palette = cardPaletteFor(tier);
-    final cosmetic = (frame ?? PlayerFrameInfo.none).cosmetic;
+    final cosmeticsEnabled =
+        !AppServices.isInitialized || AppServices.instance.features.hasCosmetics;
+    final cosmetic =
+        (cosmeticsEnabled ? (frame ?? PlayerFrameInfo.none) : PlayerFrameInfo.none)
+            .cosmetic;
     final hasFrame = cosmetic.frame != null;
 
     final Widget body = density == CardDensity.small
@@ -347,7 +353,7 @@ class FifaCard extends StatelessWidget {
             SizedBox(
               width: 34,
               child: Text(
-                kAttributeLabels[key]!,
+                attributeLabel(key),
                 style: TextStyle(
                   color: p.nameText.withValues(alpha: 0.75),
                   fontSize: 12,

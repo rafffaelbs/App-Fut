@@ -730,6 +730,18 @@ Resolvido em fix/players-cache
 - **Pistas (não investigadas):** `matches_repository.dart` busca `match_lineups(*, players(*))` e `match_events(*)` por partida, e as policies de `match_lineups`/`match_events`/`matches` chamam funções de grupo por linha (`is_group_member`/`is_group_admin`); no teste local a leitura do grupo inteiro levou ~0,5 s com ou sem a S1. Também pode ser tempo de parse no aparelho.
 - **Quando:** pode importar para a versão offline (as telas de pelada lerão do cache local). Não resolver agora; medir no aparelho antes de mexer.
 
-### 57. `stats_calculator.dart:297` ignora goleiro se o mesmo id também estiver na linha (achado R1/R2)
+---
+
+### 57. Escolhas de tipos SQLite e `sort_order` em `custom_badges` — Tarefa T8 (Fase 3)
+- **Contexto:** Ao espelhar o schema do Supabase no SQLite local via `drift` (`lib/data/local/tables.dart` e `lib/data/local/app_database.dart`, `schemaVersion = 1`), tipos específicos de PostgreSQL não existem nativamente em SQLite.
+- **Decisões técnicas aplicadas:**
+  1. **UUIDs, timestamps (`timestamptz`) e datas (`date`)** são armazenados como `TEXT` (datas/timestamps em formato ISO-8601), preservando compatibilidade direta com os models Dart e evitando perda de fuso/formato.
+  2. **Colunas `jsonb` (`players.advanced_stats` e `players.manual_badges`)** são armazenadas como `TEXT` contendo a string JSON serializada (ou `NULL`).
+  3. **FKs para `auth.users`** (como `groups.creator_id` e `players.creator_id`) foram relaxadas no SQLite por não existir tabela `auth.users` no app público offline.
+  4. **Tabela `custom_badges` (somente local):** além dos campos equivalentes ao formato salvo em `SharedPreferences` (`id`, `group_id`, `title`, `desc`, `icon`, `created_at`), foi incluída a coluna `sort_order` (`INTEGER NOT NULL DEFAULT 0`) para preservar a ordem exata da lista de insígnias personalizadas do grupo.
+  5. **Tabelas omitidas:** `rating_history` e `group_action_logs` não foram criadas no SQLite v1, conforme definido em `ARCHITECTURE.md` §§ 4.1, 4.2 e 6.
+
+### 58. `stats_calculator.dart:297` ignora goleiro se o mesmo id também estiver na linha (achado R1/R2)
+- *(Renumerado de #57 na `main` ao mesclar com `feat/fase3-app-publico`, onde #57 já estava em uso.)*
 - **O que viu:** em `lib/utils/stats_calculator.dart:340-349`, `calculateStats` processa `match['players']['red']` e `['white']` (`isGk: false`) antes de `gk_red` e `gk_white` (`isGk: true`). Como `processPlayer` (linha 297) usa `if (playerId.isEmpty || processed.contains(playerId)) return;`, se o mesmo `playerId` aparecer tanto na linha quanto no gol na mesma partida, ele é contado apenas como jogador de linha (`games += 1`, `gk_games` não sobe).
 - **Ação:** nenhuma alteração em `stats_calculator.dart` (regra de não mexer nas fórmulas dos calculators). Com R2 bloqueando goleiro ativo na linha, o app não produz mais esse cenário.

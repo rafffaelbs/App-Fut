@@ -11,6 +11,7 @@ import '../domain/repositories/seasons_repository.dart';
 import '../domain/repositories/session_arrivals_repository.dart';
 import '../domain/repositories/sessions_repository.dart';
 import '../domain/services/auth_service.dart';
+import '../domain/services/backup_service.dart';
 import '../domain/services/diagnostics_service.dart';
 import '../domain/services/match_outbox.dart';
 import '../domain/services/permission_service.dart';
@@ -37,6 +38,7 @@ class AppServices {
     required this.customBadges,
     this.siteSync,
     this.diagnostics,
+    this.backup,
   });
 
   static AppServices? _instance;
@@ -72,4 +74,5 @@ class AppServices {
 
   final SiteSyncService? siteSync;
   final DiagnosticsService? diagnostics;
+  final BackupService? backup;
 }

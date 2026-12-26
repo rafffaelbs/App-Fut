@@ -1,6 +1,7 @@
-# F3-TASK.md — Fase 3: app público offline, 1 grupo (⏳ detalhar depois da Fase 2)
+# F3-TASK.md — Fase 3: app público offline "Peladex" (🧪 pronta na branch `feat/fase3-app-publico`)
 
-> Ainda sem prompts. Eles serão escritos no padrão da F2-TASK.md quando a Fase 2 estiver validada.
+> **Status (26/12/2026 — Onda 3):** Todas as tarefas **T8 a T15** e ajustes **R6 a R11** foram consolidados na branch **`feat/fase3-app-publico`**, a `main` (`0e5f2fc`, com Ondas 1 e 2) foi mesclada (merge `8a27c21` + ajuste de teste `debda37`), **533/533 testes** passando, `flutter analyze` com 0 erros e apenas os 5 warnings conhecidos, build web ok e APKs split de release (`personal` e `public`, este assinado com a keystore definitiva `CN=Peladex`) gerados e inspecionados. Aguardando validação manual final do Enzo antes do merge na `main`.
+> Relatório completo + tabela de APKs + checklist de homologação: `docs/RELATORIO_FASE3.md`. Guia de build Android e keystore: `docs/BUILD_PUBLIC_ANDROID.md`.
 
 ## Cabeçalho a colar no INÍCIO de todo prompt
 
@@ -16,15 +17,15 @@ Ao terminar: rode `flutter analyze` e `flutter test`, faça commits pequenos e
 me diga em 5 linhas o que mudou e o que ficou pendente.
 ```
 
-## FASE 3 — App público offline (1 grupo)  ·  *detalhar depois da Fase 2 (encerrada em 15/11)*
+## FASE 3 — App público offline "Peladex" (1 grupo)  ·  *consolidada em `feat/fase3-app-publico`*
 
-| # | Tarefa | Quem |
+| # | Tarefa | Status |
 |---|---|---|
-| T8 | Schema drift + `schemaVersion` + migrações | **CLAUDE** |
-| T9 | Repositórios locais simples (CRUD) seguindo o modelo que eu entregar | AG |
-| T10 | Repositórios locais com transação (`createGroup`, `saveFullMatch`, `updateFullMatch`, `updatePartialMatch`, `deleteMatch`, `savePendingMatch`, `replaceArrivals`, `createGhostPlayer`) + `LocalMatchOutbox` (grava direto, `pending` sempre 0) | **CLAUDE** |
-| T11 | Exportar/importar `.db` (`VACUUM INTO`, `integrity_check`, backup antes de importar) | **CLAUDE** |
-| T12 | `bootstrap_public.dart`, `main_public.dart`, auth local fixo, grupo e temporada criados no primeiro uso | AG |
-| T13 | Tema neutro, nome, ícone, flags do public desligando recursos do personal | AG |
-| T14 | Implementar no SQLite: tabela `custom_badges`, `MatchHistoryStore` derivado das tabelas (convertendo para o formato da súmula local), e limpar `players_*`/`cache:*` depois de importar um `.db` (decisões na seção 10 do ARCHITECTURE) | **CLAUDE** |
-| T15 | Build Android do app público (assinatura, ícone, nome) | AG |
+| T8 | Schema drift (10 tabelas) + `schemaVersion = 1` + migrações + testes em memória | 🧪 pronta |
+| T9 | Repositórios locais simples (`Seasons`, `Sessions`, `Players` + `createGhostPlayer`, `Auth`, `Permission`, `ActionLogs`) | 🧪 pronta |
+| T10 | Repositórios locais com transação (`Groups`, `SessionArrivals`, `Matches`) + `LocalMatchOutbox` (grava direto, `pending` sempre 0) | 🧪 pronta |
+| T11 | Exportar/importar `.db` (`BackupService`, `LocalBackupService` com `VACUUM INTO`, `integrity_check`, `foreign_key_check`, retenção das 3 cópias pré-importação mais recentes, `BackupScreen`) | 🧪 pronta |
+| T12 | `bootstrap_public.dart`, `main_public.dart`, auth local fixo (`'local-owner'`), onboarding primeiro uso, Troféus locais | 🧪 pronta |
+| T13 | Tema escuro neutro (`NeutralTheme`), `Peladex`, `AppFeatures.public()`, rótulos RIT/FIN/FIS, cosméticos desligados | 🧪 pronta |
+| T14 | `LocalCustomBadgesRepository`, `LocalMatchHistoryStore` derivado das tabelas SQLite, e `clearImportedCaches()` | 🧪 pronta |
+| T15 | Build Android do Peladex (flavors `public`/`personal`, `personal` release = debug, `public` release = `key.properties` obrigatório, `io.github.enzzodani.peladex`, ícone neutro, sem Firebase/INTERNET) | 🧪 pronta |
