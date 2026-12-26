@@ -43,3 +43,10 @@
 2. Checklist da S1b → merge de `fix/ghost-player-insert`.
 3. Teste leve → merge de `chore/analyze-warnings`.
 4. Depois: C5, F2-t*, S1a.
+
+## 6. R3 / R4 — padrões desligados e ajuda nas Configurações · branch `fix/defaults-and-config-help`
+- **O que mudou:** `kDefaultRequireGk = false` e `kDefaultQueueBalanceEnabled = false` em `lib/utils/constants.dart`; `SettingsScreen` usa essas constantes como padrão (sem mudar chaves do `SharedPreferences`), exibe subtítulos claros em português para cada opção e adiciona um ícone de ajuda (`?`) no topo que abre um painel com o resumo das opções principais (e backup quando `hasDbExportImport` está ligado).
+- **Testes manuais pendentes:**
+  1. Abrir Configurações em uma instalação nova (sem preferências salvas) e confirmar que **Obrigatoriedade de Goleiro** e **Fila Equilibrada** aparecem desligadas.
+  2. No aparelho do Enzo (com preferências já salvas), atualizar o app, abrir Configurações e confirmar que os valores já escolhidos para **Obrigatoriedade de Goleiro** e **Fila Equilibrada** continuam iguais.
+  3. Tocar no ícone de ajuda (`?`) no topo das Configurações e conferir o painel de resumo.
