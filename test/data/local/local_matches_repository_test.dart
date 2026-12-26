@@ -415,4 +415,50 @@ void main() {
     expect(await repo.getMatchesBySession('s1'), isEmpty);
     expect(await repo.getMatchesByGroup('g1'), isEmpty);
   });
+
+  test(
+    'deleteMatch faz rollback completo quando falha no meio da transação',
+    () async {
+      await repo.savePendingMatch(
+        matchId: 'm-del-fail',
+        match: {
+          'session_id': 's1',
+          'group_id': 'g1',
+          'score_red': 2,
+          'score_white': 1,
+          'played_at': '2026-12-24T22:30:00.000Z',
+        },
+        lineups: [
+          {'player_id': 'p1', 'team': 'red', 'is_goalkeeper': false},
+          {'player_id': 'p3', 'team': 'white', 'is_goalkeeper': false},
+        ],
+        events: [
+          {
+            'player_id': 'p1',
+            'event_type': 'goal',
+            'team': 'red',
+            'event_time': '01:00',
+          },
+        ],
+      );
+
+      await db.customStatement('''
+        CREATE TRIGGER fail_match_delete
+        BEFORE DELETE ON matches
+        BEGIN
+          SELECT RAISE(ABORT, 'Falha simulada ao remover partida');
+        END;
+      ''');
+
+      await expectLater(
+        repo.deleteMatch('m-del-fail'),
+        throwsA(isA<SqliteException>()),
+      );
+
+      // Nada pode ter sido removido pela metade em nenhuma das 3 tabelas
+      expect(await db.select(db.matches).get(), hasLength(1));
+      expect(await db.select(db.matchLineups).get(), hasLength(2));
+      expect(await db.select(db.matchEvents).get(), hasLength(1));
+    },
+  );
 }

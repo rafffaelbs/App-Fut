@@ -200,6 +200,34 @@ class LocalBackupService implements BackupService {
         );
       }
 
+      // d) PRAGMA foreign_key_check (nenhuma violação de chave estrangeira)
+      final fkRows = await executor.runSelect(
+        'PRAGMA foreign_key_check',
+        const <Object?>[],
+      );
+      if (fkRows.isNotEmpty) {
+        final affectedTables = fkRows
+            .map(
+              (row) => row['table']?.toString() ??
+                  (row.values.isNotEmpty ? row.values.first?.toString() : null),
+            )
+            .whereType<String>()
+            .toSet()
+            .toList()
+          ..sort();
+        final tablesDetail = affectedTables.isNotEmpty
+            ? ' (tabelas: ${affectedTables.join(', ')})'
+            : '';
+        return BackupValidationResult(
+          isValid: false,
+          schemaVersion: userVersion,
+          errorMessage:
+              'O arquivo de backup possui dados inconsistentes '
+              '(violação de integridade referencial / chave estrangeira)'
+              '$tablesDetail.',
+        );
+      }
+
       return BackupValidationResult(
         isValid: true,
         schemaVersion: userVersion,
@@ -299,6 +327,9 @@ class LocalBackupService implements BackupService {
       DashboardStore.instance.invalidate();
       GroupBootstrap.instance.invalidateAll();
 
+      // g) Mantém apenas as 3 cópias pré-importação mais recentes.
+      await _pruneOldSafetyBackups(safetyDir);
+
       return BackupImportResult(
         safetyBackupPath: safetyBackupPath,
         importedSchemaVersion: validation.schemaVersion ?? 0,
@@ -363,6 +394,39 @@ class LocalBackupService implements BackupService {
       }
     } catch (_) {
       return false;
+    }
+  }
+
+  Future<void> _pruneOldSafetyBackups(
+    Directory safetyDir, {
+    int keepCount = 3,
+  }) async {
+    try {
+      if (!await safetyDir.exists()) return;
+      final backups = <File>[];
+      await for (final entity in safetyDir.list()) {
+        if (entity is! File) continue;
+        final name = p.basename(entity.path);
+        if (name.startsWith('app_do_fut_pre_import_') &&
+            name.endsWith('.db')) {
+          backups.add(entity);
+        }
+      }
+      if (backups.length <= keepCount) return;
+      backups.sort(
+        (a, b) => p.basename(b.path).compareTo(p.basename(a.path)),
+      );
+      for (final oldBackup in backups.skip(keepCount)) {
+        try {
+          if (await oldBackup.exists()) {
+            await oldBackup.delete();
+          }
+        } catch (_) {
+          // Falha ao limpar cópia antiga não deve invalidar importação concluída.
+        }
+      }
+    } catch (_) {
+      // Falha ao listar diretório de backup não deve invalidar importação concluída.
     }
   }
 

@@ -45,6 +45,7 @@ void main() {
     Future<void> Function()? clearCaches,
     Future<void> Function()? onBeforeReopen,
     Future<void> Function()? customReopen,
+    DateTime Function()? clock,
   }) {
     return LocalBackupService(
       databaseProvider: () => PublicAppState.database,
@@ -55,6 +56,7 @@ void main() {
       safetyBackupDirectoryProvider: () async => safetyDir,
       clearCaches: clearCaches ?? clearImportedCaches,
       onBeforeReopen: onBeforeReopen,
+      clock: clock,
     );
   }
 
@@ -369,6 +371,102 @@ void main() {
       expect(groups, hasLength(1));
       expect(groups.first.id, originalGroup.id);
       expect(groups.first.name, 'Pelada Original');
+    },
+  );
+
+  test(
+    'após importações bem-sucedidas mantém apenas as 3 cópias app_do_fut_pre_import_*.db mais recentes',
+    () async {
+      await AppServices.instance.groups.createGroup(
+        name: 'Grupo Base',
+        adminPlayerName: 'Dono Base',
+      );
+
+      var tick = 0;
+      DateTime fakeClock() => DateTime(2026, 12, 26, 10, 0, tick++);
+      final service = createService(clock: fakeClock);
+
+      final backupToImport = await service.exportBackup(
+        destinationPath: p.join(tempDir.path, 'valido_para_reimportar.db'),
+      );
+
+      for (var i = 0; i < 5; i++) {
+        await service.importBackup(backupToImport);
+      }
+
+      final remainingNames = safetyDir
+          .listSync()
+          .whereType<File>()
+          .map((f) => p.basename(f.path))
+          .where((name) => name.startsWith('app_do_fut_pre_import_'))
+          .toList()
+        ..sort();
+
+      expect(remainingNames, hasLength(3));
+      expect(
+        remainingNames,
+        equals(<String>[
+          'app_do_fut_pre_import_20261226_100002_000.db',
+          'app_do_fut_pre_import_20261226_100003_000.db',
+          'app_do_fut_pre_import_20261226_100004_000.db',
+        ]),
+      );
+    },
+  );
+
+  test(
+    'arquivo com violação de chave estrangeira (PRAGMA foreign_key_check) é recusado e banco atual permanece intacto',
+    () async {
+      await AppServices.instance.groups.createGroup(
+        name: 'Grupo Protegido FK',
+        adminPlayerName: 'Admin FK',
+      );
+
+      final service = createService();
+      final badFkPath = await service.exportBackup(
+        destinationPath: p.join(tempDir.path, 'violacao_fk.db'),
+      );
+
+      // Injeta violação de chave estrangeira diretamente no arquivo de teste
+      // com PRAGMA foreign_keys = OFF.
+      final executor = NativeDatabase(
+        File(badFkPath),
+        enableMigrations: false,
+        setup: (rawDb) {
+          rawDb.execute('PRAGMA foreign_keys = OFF;');
+        },
+      );
+      try {
+        await executor.ensureOpen(_TestExecutorUser());
+        await executor.runCustom(
+          "INSERT INTO sessions (id, group_id, title, session_date) "
+          "VALUES ('sess-orfa', 'grupo-inexistente', 'Pelada Órfã', '2026-12-26')",
+          const <Object?>[],
+        );
+      } finally {
+        await executor.close();
+      }
+
+      final validation = await service.validateBackup(badFkPath);
+      expect(validation.isValid, isFalse);
+      expect(validation.errorMessage, contains('chave estrangeira'));
+      expect(validation.errorMessage, contains('sessions'));
+
+      await expectLater(
+        () => service.importBackup(badFkPath),
+        throwsA(
+          isA<BackupException>().having(
+            (e) => e.message,
+            'message',
+            contains('chave estrangeira'),
+          ),
+        ),
+      );
+
+      // Banco atual permanece intacto.
+      final groups = await AppServices.instance.groups.getMyGroups();
+      expect(groups, hasLength(1));
+      expect(groups.first.name, 'Grupo Protegido FK');
     },
   );
 }

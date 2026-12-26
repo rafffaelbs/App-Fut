@@ -138,4 +138,31 @@ void main() {
       expect(await db.select(db.sessions).get(), isEmpty);
     },
   );
+
+  test(
+    'createGroup faz rollback completo quando falha no meio da transação',
+    () async {
+      await db.customStatement('''
+        CREATE TRIGGER fail_season_insert
+        BEFORE INSERT ON seasons
+        BEGIN
+          SELECT RAISE(ABORT, 'Falha simulada ao criar temporada inicial');
+        END;
+      ''');
+
+      await expectLater(
+        repo.createGroup(
+          name: 'Grupo Que Falharia',
+          adminPlayerName: 'Dono Novo',
+        ),
+        throwsA(isA<SqliteException>()),
+      );
+
+      // Nada pode ter ficado gravado pela metade em nenhuma das tabelas
+      expect(await db.select(db.groups).get(), isEmpty);
+      expect(await db.select(db.players).get(), isEmpty);
+      expect(await db.select(db.groupMembers).get(), isEmpty);
+      expect(await db.select(db.seasons).get(), isEmpty);
+    },
+  );
 }
