@@ -4,7 +4,6 @@ import 'dart:math';
 import 'package:app_do_fut/constants/app_colors.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/constants.dart';
 import '../utils/entering_players_calculator.dart';
@@ -16,8 +15,8 @@ import '../utils/team_balancer.dart';
 
 import '../utils/roster_utils.dart';
 import '../utils/match_lineup_builder.dart';
-import '../utils/stats_calculator.dart';
 import '../services/group_bootstrap.dart';
+import '../services/match_state_store.dart';
 import '../services/team_style_manager.dart';
 import '../models/team_style.dart';
 import 'package:uuid/uuid.dart';
@@ -26,17 +25,11 @@ import '../models/session_model.dart';
 import '../models/match_event_model.dart';
 
 import '../widgets/match/match_scoreboard.dart';
-import '../widgets/match/match_player_tile.dart';
-import '../widgets/match/tactical_pitch.dart';
-import '../widgets/match/match_events_panel.dart';
-import '../widgets/match/arrival_swipe.dart';
-import '../widgets/match/waiting_player_card.dart';
 import '../widgets/match/match_finish_confirmation_dialog.dart';
 import '../widgets/match/match_tab.dart';
 import '../widgets/match/next_teams_tab.dart';
 import '../widgets/match/order_arrival_tab.dart';
 import '../widgets/shared/player_name_text.dart';
-import '../widgets/shared/player_avatar_frame.dart';
 import '../utils/bench_time_calculator.dart';
 import 'draft_screen.dart';
 import 'match/arrival_dialogs.dart';
@@ -206,64 +199,35 @@ class _MatchScreenState extends State<MatchScreen>
 
   String _pid(Map<String, dynamic> player) => playerIdFromObject(player);
 
+  late final MatchStateStore _stateStore = MatchStateStore(widget.tournamentId);
+
+  MatchRuntimeSnapshot _currentSnapshot() => MatchRuntimeSnapshot(
+        presentPlayers: presentPlayers,
+        teamRed: teamRed,
+        teamWhite: teamWhite,
+        scoreRed: scoreRed,
+        scoreWhite: scoreWhite,
+        matchEvents: matchEvents,
+        isOvertime: isOvertime,
+        secondsPlayed: _secondsPlayedBeforePause,
+        isRunning: isMatchRunning,
+        lastStartTime: _lastStartTime,
+        redWinStreak: redWinStreak,
+        whiteWinStreak: whiteWinStreak,
+        activeGkRed: activeGkRed,
+        activeGkWhite: activeGkWhite,
+        firstGkRed: firstGkRed,
+        firstGkWhite: firstGkWhite,
+      );
+
   // Várias chamadas seguidas (finalizar + sair + ratings) viravam 3 rodadas
   // completas de ~15 gravações. Agora, se já há uma gravação em andamento,
   // apenas marca que precisa de mais uma (que lê o estado mais recente).
-  bool _savingState = false;
-  bool _saveStateQueued = false;
-
   Future<void> _saveMatchState() async {
-    if (_savingState) {
-      _saveStateQueued = true;
-      return;
-    }
-    _savingState = true;
-    try {
-      do {
-        _saveStateQueued = false;
-        await _writeMatchState();
-      } while (_saveStateQueued);
-    } finally {
-      _savingState = false;
-    }
-  }
-
-  Future<void> _writeMatchState() async {
-    final prefs = await SharedPreferences.getInstance();
-    final String id = widget.tournamentId;
-
-    await prefs.setString('present_players_$id', jsonEncode(presentPlayers));
-    await prefs.setString('team_red_$id', jsonEncode(teamRed));
-    await prefs.setString('team_white_$id', jsonEncode(teamWhite));
-    await prefs.setInt('score_red_$id', scoreRed);
-    await prefs.setInt('score_white_$id', scoreWhite);
-    await prefs.setString('match_events_$id', jsonEncode(matchEvents));
-    await prefs.setBool('is_overtime_$id', isOvertime);
-    await prefs.setInt('seconds_played_$id', _secondsPlayedBeforePause);
-    await prefs.setBool('is_running_$id', isMatchRunning);
-
-    if (_lastStartTime != null) {
-      await prefs.setString(
-        'start_timestamp_$id',
-        _lastStartTime!.toIso8601String(),
-      );
-    } else {
-      await prefs.remove('start_timestamp_$id');
-    }
-
-    await prefs.setInt('red_streak_$id', redWinStreak);
-    await prefs.setInt('white_streak_$id', whiteWinStreak);
-
-    if (activeGkRed != null) await prefs.setString('active_gk_red_$id', jsonEncode(activeGkRed));
-    else await prefs.remove('active_gk_red_$id');
-    if (activeGkWhite != null) await prefs.setString('active_gk_white_$id', jsonEncode(activeGkWhite));
-    else await prefs.remove('active_gk_white_$id');
-    if (firstGkRed != null) await prefs.setString('first_gk_red_$id', jsonEncode(firstGkRed));
-    else await prefs.remove('first_gk_red_$id');
-    if (firstGkWhite != null) await prefs.setString('first_gk_white_$id', jsonEncode(firstGkWhite));
-    else await prefs.remove('first_gk_white_$id');
-
-    _scheduleCloudSync();
+    await _stateStore.save(() {
+      _scheduleCloudSync();
+      return _currentSnapshot();
+    });
   }
 
   Timer? _cloudSyncDebounce;
@@ -340,18 +304,13 @@ class _MatchScreenState extends State<MatchScreen>
     final prefs = await SharedPreferences.getInstance();
     final String id = widget.tournamentId;
 
-    _showTacticalPitch = prefs.getBool('show_tactical_pitch') ?? true;
-    _pitchHorizontal = prefs.getBool('pitch_horizontal') ?? true;
-    final bool useCards = prefs.getBool('pitch_use_cards') ??
-        (!(prefs.getBool('pitch_use_chips') ?? false));
-    _pitchUseChips = !useCards;
-    final defaults = resolveMatchToggleDefaults(
-      requireGkPref: prefs.getBool('require_gk'),
-      queueBalancePref: prefs.getBool(kPrefQueueBalanceEnabled),
-    );
-    _requireGk = defaults.requireGk;
-    _confirmTimerEnabled = prefs.getBool(kPrefConfirmTimerEnabled) ?? true;
-    _queueBalanceEnabled = defaults.queueBalanceEnabled;
+    final screenPrefs = MatchStateStore.readPrefs(prefs);
+    _showTacticalPitch = screenPrefs.showTacticalPitch;
+    _pitchHorizontal = screenPrefs.pitchHorizontal;
+    _pitchUseChips = screenPrefs.pitchUseChips;
+    _requireGk = screenPrefs.requireGk;
+    _confirmTimerEnabled = screenPrefs.confirmTimerEnabled;
+    _queueBalanceEnabled = screenPrefs.queueBalanceEnabled;
     unawaited(_loadSessionMatches());
 
     final String? dbData = prefs.getString('players_${widget.groupId}');
@@ -415,38 +374,19 @@ class _MatchScreenState extends State<MatchScreen>
               .map(hydrate)
               .toList();
 
-          await prefs.setString(
-              'present_players_$id', jsonEncode(recoveredPresent));
-          await prefs.setString('team_red_$id', jsonEncode(recoveredRed));
-          await prefs.setString('team_white_$id', jsonEncode(recoveredWhite));
-
-          // As colunas de runtime (score/timer/streak) não fazem parte do
-          // SessionModel, então busca direto pra não perder esse estado.
+          Map<String, dynamic>? raw;
           try {
-            final raw =
-                await AppServices.instance.sessions.getRuntimeState(id);
-            if (raw != null) {
-              await prefs.setInt(
-                  'seconds_played_$id', (raw['seconds_played'] as num?)?.toInt() ?? 0);
-              await prefs.setBool('is_running_$id', false);
-              await prefs.setInt(
-                  'score_red_$id', (raw['score_red'] as num?)?.toInt() ?? 0);
-              await prefs.setInt('score_white_$id',
-                  (raw['score_white'] as num?)?.toInt() ?? 0);
-              await prefs.setInt(
-                  'red_streak_$id', (raw['red_streak'] as num?)?.toInt() ?? 0);
-              await prefs.setInt('white_streak_$id',
-                  (raw['white_streak'] as num?)?.toInt() ?? 0);
-              await prefs.setBool(
-                  'is_overtime_$id', raw['is_overtime'] == true);
-              // O cronômetro nunca volta rodando automaticamente após uma
-              // recuperação -- o usuário aperta o play de novo, evitando
-              // um `_lastStartTime` de outro aparelho/sessão desatualizado.
-              await prefs.remove('start_timestamp_$id');
-            }
+            raw = await AppServices.instance.sessions.getRuntimeState(id);
           } catch (e) {
             debugPrint('Error recovering session runtime state: $e');
           }
+
+          await _stateStore.writeRecoveredDraft(
+            presentPlayers: recoveredPresent,
+            teamRed: recoveredRed,
+            teamWhite: recoveredWhite,
+            runtimeRaw: raw,
+          );
         }
       } catch (e) {
         debugPrint('Error recovering session draft from Supabase: $e');
@@ -458,52 +398,23 @@ class _MatchScreenState extends State<MatchScreen>
     final SessionModel? cachedSession =
         await AppServices.instance.sessions.getCachedSession(widget.tournamentId);
     if (!mounted) return;
-    setState(() {
-      if (prefs.containsKey('present_players_$id'))
-        presentPlayers = ensurePlayerIds(
-          List<Map<String, dynamic>>.from(
-            jsonDecode(prefs.getString('present_players_$id')!),
-          ),
-        );
-      if (prefs.containsKey('team_red_$id'))
-        teamRed = ensurePlayerIds(
-          List<Map<String, dynamic>>.from(
-            jsonDecode(prefs.getString('team_red_$id')!),
-          ),
-        );
-      if (prefs.containsKey('team_white_$id'))
-        teamWhite = ensurePlayerIds(
-          List<Map<String, dynamic>>.from(
-            jsonDecode(prefs.getString('team_white_$id')!),
-          ),
-        );
-      if (prefs.containsKey('match_events_$id'))
-        matchEvents = List<Map<String, dynamic>>.from(
-          jsonDecode(prefs.getString('match_events_$id')!),
-        );
 
-      int sessionWinLimit = 3;
-      final sessionsData = prefs.getString('sessions_${widget.groupId}');
-      if (sessionsData != null) {
-        // Legado: só vale se não houver nada melhor (cache/Supabase abaixo).
-        final List<dynamic> allSessions = jsonDecode(sessionsData);
-        final currentSession = allSessions.firstWhere(
-          (s) => s['id'] == widget.tournamentId,
-          orElse: () => null,
-        );
-        if (currentSession != null && currentSession is Map) {
-          if (currentSession.containsKey('win_limit')) {
-            sessionWinLimit = currentSession['win_limit'];
-          }
-          if (currentSession.containsKey('draft_mode')) {
-            isDraftMode = currentSession['draft_mode'];
-          }
-          if (currentSession.containsKey('streak_action')) {
-            streakAction = currentSession['streak_action'];
-          }
-        }
-      }
-      winLimit = sessionWinLimit;
+    final snapshot = _stateStore.readSnapshot(prefs);
+    final legacy = MatchStateStore.readLegacySessionSettings(
+      prefs,
+      groupId: widget.groupId,
+      sessionId: widget.tournamentId,
+    );
+
+    setState(() {
+      presentPlayers = snapshot.presentPlayers;
+      teamRed = snapshot.teamRed;
+      teamWhite = snapshot.teamWhite;
+      matchEvents = snapshot.matchEvents;
+
+      winLimit = legacy.winLimit;
+      if (legacy.draftMode != null) isDraftMode = legacy.draftMode!;
+      if (legacy.streakAction != null) streakAction = legacy.streakAction!;
       if (cachedSession != null) _applySessionSettings(cachedSession);
 
       void syncRatings(List<Map<String, dynamic>> list) {
@@ -516,21 +427,19 @@ class _MatchScreenState extends State<MatchScreen>
       syncRatings(teamRed);
       syncRatings(teamWhite);
 
-      scoreRed = prefs.getInt('score_red_$id') ?? 0;
-      scoreWhite = prefs.getInt('score_white_$id') ?? 0;
-      redWinStreak = prefs.getInt('red_streak_$id') ?? 0;
-      whiteWinStreak = prefs.getInt('white_streak_$id') ?? 0;
-      isOvertime = prefs.getBool('is_overtime_$id') ?? false;
-      _secondsPlayedBeforePause = prefs.getInt('seconds_played_$id') ?? 0;
-      isMatchRunning = prefs.getBool('is_running_$id') ?? false;
+      scoreRed = snapshot.scoreRed;
+      scoreWhite = snapshot.scoreWhite;
+      redWinStreak = snapshot.redWinStreak;
+      whiteWinStreak = snapshot.whiteWinStreak;
+      isOvertime = snapshot.isOvertime;
+      _secondsPlayedBeforePause = snapshot.secondsPlayed;
+      isMatchRunning = snapshot.isRunning;
+      _lastStartTime = snapshot.lastStartTime;
 
-      String? stamp = prefs.getString('start_timestamp_$id');
-      _lastStartTime = stamp != null ? DateTime.parse(stamp) : null;
-
-      if (prefs.containsKey('active_gk_red_$id')) activeGkRed = Map<String, dynamic>.from(jsonDecode(prefs.getString('active_gk_red_$id')!));
-      if (prefs.containsKey('active_gk_white_$id')) activeGkWhite = Map<String, dynamic>.from(jsonDecode(prefs.getString('active_gk_white_$id')!));
-      if (prefs.containsKey('first_gk_red_$id')) firstGkRed = Map<String, dynamic>.from(jsonDecode(prefs.getString('first_gk_red_$id')!));
-      if (prefs.containsKey('first_gk_white_$id')) firstGkWhite = Map<String, dynamic>.from(jsonDecode(prefs.getString('first_gk_white_$id')!));
+      activeGkRed = snapshot.activeGkRed;
+      activeGkWhite = snapshot.activeGkWhite;
+      firstGkRed = snapshot.firstGkRed;
+      firstGkWhite = snapshot.firstGkWhite;
 
       if (activeGkRed != null) _refreshStrengthFromSnapshot(activeGkRed!);
       if (activeGkWhite != null) _refreshStrengthFromSnapshot(activeGkWhite!);
