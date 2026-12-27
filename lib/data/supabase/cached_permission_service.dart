@@ -1,5 +1,6 @@
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../domain/services/permission_service.dart';
+import '../../services/offline_cooldown.dart';
 import 'supabase_config.dart';
 
 /// Guarda no aparelho o último resultado de "sou admin?" (por usuário e grupo).
@@ -34,11 +35,19 @@ class CachedPermissionService implements PermissionService {
     final userId = _currentUserId();
     if (userId == null) return _inner.isAdmin(groupId);
 
+    if (OfflineCooldown.isOffline) {
+      final cached = await _read(userId, groupId);
+      if (cached != null) return cached;
+      return false;
+    }
+
     try {
       final result = await _inner.isAdmin(groupId).timeout(_netTimeout);
+      OfflineCooldown.markOnline();
       await _save(userId, groupId, result);
       return result;
-    } catch (_) {
+    } catch (e) {
+      OfflineCooldown.recordError(e);
       // Sem internet (ou erro do servidor): usa o último valor conhecido.
       final cached = await _read(userId, groupId);
       if (cached != null) return cached;

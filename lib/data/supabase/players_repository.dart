@@ -11,6 +11,7 @@ import '../../models/player_badge_model.dart';
 import '../../utils/overall_calculator.dart';
 import '../../domain/services/permission_service.dart';
 import '../../domain/repositories/players_repository.dart';
+import '../../services/offline_cooldown.dart';
 import '../../domain/repositories/player_account_repository.dart';
 import '../../domain/repositories/action_logs_repository.dart';
 
@@ -123,6 +124,13 @@ class SupabasePlayersRepository implements PlayersRepository, PlayerAccountRepos
   Future<List<PlayerModel>> getPlayersByGroup(String groupId) async {
     final cacheKey = 'players:group:$groupId';
 
+    if (OfflineCooldown.isOffline) {
+      final cached = await _cache.read(cacheKey);
+      if (cached != null) {
+        return cached.asMapList().map((m) => PlayerModel.fromMap(m)).toList();
+      }
+    }
+
     try {
       final response = await _client
           .from('group_members')
@@ -130,6 +138,7 @@ class SupabasePlayersRepository implements PlayersRepository, PlayerAccountRepos
           .eq('group_id', groupId)
           .timeout(const Duration(seconds: 8));
 
+      OfflineCooldown.markOnline();
       final List<Map<String, dynamic>> rawPlayers = [];
       for (final item in (response as List)) {
         if (item is Map && item['players'] is Map) {
@@ -144,7 +153,8 @@ class SupabasePlayersRepository implements PlayersRepository, PlayerAccountRepos
       // Consulta ok, mas o grupo não tem elenco: devolve vazio. Nunca busca
       // `players` sem filtro (misturava jogadores de outros grupos no cache).
       return [];
-    } catch (_) {
+    } catch (e) {
+      OfflineCooldown.recordError(e);
       // Network/query failure: fall back to the cache below instead of throwing.
       final cached = await _cache.read(cacheKey);
       if (cached != null) {
@@ -377,28 +387,40 @@ class SupabasePlayersRepository implements PlayersRepository, PlayerAccountRepos
   /// Call this right after login/signup: automatically links the current
   /// user to any "ghost" player that already has their email saved.
   Future<List<PlayerModel>> claimGhostProfiles() async {
-    final response = await _client
-        .rpc('claim_ghost_profile')
-        .timeout(const Duration(seconds: 8));
-    return (response as List)
-        .whereType<Map>()
-        .map((e) => PlayerModel.fromMap(Map<String, dynamic>.from(e)))
-        .toList();
+    try {
+      final response = await _client
+          .rpc('claim_ghost_profile')
+          .timeout(const Duration(seconds: 8));
+      OfflineCooldown.markOnline();
+      return (response as List)
+          .whereType<Map>()
+          .map((e) => PlayerModel.fromMap(Map<String, dynamic>.from(e)))
+          .toList();
+    } catch (e) {
+      OfflineCooldown.recordError(e);
+      rethrow;
+    }
   }
 
   /// Returns the player(s) already linked to the current authenticated account.
   Future<List<PlayerModel>> getMyPlayers() async {
     final currentUserId = _client.auth.currentUser?.id;
     if (currentUserId == null) return [];
-    final response = await _client
-        .from('players')
-        .select()
-        .eq('creator_id', currentUserId)
-        .timeout(const Duration(seconds: 8));
-    return (response as List)
-        .whereType<Map>()
-        .map((e) => PlayerModel.fromMap(Map<String, dynamic>.from(e)))
-        .toList();
+    try {
+      final response = await _client
+          .from('players')
+          .select()
+          .eq('creator_id', currentUserId)
+          .timeout(const Duration(seconds: 8));
+      OfflineCooldown.markOnline();
+      return (response as List)
+          .whereType<Map>()
+          .map((e) => PlayerModel.fromMap(Map<String, dynamic>.from(e)))
+          .toList();
+    } catch (e) {
+      OfflineCooldown.recordError(e);
+      rethrow;
+    }
   }
 
   /// Mapeia a extensão do arquivo para um mime type que o Storage aceita

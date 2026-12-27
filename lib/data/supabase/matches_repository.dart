@@ -8,6 +8,7 @@ import '../../models/match_event_model.dart';
 import '../../models/rating_history_model.dart';
 import 'supabase_match_outbox.dart';
 import '../../domain/repositories/matches_repository.dart';
+import '../../services/offline_cooldown.dart';
 
 class SupabaseMatchesRepository implements MatchesRepository {
   final SupabaseClient _client;
@@ -189,11 +190,20 @@ class SupabaseMatchesRepository implements MatchesRepository {
   ///   blank screen -- same pattern as PlayersRepository.getPlayersByGroup.
   Future<List<MatchModel>> getMatchesByGroup(String groupId) async {
     final cacheKey = 'matches:group:$groupId';
+    if (OfflineCooldown.isOffline) {
+      final cached = await _cache.read(cacheKey);
+      if (cached != null) {
+        return _withPendingForGroup(
+            groupId, cached.asMapList().map((m) => MatchModel.fromMap(m)).toList());
+      }
+    }
     try {
       final rawMatches = await _loadGroupMatchesRaw(groupId, cacheKey);
+      OfflineCooldown.markOnline();
       return _withPendingForGroup(
           groupId, rawMatches.map((m) => MatchModel.fromMap(m)).toList());
     } catch (e) {
+      OfflineCooldown.recordError(e);
       // Antes isso falhava em silêncio (por isso o elenco aparecia todo
       // zerado sem nenhuma pista do motivo). Logamos o erro real agora.
       // ignore: avoid_print

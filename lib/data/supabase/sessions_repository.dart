@@ -5,7 +5,7 @@ import 'supabase_config.dart';
 import 'cache_store.dart';
 import '../../models/session_model.dart';
 import '../../domain/repositories/sessions_repository.dart';
-import '../../utils/startup_timer_log.dart';
+import '../../services/offline_cooldown.dart';
 
 /// Repository for sessions ("peladas") integrated with Supabase PostgreSQL.
 class SupabaseSessionsRepository implements SessionsRepository {
@@ -85,14 +85,10 @@ class SupabaseSessionsRepository implements SessionsRepository {
   Future<List<SessionModel>> getSessionsByGroup(String groupId) async {
     final hit = _groupSessionsMemory[groupId];
     if (hit != null && DateTime.now().difference(hit.at) < _groupMemoryTtl) {
-      StartupTimerLog.record(
-        '[startup] sessions.memHit($groupId) count=${hit.raw.length}',
-      );
       return hit.raw.map(SessionModel.fromMap).toList();
     }
     final running = _groupSessionsInFlight[groupId];
     if (running != null) {
-      StartupTimerLog.record('[startup] sessions.inFlightReuse($groupId)');
       return running;
     }
 
@@ -110,18 +106,21 @@ class SupabaseSessionsRepository implements SessionsRepository {
   Future<List<SessionModel>> _fetchSessionsByGroup(
       String groupId, int generation) async {
     final listKey = 'sessions:group:$groupId';
+    if (OfflineCooldown.isOffline) {
+      final cached = await _cache.read(listKey);
+      if (cached != null) {
+        return cached.asMapList().map(SessionModel.fromMap).toList();
+      }
+    }
     try {
-      final swNet = Stopwatch()..start();
       final response = await _client
           .from('sessions')
           .select()
           .eq('group_id', groupId)
           .order('session_date', ascending: false)
           .timeout(_netTimeout);
-      StartupTimerLog.record(
-        '[startup] sessions.net fim: ${swNet.elapsedMilliseconds}ms',
-      );
 
+      OfflineCooldown.markOnline();
       final rows = (response as List)
           .whereType<Map>()
           .map((item) => Map<String, dynamic>.from(item))
@@ -131,32 +130,22 @@ class SupabaseSessionsRepository implements SessionsRepository {
         _groupSessionsMemory[groupId] = (at: DateTime.now(), raw: rows);
       }
 
-      final swList = Stopwatch()..start();
       await _cache.write(listKey, rows);
-      StartupTimerLog.record(
-        '[startup] sessions.cacheList fim: ${swList.elapsedMilliseconds}ms',
-      );
 
       // Só regrava cache:session:<id> se a pelada for nova ou tiver mudado,
       // evitando reescrever o arquivo inteiro do SharedPreferences 36 vezes.
-      final swRows = Stopwatch()..start();
-      int written = 0;
       for (final r in rows) {
         final id = r['id']?.toString();
         if (id == null || id.isEmpty) continue;
         final cached = await _cache.read('session:$id');
         if (cached == null || jsonEncode(cached.value) != jsonEncode(r)) {
           await _cacheRow(r);
-          written++;
         }
       }
-      StartupTimerLog.record(
-        '[startup] sessions.cacheRows fim: ${swRows.elapsedMilliseconds}ms (written=$written/${rows.length})',
-      );
 
       return rows.map(SessionModel.fromMap).toList();
     } catch (e) {
-      StartupTimerLog.record('[startup] sessions.fallbackCache ($e)');
+      OfflineCooldown.recordError(e);
       final cached = await _cache.read(listKey);
       if (cached != null) {
         return cached.asMapList().map(SessionModel.fromMap).toList();

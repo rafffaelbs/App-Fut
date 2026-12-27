@@ -5,6 +5,7 @@ import 'supabase_config.dart';
 import '../../models/season_model.dart';
 import '../../domain/services/permission_service.dart';
 import '../../domain/repositories/seasons_repository.dart';
+import '../../services/offline_cooldown.dart';
 
 /// Monta o payload para inserção de uma nova temporada.
 Map<String, dynamic> buildCreateSeasonPayload({
@@ -56,16 +57,23 @@ class SupabaseSeasonsRepository implements SeasonsRepository {
 
   /// Returns the active/current season of a group.
   Future<SeasonModel?> getCurrentSeason(String groupId) async {
-    final response = await _client
-        .from('seasons')
-        .select()
-        .eq('group_id', groupId)
-        .eq('is_active', true)
-        .maybeSingle()
-        .timeout(const Duration(seconds: 8));
+    if (OfflineCooldown.isOffline) return null;
+    try {
+      final response = await _client
+          .from('seasons')
+          .select()
+          .eq('group_id', groupId)
+          .eq('is_active', true)
+          .maybeSingle()
+          .timeout(const Duration(seconds: 8));
 
-    if (response == null) return null;
-    return SeasonModel.fromMap(Map<String, dynamic>.from(response));
+      OfflineCooldown.markOnline();
+      if (response == null) return null;
+      return SeasonModel.fromMap(Map<String, dynamic>.from(response));
+    } catch (e) {
+      OfflineCooldown.recordError(e);
+      rethrow;
+    }
   }
 
   /// Creates a new season.
