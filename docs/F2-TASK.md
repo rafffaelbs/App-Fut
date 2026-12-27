@@ -11,10 +11,10 @@
 | # | Tarefa | Quem | Branch | Situação |
 |---|---|---|---|---|
 | T5 | Telas seguras para web, flags `web_readonly`, esconder escrita | AG, revisão CLAUDE | `feat/web-readonly-screens` | ✅ na `main` em 08/11/2026 (revisada, 233 testes, testada no celular) |
-| T6 | Tabela de token + funções SQL no Supabase | CLAUDE (SQL) + Enzo (executa) | sem branch (o `F2_T6_share_link.sql` NÃO está no repositório, ver C5 em `docs/C-TASK.md`) | ✅ executada e testada em produção em 04/11/2026 (testes da API como visitante ok; falta só o teste de admin do passo 5, necessário antes da T6c) |
+| T6 | Tabela de token + funções SQL no Supabase | CLAUDE (SQL) + Enzo (executa) | sem branch (o `F2_T6_share_link.sql` NÃO está no repositório, ver C5 em `docs/C-TASK.md`) | ✅ executada e testada em produção em 04/11/2026 (testes da API como visitante ok; teste de admin do passo 5 concluído em 26/12/2026) |
 | T6b | Repositórios via token, `bootstrap_web`, `main_web` completo | AG, revisão CLAUDE | `feat/web-token-repos` | ✅ na `main` em 14/11/2026 (URL mantém o token no F5; teste do erro de conexão a repetir no site publicado) |
 | T7 | Build + deploy no Cloudflare Pages + teste no iPhone | AG + Enzo | `feat/web-deploy` | ✅ no ar em 14/11/2026: `https://app-fut-site.pages.dev/fut` (302 para o link com token ok; 281 testes). **Falta:** teste no iPhone por um amigo (atalho da tela de início) |
-| T6c | Tela do admin **no app** (não no site): ver, copiar, girar e desativar o link | AG, revisão CLAUDE | `feat/share-link-admin` | ⏸️ **adiada (backlog)** por decisão de 14/11. Enquanto isso, o token é girado pelo SQL Editor. Ao retomar: rodar antes o passo 5 (roteiro removido em 27/12) |
+| T6c | Tela do admin **no app** (não no site): ver, copiar, girar e desativar o link | AG, revisão CLAUDE | `feat/share-link-admin` | ⏸️ **adiada (backlog)** por decisão de 14/11. Enquanto isso, o token é girado pelo SQL Editor. O passo 5 (teste de admin) foi concluído em 26/12/2026 |
 | E1 | Estética e conteúdo do site e da carta: aba Peladas na carta (E1a), dashboard "Início" (E1b), melhorias no dashboard e estatísticas (E1c) | CLAUDE (desenho) + AG, revisão CLAUDE | por etapa | ✅ E1a, E1b, E1c e E1d concluídas em 15/11/2026 (E1d = estilos de avatar, seção "Atualizações" e sino de notificações pessoais). Suíte atual: 322 testes passando (conferido em 15/11/2026; o 308 era o número de antes da E1d) |
 | T7b | Aposentar o site antigo (código, Vercel, `sync_data`) | AG + Enzo | `chore/remove-old-site` | ⏳ **por último**, depois da E1 (**RASCUNHO**) |
 
@@ -425,7 +425,7 @@ Ao terminar: flutter analyze e flutter test; git diff main --stat; resumo em 5 l
 
 > Decisão de 14/11/2026: não é prioridade (o link já funciona; o token é girado pelo SQL Editor). A tela é do **app do celular** (configurações, só para admin), nunca do site. O prompt abaixo fica guardado e pronto para quando for retomada.
 
-Branch: `feat/share-link-admin` · Parte da `main` atual · **Pré-requisito:** teste de admin (passo 5, roteiro removido em 27/12: `get_/rotate_/revoke_group_share_token` com usuário admin, com JWT simulado e rollback). Se esse teste não passou, não comece.
+Branch: `feat/share-link-admin` · Parte da `main` atual · **Pré-requisito:** teste de admin (passo 5, roteiro removido em 27/12: `get_/rotate_/revoke_group_share_token` com usuário admin, com JWT simulado e rollback). Concluído em 26/12/2026.
 
 **Funções do banco (já existem, assinaturas reais):** `get_group_share_token(p_group_id text) returns text` (null = link desativado/inexistente), `rotate_group_share_token(p_group_id text) returns text` (cria ou troca e devolve o token), `revoke_group_share_token(p_group_id text) returns void`. Só `authenticated` e só admin do grupo; não-admin recebe erro "Acesso negado".
 
@@ -697,7 +697,7 @@ Branch: `chore/remove-old-site` · Só depois de a E1 estar na `main` e o site n
 3. **Teste do erro de conexão no site publicado** (DevTools → Network request blocking → `*supabase.co*` → recarregar → "Tentar de novo").
 4. Conferir `curl -s https://app-fut-site.pages.dev/_redirects | grep -c <início do token>` = 0.
 5. **T7b** (remover o site antigo): só quando o site novo estiver em uso pelos amigos; mexe no `match_screen`, então precisa de revisão e do teste de modo avião.
-6. **T6c** (tela de admin no app para ver/girar o link): adiada (backlog). Antes, rodar o passo 5 (roteiro removido em 27/12).
+6. **T6c** (tela de admin no app para ver/girar o link): adiada (backlog). O passo 5 foi concluído em 26/12/2026.
 7. **E1c e E1d concluídas em 15/11**; eventuais novos refinamentos estéticos pontuais no futuro podem ser feitos conforme feedback.
 8. Antes de divulgar o link: decidir se gira o token (o atual passou por prints e chat); se girar, atualizar o secret `FUT_TOKEN` no GitHub e rodar o workflow.
 9. Registrar no `BACKLOG.md`: tela de admin do link (T6c); sequência de vitórias, melhor dupla, mais assíduo e goleiro do mês no dashboard; `/fut` resolver o token atual em tempo de execução (hoje exige atualizar `FUT_TOKEN` após girar); `--no-web-resources-cdn` se o Network mostrar chamadas ao Google; selo "Craque do mês" não guarda o mês (só o portador atual).

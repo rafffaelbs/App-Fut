@@ -62,7 +62,7 @@ Status: ✅ feito · 🔄 em andamento · ⏳ pendente · ⏸️ adiada · ❌ c
 | F2-t1 | Teste no iPhone: "Adicionar à Tela de Início" abre o site (não "Link inválido") | 2 | ✅ (segundo o Obsidian, 24/12) | Enzo (com um amigo) | T7 | — | — |
 | F2-t2 | Teste do erro de conexão no site publicado (bloquear `*supabase.co*` → "Tentar de novo") | 2 | ❌ cancelada (segundo o Obsidian, 24/12) | Enzo | T7 | — | — |
 | F2-t3 | Conferir que `_redirects` não expõe o token (`curl .../_redirects`) | 2 | ✅ (segundo o Obsidian, 24/12) | Enzo | T7 | — | — |
-| F2-t4 | Passo 5 (testes do admin das funções de token; roteiro removido em 27/12) | 2 | ⏳ | Enzo | T6 | — | — |
+| F2-t4 | Passo 5 (testes do admin das funções de token; roteiro removido em 27/12) | 2 | ✅ 26/12 | Enzo | T6 | — | — |
 | F2-t5 | Decidir se gira o token antes de divulgar o link (atualizar secret `FUT_TOKEN` e rodar o workflow) | 2 | ✅ (segundo o Obsidian, 24/12) | Enzo | T7 | — | — |
 | T7b | Aposentar o site antigo (envio `sync_data`, `my_sync_code`; lista em ARCHITECTURE §14) | 2 | ⏳ **liberada em 24/12/2026** (o Enzo não usa mais o site antigo; thread própria; exige teste de modo avião) | AG + Enzo | E1 e site novo em uso pelos amigos; revisão e teste de modo avião | `chore/remove-old-site` | — |
 | S1b | `createGhostPlayer` sem RETURNING e fim do plano B sem filtro | S1 | ✅ na `main` (commit `85cabd0`); checklist manual 1-4 e 9 feito em 13/12/2026 (grupo novo vazio não testado, DUVIDAS #54) | AG | nenhuma | `fix/ghost-player-insert` (já mesclada; branch removida) | 2026-12-13 |

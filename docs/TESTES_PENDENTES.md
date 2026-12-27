@@ -41,7 +41,7 @@
 |---|---|
 | C5 | O arquivo `F2_T6_share_link.sql` só existe na sua máquina (não achei em disco). Precisa de você fornecer; tem que estar sem token. |
 | F2-t1, t2, t3, t4, t5 | Testes no iPhone/site publicado/SQL admin e decisão sobre o token: só você. |
-| T6c | Depende do F2-t4. |
+| T6c | Depende do F2-t4 (concluído em 26/12). |
 | S1a | SQL a ser rodado por você, depois da S1b instalada nos admins e do backup. |
 | T-B5b | Candidata, não criada; mexe na fila offline/partida parcial no servidor (exige decisão e modo avião). |
 | TL1 | Fatiar `match_screen`/`player_detail` (4.300 linhas cada): refactor grande, C1 e S1b já estão na main; falta só testá-las no aparelho antes de começar. |
