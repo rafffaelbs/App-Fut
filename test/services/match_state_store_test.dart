@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:app_do_fut/app/app_features.dart';
 import 'package:app_do_fut/screens/match_screen.dart';
+import 'package:app_do_fut/services/match_state_store.dart';
 import 'package:app_do_fut/widgets/match/match_scoreboard.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -168,5 +169,85 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
+  });
+
+  test('MatchStateStore grava e relê todas as 16 chaves com remoção de nulos', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = MatchStateStore(sessionId);
+    final start = DateTime(2026, 12, 27, 15, 30, 0);
+    final snap = MatchRuntimeSnapshot(
+      presentPlayers: [player('p1', 'Alice'), player('p2', 'Bob')],
+      teamRed: [player('p1', 'Alice')],
+      teamWhite: [player('p2', 'Bob')],
+      scoreRed: 3,
+      scoreWhite: 2,
+      matchEvents: [
+        {
+          'type': 'goal',
+          'player': 'Alice',
+          'playerId': 'p1',
+          'team': 'Vermelho',
+          'time': '01:10',
+        },
+      ],
+      isOvertime: true,
+      secondsPlayed: 480,
+      isRunning: true,
+      lastStartTime: start,
+      redWinStreak: 2,
+      whiteWinStreak: 1,
+      activeGkRed: player('gkR', 'GK Red'),
+      activeGkWhite: player('gkW', 'GK White'),
+      firstGkRed: player('gkR', 'GK Red'),
+      firstGkWhite: player('gkW', 'GK White'),
+    );
+
+    await store.write(snap);
+    final prefs = await SharedPreferences.getInstance();
+    final readBack = store.readSnapshot(prefs);
+
+    expect(readBack.scoreRed, 3);
+    expect(readBack.scoreWhite, 2);
+    expect(readBack.secondsPlayed, 480);
+    expect(readBack.isOvertime, isTrue);
+    expect(readBack.isRunning, isTrue);
+    expect(readBack.lastStartTime, start);
+    expect(readBack.redWinStreak, 2);
+    expect(readBack.whiteWinStreak, 1);
+    expect(readBack.presentPlayers.length, 2);
+    expect(readBack.teamRed.single['id'], 'p1');
+    expect(readBack.teamWhite.single['id'], 'p2');
+    expect(readBack.matchEvents.length, 1);
+    expect(readBack.activeGkRed?['id'], 'gkR');
+    expect(readBack.activeGkWhite?['id'], 'gkW');
+    expect(readBack.firstGkRed?['id'], 'gkR');
+    expect(readBack.firstGkWhite?['id'], 'gkW');
+
+    // Agora grava com opcionais nulos -> chaves devem ser removidas.
+    await store.write(
+      const MatchRuntimeSnapshot(
+        presentPlayers: [],
+        teamRed: [],
+        teamWhite: [],
+        scoreRed: 0,
+        scoreWhite: 0,
+        matchEvents: [],
+        isOvertime: false,
+        secondsPlayed: 0,
+        isRunning: false,
+        lastStartTime: null,
+        redWinStreak: 0,
+        whiteWinStreak: 0,
+        activeGkRed: null,
+        activeGkWhite: null,
+        firstGkRed: null,
+        firstGkWhite: null,
+      ),
+    );
+    expect(prefs.containsKey('start_timestamp_$sessionId'), isFalse);
+    expect(prefs.containsKey('active_gk_red_$sessionId'), isFalse);
+    expect(prefs.containsKey('active_gk_white_$sessionId'), isFalse);
+    expect(prefs.containsKey('first_gk_red_$sessionId'), isFalse);
+    expect(prefs.containsKey('first_gk_white_$sessionId'), isFalse);
   });
 }
