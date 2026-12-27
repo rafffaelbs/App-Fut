@@ -14,6 +14,7 @@ import 'manage_members_screen.dart';
 import 'manage_seasons_screen.dart';
 import 'manage_join_requests_screen.dart';
 import 'manage_formations_screen.dart';
+import 'share_link_screen.dart';
 import '../services/admin_action_gate.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -830,6 +831,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           MaterialPageRoute(
                             builder: (context) => ManageJoinRequestsScreen(
                                 groupId: widget.groupId),
+                          ),
+                        );
+                      },
+                    ),
+                  if (AppServices.instance.shareLinks != null)
+                    _buildNavigationTile(
+                      icon: Icons.public,
+                      iconColor: AppColors.accentBlue,
+                      title: 'Link do site',
+                      subtitle:
+                          'Gere, copie, gire ou desative o link somente leitura do grupo.',
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) =>
+                                ShareLinkScreen(groupId: widget.groupId),
                           ),
                         );
                       },
