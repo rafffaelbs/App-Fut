@@ -32,6 +32,9 @@ import '../widgets/match/match_events_panel.dart';
 import '../widgets/match/arrival_swipe.dart';
 import '../widgets/match/waiting_player_card.dart';
 import '../widgets/match/match_finish_confirmation_dialog.dart';
+import '../widgets/match/match_tab.dart';
+import '../widgets/match/next_teams_tab.dart';
+import '../widgets/match/order_arrival_tab.dart';
 import '../widgets/shared/player_name_text.dart';
 import '../widgets/shared/player_avatar_frame.dart';
 import '../utils/bench_time_calculator.dart';
@@ -1337,523 +1340,80 @@ class _MatchScreenState extends State<MatchScreen>
   }
 
   Widget _buildGoalScorers() {
-    List<Widget> redScorers = [];
-    List<Widget> whiteScorers = [];
-    for (var ev in matchEvents) {
-      if (ev['type'] == 'goal') {
-        if (ev['team'] == 'Vermelho')
-          redScorers.add(
-            Text(
-              "⚽ ${ev['player']} (${ev['time']})",
-              style: TextStyle(
-                color: _ls.accent,
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          );
-        else
-          whiteScorers.add(
-            Text(
-              "⚽ ${ev['player']} (${ev['time']})",
-              style: TextStyle(
-                color: _rs.accent,
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          );
-      } else if (ev['type'] == 'own_goal') {
-        if (ev['team'] == 'Vermelho')
-          whiteScorers.add(
-            Text(
-              "⚽ ${ev['player']} (GC) (${ev['time']})",
-              style: TextStyle(
-                color: _rs.accent,
-                fontSize: 13,
-                fontStyle: FontStyle.italic,
-              ),
-            ),
-          );
-        else
-          redScorers.add(
-            Text(
-              "⚽ ${ev['player']} (GC) (${ev['time']})",
-              style: TextStyle(
-                color: _ls.accent,
-                fontSize: 13,
-                fontStyle: FontStyle.italic,
-              ),
-            ),
-          );
-      }
-    }
-    if (redScorers.isEmpty && whiteScorers.isEmpty)
-      return const SizedBox.shrink();
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.headerBlue,
-        border: Border(
-          bottom: BorderSide(color: AppColors.borderSubtle, width: 1),
-        ),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: redScorers,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: whiteScorers,
-            ),
-          ),
-        ],
-      ),
+    return GoalScorersBar(
+      matchEvents: matchEvents,
+      leftStyle: _ls,
+      rightStyle: _rs,
     );
   }
 
   Widget _buildOrderArrivalTab() {
-    if (presentPlayers.isEmpty)
-      return const Center(
-        child: Text("Lista vazia.", style: TextStyle(color: AppColors.textMuted)),
-      );
-    final activePlayers =
-        presentPlayers.where((p) => p['desistiu'] != true).toList();
-    final desistPlayers =
-        presentPlayers.where((p) => p['desistiu'] == true).toList();
-    final displayList = [...activePlayers, ...desistPlayers];
-    int total = activePlayers.length;
-    int times = total ~/ widget.totalPlayers;
-    int sobram = total % widget.totalPlayers;
-    // "8/12 chegaram": meta = próximo múltiplo do tamanho do time (mín. 2 times).
-    final int meta = max(
-      widget.totalPlayers * 2,
-      ((total + widget.totalPlayers - 1) ~/ widget.totalPlayers) *
-          widget.totalPlayers,
-    );
-    String resumoText = "$total/$meta chegaram | $times Times";
-    if (sobram > 0) resumoText += " | Restam $sobram";
-    return ReorderableListView(
-      padding: const EdgeInsets.all(16),
-      header: Container(
-        margin: const EdgeInsets.only(bottom: 16),
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          color: AppColors.surfaceSubtle,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppColors.borderSubtle),
-        ),
-        child: Center(
-          child: Text(
-            resumoText,
-            style: const TextStyle(
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.bold,
-              fontSize: 14,
-            ),
-          ),
-        ),
-      ),
-      onReorder: (oldIndex, newIndex) {
+    return OrderArrivalTab(
+      presentPlayers: presentPlayers,
+      totalPlayersPerTeam: widget.totalPlayers,
+      pidOf: _pid,
+      onReorder: (reordered) {
         setState(() {
-          if (newIndex > oldIndex) newIndex -= 1;
-          // Jogadores que desistiram ficam fixos na seção final;
-          // arrastar não se aplica a eles.
-          if (oldIndex >= activePlayers.length) return;
-          if (newIndex >= activePlayers.length) {
-            newIndex = activePlayers.length - 1;
-          }
-          final item = activePlayers.removeAt(oldIndex);
-          activePlayers.insert(newIndex, item);
-          presentPlayers = [...activePlayers, ...desistPlayers];
+          presentPlayers = reordered;
         });
         _saveMatchState();
       },
-      children: [
-        for (int i = 0, activeCount = 0; i < displayList.length; i++)
-          Builder(
-            key: ValueKey(_pid(displayList[i])), // ✅ Mova a key para o filho direto (Builder)
-            builder: (context) {
-            final bool desistiu = displayList[i]['desistiu'] == true;
-            final bool isFirstDesistente =
-                desistiu && i == activePlayers.length;
-            if (!desistiu) activeCount++;
-            final int displayOrder = activeCount;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (isFirstDesistente)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8, top: 4),
-                    child: Row(
-                      children: [
-                        const Expanded(child: Divider(color: Colors.white24)),
-                        Padding(
-                          padding:
-                              const EdgeInsets.symmetric(horizontal: 8),
-                          child: Text(
-                            "DESISTIRAM (${desistPlayers.length})",
-                            style: const TextStyle(
-                              color: Colors.white38,
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                        ),
-                        const Expanded(child: Divider(color: Colors.white24)),
-                      ],
-                    ),
-                  ),
-                ArrivalSwipe(
-                playerId: _pid(displayList[i]),
-                absent: desistiu,
-                onAbsent: () => _swipeAbsent(displayList[i]),
-                onArrived: () => _swipeArrived(displayList[i]),
-                child: Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  decoration: BoxDecoration(
-                    color: AppColors.headerBlue,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.borderSubtle),
-                  ),
-                child: Material(
-                color: Colors.transparent,
-                child: ListTile(
-                  leading: Stack(
-                    clipBehavior: Clip.none,
-                    alignment: Alignment.bottomRight,
-                    children: [
-                      PlayerAvatarFrame(
-                        frame: resolvePlayerFrame(displayList[i]),
-                        compact: true,
-                        isCircular: true,
-                        child: CircleAvatar(
-                          backgroundColor: AppColors.deepBlue,
-                          backgroundImage: displayList[i]['icon'] != null
-                              ? AssetImage(displayList[i]['icon'])
-                              : null,
-                          child: displayList[i]['icon'] == null
-                              ? Text(
-                                  displayList[i]['name'][0].toUpperCase(),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                )
-                              : null,
-                        ),
-                      ),
-                      if (!desistiu)
-                        Positioned(
-                          right: -2,
-                          bottom: -2,
-                          child: Container(
-                            padding: const EdgeInsets.all(2),
-                            decoration: const BoxDecoration(
-                              color: AppColors.accentBlue,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Text(
-                              "$displayOrder",
-                              style: const TextStyle(
-                                fontSize: 9,
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  title: Row(
-                    children: [
-                      Expanded(
-                        child: PlayerNameText(
-                          name: displayList[i]['name'].toString(),
-                          nameEffect: displayList[i]['name_effect']?.toString(),
-                          style: TextStyle(
-                            color: desistiu
-                                ? Colors.white54
-                                : AppColors.textWhite,
-                            fontWeight: FontWeight.bold,
-                            decoration: desistiu
-                                ? TextDecoration.lineThrough
-                                : TextDecoration.none,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      if (desistiu)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.08),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: const Text(
-                            "Desistiu",
-                            style: TextStyle(
-                              color: Colors.white54,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 11,
-                            ),
-                          ),
-                        )
-                      else
-                        _overallBadge(displayList[i]),
-                    ],
-                  ),
-                  trailing: Icon(
-                    desistiu ? Icons.undo : Icons.more_vert,
-                    color: desistiu ? Colors.white38 : Colors.white24,
-                  ),
-                  onTap: () => _showChegadaOptions(displayList[i]),
-                ),
-              ),
-              ),
-            ),
-              ],
-            );
-          }),
-      ],
+      onSwipeAbsent: _swipeAbsent,
+      onSwipeArrived: _swipeArrived,
+      onTapPlayer: _showChegadaOptions,
     );
   }
 
-  Widget _buildMatchTab() {
-    Map<String, Map<String, dynamic>> allStats = {};
-    String? motmPlayerId;
-    double highestNota = -1;
-    int highestGa = -1;
-    void checkMotm(Map<String, dynamic> player, Map<String, dynamic> stats) {
-      double n = stats['nota'];
-      int ga = stats['ga'];
-      if (n > highestNota) {
-        highestNota = n;
-        highestGa = ga;
-        motmPlayerId = _pid(player);
-      } else if (n == highestNota && n > 7.0) {
-        if (ga > highestGa) {
-          highestGa = ga;
-          motmPlayerId = _pid(player);
-        }
-      }
+  void _handleGkTap(bool isRed) {
+    final gk = isRed ? activeGkRed : activeGkWhite;
+    if (gk == null) {
+      _showGoalkeeperSelectionDialog(isRed, (player) {
+        setState(() {
+          if (isRed) {
+            activeGkRed = player;
+            firstGkRed ??= player;
+          } else {
+            activeGkWhite = player;
+            firstGkWhite ??= player;
+          }
+        });
+        _saveMatchState();
+      });
+    } else {
+      _showInGameOptions(gk, isRed, isGk: true);
     }
+  }
 
-    for (var p in teamRed) {
-      var s = _getPlayerMatchStats(p, true);
-      allStats[_pid(p)] = s;
-      checkMotm(p, s);
-    }
-    for (var p in teamWhite) {
-      var s = _getPlayerMatchStats(p, false);
-      allStats[_pid(p)] = s;
-      checkMotm(p, s);
-    }
-    if (activeGkRed != null) {
-      var s = _getPlayerMatchStats(activeGkRed!, true);
-      allStats[_pid(activeGkRed!)] = s;
-      checkMotm(activeGkRed!, s);
-    }
-    if (activeGkWhite != null) {
-      var s = _getPlayerMatchStats(activeGkWhite!, false);
-      allStats[_pid(activeGkWhite!)] = s;
-      checkMotm(activeGkWhite!, s);
-    }
-    return LayoutBuilder(
-      builder: (context, box) => Stack(
-        children: [
-          Positioned.fill(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.only(bottom: MatchEventsPanel.peekHeight),
-              child: Column(
-        children: [
-          _buildPitchListToggle(),
-          if (redWinStreak > 0 || whiteWinStreak > 0)
-            Padding(
-              padding: const EdgeInsets.only(top: 8.0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  Text(
-                    redWinStreak > 0
-                        ? "🔥 Sequência: $redWinStreak${winLimit > 0 ? '/$winLimit' : ''}"
-                        : "",
-                    style: const TextStyle(
-                      color: Colors.redAccent,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Text(
-                    whiteWinStreak > 0
-                        ? "🔥 Sequência: $whiteWinStreak${winLimit > 0 ? '/$winLimit' : ''}"
-                        : "",
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          if (_showTacticalPitch)
-            TacticalPitch(
-              teamSize: widget.totalPlayers,
-              teamRed: teamRed,
-              teamWhite: teamWhite,
-              gkRed: activeGkRed,
-              gkWhite: activeGkWhite,
-              allStats: allStats,
-              motmPlayerId: motmPlayerId,
-              onPlayerTap: (player, isRed) {
-                if (isMatchRunning) {
-                  _showInGameOptions(player, isRed);
-                } else {
-                  _showRemovePopup(player);
-                }
-              },
-              onGkRedTap: () {
-                if (activeGkRed == null) {
-                  _showGoalkeeperSelectionDialog(true, (player) {
-                    setState(() {
-                      activeGkRed = player;
-                      firstGkRed ??= player;
-                    });
-                    _saveMatchState();
-                  });
-                } else {
-                  _showInGameOptions(activeGkRed!, true, isGk: true);
-                }
-              },
-              onGkWhiteTap: () {
-                if (activeGkWhite == null) {
-                  _showGoalkeeperSelectionDialog(false, (player) {
-                    setState(() {
-                      activeGkWhite = player;
-                      firstGkWhite ??= player;
-                    });
-                    _saveMatchState();
-                  });
-                } else {
-                  _showInGameOptions(activeGkWhite!, false, isGk: true);
-                }
-              },
-              eventIconsOf: _buildEventIconsList,
-              highlightedPlayerId: _highlightedPlayer,
-              availableHeight: box.maxHeight - MatchEventsPanel.peekHeight - 90,
-              useChips: _pitchUseChips,
-              isHorizontal: _pitchHorizontal,
-            )
-          else ...[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Container(
-                    decoration: const BoxDecoration(
-                      border: Border(
-                        right: BorderSide(color: Colors.white10, width: 1),
-                      ),
-                    ),
-                    child: Column(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(top: 12.0, bottom: 8.0),
-                          child: Text(
-                            "Linha ${_ls.shortLabel}",
-                            style: TextStyle(
-                              color: _ls.accent,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                        ...teamRed.map(
-                          (p) => MatchPlayerTile(
-                            player: p,
-                            isRed: true,
-                            matchStats: allStats[_pid(p)]!,
-                            onTap: () {
-                              if (isMatchRunning) {
-                                _showInGameOptions(p, true);
-                              } else {
-                                _showRemovePopup(p);
-                              }
-                            },
-                            eventIcons: _buildEventIconsList(allStats[_pid(p)]!),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: Column(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(top: 12.0, bottom: 8.0),
-                        child: Text(
-                          "Linha ${_rs.shortLabel}",
-                          style: TextStyle(
-                            color: _rs.accent,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                      ...teamWhite.map(
-                        (p) => MatchPlayerTile(
-                          player: p,
-                          isRed: false,
-                          matchStats: allStats[_pid(p)]!,
-                          onTap: () {
-                            if (isMatchRunning) {
-                              _showInGameOptions(p, false);
-                            } else {
-                              _showRemovePopup(p);
-                            }
-                          },
-                          eventIcons: _buildEventIconsList(allStats[_pid(p)]!),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 16.0),
-              child: Row(
-                children: [
-                  _buildGkTile(true),
-                  const SizedBox(width: 12),
-                  _buildGkTile(false),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-            ),
-          ),
-          Positioned.fill(
-            child: MatchEventsPanel(
-              events: matchEvents,
-              onEventTap: _highlightEventPlayer,
-            ),
-          ),
-        ],
-      ),
+  Widget _buildMatchTab() {
+    return MatchTab(
+      totalPlayersPerTeam: widget.totalPlayers,
+      teamRed: teamRed,
+      teamWhite: teamWhite,
+      activeGkRed: activeGkRed,
+      activeGkWhite: activeGkWhite,
+      redWinStreak: redWinStreak,
+      whiteWinStreak: whiteWinStreak,
+      winLimit: winLimit,
+      showTacticalPitch: _showTacticalPitch,
+      pitchUseChips: _pitchUseChips,
+      pitchHorizontal: _pitchHorizontal,
+      matchEvents: matchEvents,
+      highlightedPlayerId: _highlightedPlayer,
+      leftStyle: _ls,
+      rightStyle: _rs,
+      pidOf: _pid,
+      getPlayerMatchStats: _getPlayerMatchStats,
+      buildEventIconsList: _buildEventIconsList,
+      onSetShowTacticalPitch: _setShowTacticalPitch,
+      onPlayerTap: (player, isRed) {
+        if (isMatchRunning) {
+          _showInGameOptions(player, isRed);
+        } else {
+          _showRemovePopup(player);
+        }
+      },
+      onGkTap: _handleGkTap,
+      onEventTap: _highlightEventPlayer,
     );
   }
 
@@ -1864,79 +1424,6 @@ class _MatchScreenState extends State<MatchScreen>
     Future.delayed(const Duration(seconds: 2), () {
       if (_highlightedPlayer.value == id) _highlightedPlayer.value = null;
     });
-  }
-
-  Widget _buildPitchListToggle() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-      child: Row(
-        children: [
-          Expanded(
-            child: _viewModeChip(
-              selected: _showTacticalPitch,
-              icon: Icons.sports_soccer,
-              label: 'Campo tático',
-              onTap: () => _setShowTacticalPitch(true),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _viewModeChip(
-              selected: !_showTacticalPitch,
-              icon: Icons.view_list,
-              label: 'Lista',
-              onTap: () => _setShowTacticalPitch(false),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _viewModeChip({
-    required bool selected,
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-  }) {
-    return Material(
-      color: selected
-          ? AppColors.accentBlue
-          : AppColors.surfaceSubtle,
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: selected ? AppColors.accentBlue : AppColors.borderSubtle,
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 16,
-                color: selected ? AppColors.textWhite : AppColors.textMuted,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  color: selected ? AppColors.textWhite : AppColors.textMuted,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 12,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   Future<void> _setShowTacticalPitch(bool value) async {
@@ -1950,62 +1437,6 @@ class _MatchScreenState extends State<MatchScreen>
   // Por dentro, esquerda = 'Vermelho'/red e direita = 'Branco'/white.
   TeamStyle get _ls => TeamStyleManager.instance.left;
   TeamStyle get _rs => TeamStyleManager.instance.right;
-
-  Widget _buildGkTile(bool isRed) {
-    final gk = isRed ? activeGkRed : activeGkWhite;
-    final sideStyle = isRed ? _ls : _rs;
-    final teamColor = sideStyle.accent;
-    final borderColor = isRed ? sideStyle.accent.withValues(alpha: 0.4) : AppColors.borderSubtle;
-
-    return Expanded(
-      child: GestureDetector(
-        onTap: () {
-          if (gk == null) {
-            _showGoalkeeperSelectionDialog(isRed, (player) {
-              setState(() {
-                if (isRed) {
-                  activeGkRed = player;
-                  if (firstGkRed == null) firstGkRed = player;
-                } else {
-                  activeGkWhite = player;
-                  if (firstGkWhite == null) firstGkWhite = player;
-                }
-              });
-              _saveMatchState();
-            });
-          } else {
-            _showInGameOptions(gk, isRed, isGk: true);
-          }
-        },
-        child: Container(
-          height: 42,
-          decoration: BoxDecoration(
-            color: AppColors.headerBlue,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: borderColor),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.sports_handball, color: teamColor, size: 16),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  gk != null ? gk['name'] : "Goleiro",
-                  style: TextStyle(
-                    color: gk != null ? AppColors.textWhite : AppColors.textMuted,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 
   /// Texto do card da fila para quem está no gol agora (null = não é goleiro).
   String? _goalkeeperNote(Map<String, dynamic> player) {
@@ -2023,17 +1454,13 @@ class _MatchScreenState extends State<MatchScreen>
     // O goleiro ativo continua na fila (só fica marcado): no fim da partida
     // ele concorre às vagas na posição em que está.
     final waiting = waitingPlayers(presentPlayers, teamRed, teamWhite, _pid);
-    if (waiting.isEmpty)
-      return const Center(
-        child: Text(
-          "Todos os jogadores estão jogando!",
-          style: TextStyle(color: Colors.white38),
-        ),
-      );
-    final int teamSize = widget.totalPlayers;
-    return ReorderableListView(
-      padding: const EdgeInsets.all(16),
-      buildDefaultDragHandles: false,
+    return NextTeamsTab(
+      waitingPlayers: waiting,
+      teamSize: widget.totalPlayers,
+      finishedMatches: _finishedMatches,
+      sessionStartTime: _sessionStartTime,
+      pidOf: _pid,
+      goalkeeperNoteOf: _goalkeeperNote,
       onReorder: (oldIndex, newIndex) {
         setState(() {
           if (newIndex > oldIndex) newIndex -= 1;
@@ -2046,109 +1473,14 @@ class _MatchScreenState extends State<MatchScreen>
             final playerAtTarget = waiting[newIndex];
             targetMainIndex = presentPlayers.indexOf(playerAtTarget);
           }
-          if (targetMainIndex > presentPlayers.length)
+          if (targetMainIndex > presentPlayers.length) {
             targetMainIndex = presentPlayers.length;
+          }
           presentPlayers.insert(targetMainIndex, playerMoving);
         });
         _saveMatchState();
       },
-      children: _buildIndividualPlayerCards(waiting, teamSize),
-    );
-  }
-
-  /// Selo com o Overall (0-99) do jogador, na cor da faixa (bronze/prata/ouro/elite).
-  Widget _overallBadge(Map<String, dynamic> player) {
-    final int ovr = playerOverallOf(player).round();
-    final Color c = overallColor(ovr);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: c.withOpacity(0.15),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: c.withOpacity(0.4)),
-      ),
-      child: Text(
-        '$ovr',
-        style: TextStyle(color: c, fontWeight: FontWeight.bold, fontSize: 12),
-      ),
-    );
-  }
-
-  List<Widget> _buildIndividualPlayerCards(
-    List<Map<String, dynamic>> waiting,
-    int teamSize,
-  ) {
-    final List<Widget> cards = [];
-    final int numCompleteTeams = waiting.length ~/ teamSize;
-    final int remainingPlayers = waiting.length % teamSize;
-    for (int teamIndex = 0; teamIndex < numCompleteTeams; teamIndex++) {
-      final int startIndex = teamIndex * teamSize;
-      for (int i = 0; i < teamSize; i++) {
-        final playerIndex = startIndex + i;
-        cards.add(
-          _buildIndividualPlayerCard(
-            player: waiting[playerIndex],
-            index: playerIndex,
-            isCompleteTeam: true,
-            isFirstPlayerInTeam: i == 0,
-            isLastPlayerInTeam: i == teamSize - 1,
-            teamBatch: teamIndex + 1,
-          ),
-        );
-      }
-    }
-    if (remainingPlayers > 0) {
-      final int startIndex = numCompleteTeams * teamSize;
-      for (int i = 0; i < remainingPlayers; i++) {
-        final playerIndex = startIndex + i;
-        cards.add(
-          _buildIndividualPlayerCard(
-            player: waiting[playerIndex],
-            index: playerIndex,
-            isCompleteTeam: false,
-            isFirstPlayerInTeam: true,
-            isLastPlayerInTeam: true,
-            teamBatch: 0,
-          ),
-        );
-      }
-    }
-    return cards;
-  }
-
-  Widget _buildIndividualPlayerCard({
-    required Map<String, dynamic> player,
-    required int index,
-    required bool isCompleteTeam,
-    required bool isFirstPlayerInTeam,
-    required bool isLastPlayerInTeam,
-    required int teamBatch,
-  }) {
-    const batchColors = [
-      AppColors.accentBlue,
-      AppColors.orangeStreak,
-      AppColors.goldAccent,
-      AppColors.success,
-    ];
-    final stats = BenchTimeCalculator.calculate(
-      playerId: _pid(player),
-      finishedMatches: _finishedMatches,
-      sessionStartTime: _sessionStartTime,
-    );
-    return WaitingPlayerCard(
-      key: ValueKey(_pid(player)),
-      player: player,
-      position: index + 1,
-      dragIndex: index,
-      benchStats: stats,
-      waitingSince: stats.waitingSince ?? DateTime.now(),
-      frame: resolvePlayerFrame(player),
-      batchColor:
-          isCompleteTeam ? batchColors[(teamBatch - 1) % batchColors.length] : null,
-      isFirstInBatch: isFirstPlayerInTeam,
-      isLastInBatch: isLastPlayerInTeam,
-      goalkeeperNote: _goalkeeperNote(player),
-      onTap: () => _showChegadaOptions(player),
+      onTapPlayer: _showChegadaOptions,
     );
   }
 
