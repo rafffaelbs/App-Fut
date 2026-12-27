@@ -36,6 +36,11 @@ import '../widgets/shared/player_name_text.dart';
 import '../widgets/shared/player_avatar_frame.dart';
 import '../utils/bench_time_calculator.dart';
 import 'draft_screen.dart';
+import 'match/arrival_dialogs.dart';
+import 'match/draw_options_dialog.dart';
+import 'match/goalkeeper_selection_dialog.dart';
+import 'match/in_game_options_sheet.dart';
+import 'match/match_summary_and_exit_dialogs.dart';
 
 class MatchScreen extends StatefulWidget {
   final String tournamentName;
@@ -674,62 +679,13 @@ class _MatchScreenState extends State<MatchScreen>
 
     _disbalanceWarned = true;
 
-    showDialog(
+    showTeamDisbalanceDialog(
       context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.headerBlue,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: const [
-            Icon(Icons.warning_amber_rounded, color: Colors.orangeAccent, size: 28),
-            SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                "Times Desbalanceados",
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
-              ),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              "A diferença de força entre os times é muito grande: ${diff.toStringAsFixed(1)} pontos (${rRed.toStringAsFixed(1)} vs ${rWhite.toStringAsFixed(1)}).",
-              style: const TextStyle(color: Colors.white70, fontSize: 14),
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              "Você gostaria de misturar os times para equilibrar a partida?",
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 15),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              onProceed?.call();
-            },
-            child: const Text("Não, manter assim", style: TextStyle(color: Colors.white54)),
-          ),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.amber,
-              foregroundColor: Colors.black,
-            ),
-            icon: const Icon(Icons.shuffle_rounded, size: 18),
-            label: const Text("Sim, misturar times", style: TextStyle(fontWeight: FontWeight.bold)),
-            onPressed: () {
-              Navigator.pop(ctx);
-              _rebalanceCurrentTeams();
-              onProceed?.call();
-            },
-          ),
-        ],
-      ),
+      diff: diff,
+      ratingRed: rRed,
+      ratingWhite: rWhite,
+      onRebalance: _rebalanceCurrentTeams,
+      onProceed: onProceed,
     );
   }
 
@@ -821,263 +777,73 @@ class _MatchScreenState extends State<MatchScreen>
 
     teammates.removeWhere((p) => _pid(p) == ev['playerId']);
 
-    showDialog(
+    showEditAssistDialog(
       context: context,
-      builder: (ctx) => SimpleDialog(
-        backgroundColor: AppColors.headerBlue,
-        title: const Text(
-          "Editar Assistência",
-          style: TextStyle(
-            color: AppColors.highlightBlue,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        children: [
-          SimpleDialogOption(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 24),
-            child: const Text(
-              "Jogada Individual (Remover Assist.)",
-              style: TextStyle(color: Colors.redAccent, fontSize: 16),
-            ),
-            onPressed: () {
-              Navigator.pop(ctx);
-              setState(() {
-                matchEvents[eventIndex]['assist'] = null;
-                matchEvents[eventIndex]['assistId'] = null;
-              });
-              _saveMatchState();
-              setSummaryState(() {});
-            },
-          ),
-          const Divider(color: Colors.white12),
-          ...teammates.map(
-            (teammate) => SimpleDialogOption(
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 24),
-              child: PlayerNameText(
-                name: teammate['name'].toString(),
-                nameEffect: teammate['name_effect']?.toString(),
-                style: const TextStyle(
-                  color: AppColors.textWhite,
-                  fontSize: 16,
-                ),
-              ),
-              onPressed: () {
-                Navigator.pop(ctx);
-                setState(() {
-                  matchEvents[eventIndex]['assist'] = teammate['name'];
-                  matchEvents[eventIndex]['assistId'] = _pid(teammate);
-                });
-                _saveMatchState();
-                setSummaryState(() {});
-              },
-            ),
-          ),
-          const Divider(color: Colors.white12),
-          SimpleDialogOption(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 24),
-            child: const Row(
-              children: [
-                Icon(
-                  Icons.sports_handball,
-                  color: AppColors.textWhite,
-                  size: 20,
-                ),
-                SizedBox(width: 8),
-                Text(
-                  "Goleiro",
-                  style: TextStyle(
-                    color: AppColors.textWhite,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            onPressed: () {
-              Navigator.pop(ctx);
-              _showGoalkeeperSelectionDialog(isRedTeam, (selectedGk) {
-                setState(() {
-                  matchEvents[eventIndex]['assist'] = selectedGk['name'];
-                  matchEvents[eventIndex]['assistId'] = _pid(selectedGk);
-                });
-                _saveMatchState();
-                setSummaryState(() {});
-              });
-            },
-          ),
-        ],
-      ),
+      teammates: teammates,
+      onClearAssist: () {
+        setState(() {
+          matchEvents[eventIndex]['assist'] = null;
+          matchEvents[eventIndex]['assistId'] = null;
+        });
+        _saveMatchState();
+        setSummaryState(() {});
+      },
+      onSelectTeammate: (teammate) {
+        setState(() {
+          matchEvents[eventIndex]['assist'] = teammate['name'];
+          matchEvents[eventIndex]['assistId'] = _pid(teammate);
+        });
+        _saveMatchState();
+        setSummaryState(() {});
+      },
+      onSelectGoalkeeper: () {
+        _showGoalkeeperSelectionDialog(isRedTeam, (selectedGk) {
+          setState(() {
+            matchEvents[eventIndex]['assist'] = selectedGk['name'];
+            matchEvents[eventIndex]['assistId'] = _pid(selectedGk);
+          });
+          _saveMatchState();
+          setSummaryState(() {});
+        });
+      },
     );
   }
 
   void _showMatchSummary() {
-    showDialog(
+    showMatchSummaryDialog(
       context: context,
-      barrierDismissible: false,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              backgroundColor: AppColors.deepBlue,
-              title: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    "Súmula",
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Text(
-                    "$scoreRed x $scoreWhite",
-                    style: const TextStyle(
-                      color: AppColors.accentBlue,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 20,
-                    ),
-                  ),
-                ],
-              ),
-              content: SizedBox(
-                width: double.maxFinite,
-                height: MediaQuery.of(context).size.height * 0.5,
-                child: matchEvents.isEmpty
-                    ? const Center(
-                        child: Text(
-                          "Nenhum evento registrado.",
-                          style: TextStyle(color: Colors.white54),
-                        ),
-                      )
-                    : ListView.builder(
-                        shrinkWrap: true,
-                        itemCount: matchEvents.length,
-                        itemBuilder: (c, i) {
-                          final ev = matchEvents[i];
-                          IconData icon = Icons.circle;
-                          Color iconColor = Colors.grey;
-                          if (ev['type'] == 'goal') {
-                            icon = Icons.sports_soccer;
-                            iconColor = Colors.greenAccent;
-                          } else if (ev['type'] == 'own_goal') {
-                            icon = Icons.error_outline;
-                            iconColor = Colors.redAccent;
-                          } else if (ev['type'] == 'yellow_card') {
-                            icon = Icons.style;
-                            iconColor = Colors.yellow;
-                          } else if (ev['type'] == 'red_card') {
-                            icon = Icons.style;
-                            iconColor = Colors.red;
-                          }
-
-                          return ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            dense: true,
-                            leading: Icon(icon, color: iconColor, size: 20),
-                            title: Text(
-                              "${ev['player']} (${ev['team']})",
-                              style: const TextStyle(color: Colors.white),
-                            ),
-                            subtitle: Text(
-                              ev['type'] == 'goal'
-                                  ? (ev['assist'] != null
-                                        ? "Assist: ${ev['assist']}"
-                                        : "Individual")
-                                  : "",
-                              style: const TextStyle(
-                                color: Colors.white54,
-                                fontSize: 12,
-                              ),
-                            ),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (ev['type'] == 'goal')
-                                  IconButton(
-                                    icon: const Icon(
-                                      Icons.edit,
-                                      color: Colors.amber,
-                                      size: 20,
-                                    ),
-                                    onPressed: () =>
-                                        _editAssistInSummary(i, setDialogState),
-                                  ),
-                                IconButton(
-                                  icon: const Icon(
-                                    Icons.delete_outline,
-                                    color: Colors.redAccent,
-                                    size: 20,
-                                  ),
-                                  onPressed: () {
-                                    setState(() {
-                                      var removed = matchEvents.removeAt(i);
-                                      bool isRed =
-                                          removed['team'] == 'Vermelho';
-                                      if (removed['type'] == 'goal') {
-                                        final pid =
-                                            removed['playerId']?.toString();
-                                        if (pid != null &&
-                                            _playerGoalAudioIndices
-                                                .containsKey(pid)) {
-                                          _playerGoalAudioIndices[pid] = max(
-                                              0,
-                                              (_playerGoalAudioIndices[pid] ??
-                                                      1) -
-                                                  1);
-                                        }
-                                        if (isRed)
-                                          scoreRed = max(0, scoreRed - 1);
-                                        else
-                                          scoreWhite = max(0, scoreWhite - 1);
-                                      } else if (removed['type'] ==
-                                          'own_goal') {
-                                        if (isRed)
-                                          scoreWhite = max(0, scoreWhite - 1);
-                                        else
-                                          scoreRed = max(0, scoreRed - 1);
-                                      }
-                                    });
-                                    _saveMatchState();
-                                    setDialogState(() {});
-                                  },
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text(
-                    "Voltar ao Jogo",
-                    style: TextStyle(color: Colors.white54),
-                  ),
-                ),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.green,
-                  ),
-                  onPressed: AppServices.instance.features.isReadOnly
-                      ? null
-                      : () {
-                          Navigator.pop(ctx);
-                          _finishMatch();
-                        },
-                  child: const Text(
-                    "Encerrar Partida",
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
-        );
+      getScoreRed: () => scoreRed,
+      getScoreWhite: () => scoreWhite,
+      matchEvents: matchEvents,
+      onEditAssist: _editAssistInSummary,
+      onDeleteEvent: (i) {
+        setState(() {
+          var removed = matchEvents.removeAt(i);
+          bool isRed = removed['team'] == 'Vermelho';
+          if (removed['type'] == 'goal') {
+            final pid = removed['playerId']?.toString();
+            if (pid != null && _playerGoalAudioIndices.containsKey(pid)) {
+              _playerGoalAudioIndices[pid] = max(
+                0,
+                (_playerGoalAudioIndices[pid] ?? 1) - 1,
+              );
+            }
+            if (isRed) {
+              scoreRed = max(0, scoreRed - 1);
+            } else {
+              scoreWhite = max(0, scoreWhite - 1);
+            }
+          } else if (removed['type'] == 'own_goal') {
+            if (isRed) {
+              scoreWhite = max(0, scoreWhite - 1);
+            } else {
+              scoreRed = max(0, scoreRed - 1);
+            }
+          }
+        });
+        _saveMatchState();
       },
+      onFinishMatch: _finishMatch,
     );
   }
 
@@ -1093,64 +859,12 @@ class _MatchScreenState extends State<MatchScreen>
   }
 
   void _showSorteioOptionsDialog() {
-    final int n = widget.totalPlayers * 2;
-    final int ativos = activePlayers(presentPlayers).length;
-    showDialog(
+    showSorteioOptionsDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.headerBlue,
-        title: const Text(
-          'Sorteio Nivelado',
-          style: TextStyle(color: Colors.white),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.people, color: Colors.orangeAccent),
-              title: const Text(
-                'Sortear todos os jogadores',
-                style: TextStyle(color: Colors.white),
-              ),
-              subtitle: Text(
-                ativos > n
-                    ? 'Sorteia $n entre os $ativos presentes (quem desistiu fica de fora) e monta times equilibrados pelo Overall'
-                    : 'Distribui os $ativos jogadores (sem os desistentes) em dois times equilibrados pelo Overall',
-                style: const TextStyle(color: Colors.white54, fontSize: 12),
-              ),
-              onTap: () {
-                Navigator.pop(ctx);
-                _sortearTeams(useAllPlayers: true);
-              },
-            ),
-            const Divider(color: Colors.white24),
-            ListTile(
-              leading: const Icon(Icons.filter_list, color: Colors.greenAccent),
-              title: Text(
-                'Sortear os $n primeiros',
-                style: const TextStyle(color: Colors.white),
-              ),
-              subtitle: Text(
-                'Apenas os $n primeiros da chegada serão sorteados (${widget.totalPlayers} por time)',
-                style: const TextStyle(color: Colors.white54, fontSize: 12),
-              ),
-              onTap: () {
-                Navigator.pop(ctx);
-                _sortearTeams(useAllPlayers: false);
-              },
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text(
-              'Cancelar',
-              style: TextStyle(color: Colors.white54),
-            ),
-          ),
-        ],
-      ),
+      totalPlayersPerTeam: widget.totalPlayers,
+      activePlayersCount: activePlayers(presentPlayers).length,
+      onDrawAll: () => _sortearTeams(useAllPlayers: true),
+      onDrawFirst: () => _sortearTeams(useAllPlayers: false),
     );
   }
 
@@ -1181,132 +895,25 @@ class _MatchScreenState extends State<MatchScreen>
   void _showSplitSuggestions(List<Map<String, dynamic>> pool) {
     final byId = {for (final p in pool) _pid(p): p};
     final balancePool = pool.map(_balancePlayer).toList();
-    List<SplitResult> suggestions = [];
 
-    void generate() {
-      suggestions = TeamBalancer.suggest(
-        balancePool,
-        count: 3,
-        tolerance: 1.0,
-        excludeKeys: _lastDrawKey == null ? <String>{} : {_lastDrawKey!},
-      );
-    }
+    List<SplitResult> generate() => TeamBalancer.suggest(
+          balancePool,
+          count: 3,
+          tolerance: 1.0,
+          excludeKeys: _lastDrawKey == null ? <String>{} : {_lastDrawKey!},
+        );
 
-    generate();
-    if (suggestions.isEmpty) return;
+    final initial = generate();
+    if (initial.isEmpty) return;
 
-    String firstNames(List<BalancePlayer> l) => l
-        .map((bp) {
-          final p = byId[bp.id]!;
-          final first = p['name'].toString().split(' ')[0];
-          return '$first ${bp.rating.round()}';
-        })
-        .join(' · ');
-
-    String quality(double diff) {
-      if (diff <= 1.0) return 'Super equilibrado';
-      if (diff <= 2.5) return 'Equilibrado';
-      return 'Mais ou menos';
-    }
-
-    showDialog(
+    showSplitSuggestionsDialog(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSt) => AlertDialog(
-          backgroundColor: AppColors.headerBlue,
-          title: const Text(
-            'Sugestões de times',
-            style: TextStyle(color: Colors.white),
-          ),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: ListView.builder(
-              shrinkWrap: true,
-              itemCount: suggestions.length,
-              itemBuilder: (c, i) {
-                final s = suggestions[i];
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: AppColors.deepBlue,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.white12),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Opção ${i + 1} · ${quality(s.diff)} (dif. ${s.diff.toStringAsFixed(1)})',
-                        style: const TextStyle(
-                          color: Colors.orangeAccent,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        '${_ls.dot} ${_ls.shortLabel} ${s.meanA.toStringAsFixed(1)}  (${s.eliteA} elite${s.eliteA == 1 ? '' : 's'})',
-                        style: TextStyle(
-                          color: _ls.accent,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
-                        ),
-                      ),
-                      Text(
-                        firstNames(s.a),
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 12,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        '${_rs.dot} ${_rs.shortLabel} ${s.meanB.toStringAsFixed(1)}  (${s.eliteB} elite${s.eliteB == 1 ? '' : 's'})',
-                        style: TextStyle(
-                          color: _rs.accent,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
-                        ),
-                      ),
-                      Text(
-                        firstNames(s.b),
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 12,
-                        ),
-                      ),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton(
-                          onPressed: () {
-                            Navigator.pop(ctx);
-                            _applySplit(s, byId);
-                          },
-                          child: const Text('Usar esta'),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text(
-                'Cancelar',
-                style: TextStyle(color: Colors.white54),
-              ),
-            ),
-            TextButton(
-              onPressed: () => setSt(generate),
-              child: const Text('Outras opções'),
-            ),
-          ],
-        ),
-      ),
+      initialSuggestions: initial,
+      byId: byId,
+      leftStyle: _ls,
+      rightStyle: _rs,
+      onRegenerate: generate,
+      onApply: (s) => _applySplit(s, byId),
     );
   }
 
@@ -1482,46 +1089,10 @@ class _MatchScreenState extends State<MatchScreen>
       _pid,
       excludedIds: _activeGkIds,
     ).where((p) => _pid(p) != otherGkId).toList();
-    if (waiting.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            "Não há outros jogadores disponíveis para selecionar como goleiro!",
-          ),
-        ),
-      );
-      return;
-    }
-    showDialog(
+    showGoalkeeperSelectionDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.headerBlue,
-        title: const Text(
-          "Selecione o Goleiro",
-          style: TextStyle(
-            color: Colors.orangeAccent,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: ListView.builder(
-            shrinkWrap: true,
-            itemCount: waiting.length,
-            itemBuilder: (c, i) => ListTile(
-              leading: const Icon(Icons.sports_handball, color: Colors.white54),
-              title: Text(
-                waiting[i]['name'],
-                style: const TextStyle(color: AppColors.textWhite),
-              ),
-              onTap: () {
-                Navigator.pop(ctx);
-                onSelected(waiting[i]);
-              },
-            ),
-          ),
-        ),
-      ),
+      waitingPlayers: waiting,
+      onSelected: onSelected,
     );
   }
 
@@ -1615,136 +1186,22 @@ class _MatchScreenState extends State<MatchScreen>
   }
 
   void _showSettingsDialog() {
-    showModalBottomSheet(
+    showMatchSettingsSheet(
       context: context,
-      backgroundColor: AppColors.deepBlue,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setModalState) => Wrap(
-          children: [
-            const Padding(
-              padding: EdgeInsets.all(16.0),
-              child: Text(
-                "Configurações da Partida",
-                style: TextStyle(
-                  color: Colors.white54,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            SwitchListTile(
-              activeColor: AppColors.accentBlue,
-              title: const Text(
-                "Campo tático ou lista",
-                style: TextStyle(color: Colors.white),
-              ),
-              subtitle: const Text(
-                "Ligado: campo tático com cards. Desligado: lista de jogadores",
-                style: TextStyle(color: Colors.white54, fontSize: 12),
-              ),
-              value: _showTacticalPitch,
-              onChanged: (val) async {
-                await _setShowTacticalPitch(val);
-                setModalState(() => _showTacticalPitch = val);
-              },
-            ),
-            SwitchListTile(
-              activeColor: AppColors.accentBlue,
-              title: const Text(
-                "Campo tático horizontal",
-                style: TextStyle(color: Colors.white),
-              ),
-              subtitle: const Text(
-                "Ligado: horizontal (padrão). Desligado: vertical",
-                style: TextStyle(color: Colors.white54, fontSize: 12),
-              ),
-              value: _pitchHorizontal,
-              onChanged: (val) async {
-                setState(() => _pitchHorizontal = val);
-                setModalState(() => _pitchHorizontal = val);
-                final prefs = await SharedPreferences.getInstance();
-                await prefs.setBool('pitch_horizontal', val);
-              },
-            ),
-            SwitchListTile(
-              activeColor: AppColors.accentBlue,
-              title: const Text(
-                "Usar cards no campo tático",
-                style: TextStyle(color: Colors.white),
-              ),
-              subtitle: Text(
-                AppServices.instance.features.useLocalizedCardLabels
-                    ? "Desligado: chips com foto (padrão). Ligado: cards com estatísticas"
-                    : "Desligado: chips com foto (padrão). Ligado: cards estilo FIFA",
-                style: const TextStyle(color: Colors.white54, fontSize: 12),
-              ),
-              value: !_pitchUseChips,
-              onChanged: (val) async {
-                setState(() => _pitchUseChips = !val);
-                setModalState(() => _pitchUseChips = !val);
-                final prefs = await SharedPreferences.getInstance();
-                await prefs.setBool('pitch_use_cards', val);
-                await prefs.setBool('pitch_use_chips', !val);
-              },
-            ),
-            SwitchListTile(
-              activeColor: AppColors.accentBlue,
-              title: const Text(
-                "Obrigatório ter goleiro para começar",
-                style: TextStyle(color: Colors.white),
-              ),
-              subtitle: const Text(
-                "Exige que ambos os times tenham goleiros definidos",
-                style: TextStyle(color: Colors.white54, fontSize: 12),
-              ),
-              value: _requireGk,
-              onChanged: (val) async {
-                setState(() => _requireGk = val);
-                setModalState(() => _requireGk = val);
-                final prefs = await SharedPreferences.getInstance();
-                await prefs.setBool('require_gk', val);
-              },
-            ),
-            SwitchListTile(
-              activeColor: AppColors.accentBlue,
-              title: const Text(
-                "Timer de proteção ao confirmar",
-                style: TextStyle(color: Colors.white),
-              ),
-              subtitle: const Text(
-                "Bloqueia o botão Confirmar por 3s após encerrar para evitar cliques sem ler",
-                style: TextStyle(color: Colors.white54, fontSize: 12),
-              ),
-              value: _confirmTimerEnabled,
-              onChanged: (val) async {
-                setState(() => _confirmTimerEnabled = val);
-                setModalState(() => _confirmTimerEnabled = val);
-                final prefs = await SharedPreferences.getInstance();
-                await prefs.setBool(kPrefConfirmTimerEnabled, val);
-              },
-            ),
-            SwitchListTile(
-              activeColor: AppColors.accentBlue,
-              title: const Text(
-                "Fila equilibrada",
-                style: TextStyle(color: Colors.white),
-              ),
-              subtitle: const Text(
-                "Pode deixar alguém da fila esperar 1 jogo a mais (entra garantido no seguinte) para os times ficarem mais parecidos. Desligado: fila na ordem pura",
-                style: TextStyle(color: Colors.white54, fontSize: 12),
-              ),
-              value: _queueBalanceEnabled,
-              onChanged: (val) async {
-                setState(() => _queueBalanceEnabled = val);
-                setModalState(() => _queueBalanceEnabled = val);
-                final prefs = await SharedPreferences.getInstance();
-                await prefs.setBool(kPrefQueueBalanceEnabled, val);
-              },
-            ),
-            const SizedBox(height: 20),
-          ],
-        ),
-      ),
+      showTacticalPitch: _showTacticalPitch,
+      pitchHorizontal: _pitchHorizontal,
+      pitchUseChips: _pitchUseChips,
+      requireGk: _requireGk,
+      confirmTimerEnabled: _confirmTimerEnabled,
+      queueBalanceEnabled: _queueBalanceEnabled,
+      onSetShowTacticalPitch: _setShowTacticalPitch,
+      onSetPitchHorizontal: (val) => setState(() => _pitchHorizontal = val),
+      onSetPitchUseChips: (val) => setState(() => _pitchUseChips = val),
+      onSetRequireGk: (val) => setState(() => _requireGk = val),
+      onSetConfirmTimerEnabled: (val) =>
+          setState(() => _confirmTimerEnabled = val),
+      onSetQueueBalanceEnabled: (val) =>
+          setState(() => _queueBalanceEnabled = val),
     );
   }
 
@@ -2696,59 +2153,15 @@ class _MatchScreenState extends State<MatchScreen>
   }
 
   void _showChegadaOptions(Map<String, dynamic> player) {
-    final bool desistiu = player['desistiu'] == true;
-    showModalBottomSheet(
+    showChegadaOptionsSheet(
       context: context,
-      backgroundColor: AppColors.deepBlue,
-      builder: (ctx) => Wrap(
-        children: desistiu
-            ? [
-                ListTile(
-                  leading: const Icon(Icons.undo, color: Colors.greenAccent),
-                  title: const Text(
-                    "Reativar (voltou a jogar)",
-                    style: TextStyle(color: Colors.greenAccent),
-                  ),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    _reactivatePlayer(player);
-                  },
-                ),
-              ]
-            : [
-                ListTile(
-                  leading: Icon(Icons.shield, color: _ls.accent),
-                  title: Text(
-                    "Add ${_ls.shortLabel}",
-                    style: TextStyle(color: AppColors.textWhite),
-                  ),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    _addToTeam(player, true);
-                  },
-                ),
-                ListTile(
-                  leading: Icon(Icons.shield, color: _rs.accent),
-                  title: Text(
-                    "Add ${_rs.shortLabel}",
-                    style: TextStyle(color: AppColors.textWhite),
-                  ),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    _addToTeam(player, false);
-                  },
-                ),
-                const Divider(color: Colors.white24),
-                ListTile(
-                  leading: const Icon(Icons.exit_to_app, color: Colors.red),
-                  title: const Text(
-                    "Desistiu (Remover)",
-                    style: TextStyle(color: Colors.red),
-                  ),
-                  onTap: () => _confirmGiveUp(player),
-                ),
-              ],
-      ),
+      player: player,
+      leftStyle: _ls,
+      rightStyle: _rs,
+      onReactivate: () => _reactivatePlayer(player),
+      onAddLeft: () => _addToTeam(player, true),
+      onAddRight: () => _addToTeam(player, false),
+      onGiveUp: () => _confirmGiveUp(player),
     );
   }
 
@@ -2814,75 +2227,17 @@ class _MatchScreenState extends State<MatchScreen>
   }
 
   void _showRemovePopup(Map<String, dynamic> player) {
-    showDialog(
+    showRemovePlayerDialog(
       context: context,
-      builder: (c) => AlertDialog(
-        backgroundColor: AppColors.headerBlue,
-        title: const Text(
-          "Remover?",
-          style: TextStyle(color: AppColors.textWhite),
-        ),
-        content: Text(
-          "Tirar ${player['name']} do time?",
-          style: const TextStyle(color: Colors.white70),
-        ),
-        actions: [
-          TextButton(
-            child: const Text(
-              "Cancelar",
-              style: TextStyle(color: Colors.white54),
-            ),
-            onPressed: () => Navigator.pop(c),
-          ),
-          TextButton(
-            child: const Text(
-              "Remover",
-              style: TextStyle(color: Colors.redAccent),
-            ),
-            onPressed: () {
-              _removePlayerFromMatch(player);
-              Navigator.pop(c);
-            },
-          ),
-        ],
-      ),
+      player: player,
+      onConfirmRemove: () => _removePlayerFromMatch(player),
     );
   }
 
   void _confirmGiveUp(Map<String, dynamic> player) {
-    showDialog(
+    showConfirmGiveUpDialog(
       context: context,
-      builder: (c) => AlertDialog(
-        backgroundColor: AppColors.headerBlue,
-        title: const Text(
-          "Desistência",
-          style: TextStyle(color: AppColors.textWhite),
-        ),
-        content: const Text(
-          "Ele sai dos times/fila, mas continua na lista (marcado como inativo). Confirmar?",
-          style: TextStyle(color: Colors.white70),
-        ),
-        actions: [
-          TextButton(
-            child: const Text(
-              "Cancelar",
-              style: TextStyle(color: Colors.white54),
-            ),
-            onPressed: () => Navigator.pop(c),
-          ),
-          TextButton(
-            child: const Text(
-              "Confirmar",
-              style: TextStyle(color: Colors.redAccent),
-            ),
-            onPressed: () {
-              _markAbsent(player);
-              Navigator.pop(c);
-              Navigator.pop(context);
-            },
-          ),
-        ],
-      ),
+      onConfirm: () => _markAbsent(player),
     );
   }
 
@@ -2947,204 +2302,28 @@ class _MatchScreenState extends State<MatchScreen>
     }
     if (allSavedPlayers.isEmpty) {
       if (!mounted) return;
-      showDialog(
-        context: context,
-        builder: (c) => AlertDialog(
-          backgroundColor: AppColors.headerBlue,
-          title: const Text(
-            "Nenhum Jogador Cadastrado",
-            style: TextStyle(color: Colors.redAccent),
-          ),
-          content: const Text(
-            "Você precisa cadastrar jogadores na tela 'Jogadores'.",
-            style: TextStyle(color: Colors.white70),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(c),
-              child: const Text("OK", style: TextStyle(color: Colors.white)),
-            ),
-          ],
-        ),
-      );
+      showNoRegisteredPlayersDialog(context);
       return;
     }
-    List<Map<String, dynamic>> tempSelected = [];
-    String searchQuery = '';
     if (!mounted) return;
 
-    showDialog(
+    showMultiSelectPlayersDialog(
       context: context,
-      builder: (c) => StatefulBuilder(
-        builder: (c, st) {
-          final available = allSavedPlayers
-              .where(
-                (p) =>
-                    !presentPlayers.any((present) => _pid(present) == _pid(p)),
-              )
-              .where(
-                (p) => p['name'].toString().toLowerCase().contains(
-                  searchQuery.toLowerCase(),
-                ),
-              )
-              .toList();
-          available.sort(
-            (a, b) => (a['name'] as String).toLowerCase().compareTo(
-              (b['name'] as String).toLowerCase(),
-            ),
-          );
-
-          return AlertDialog(
-            backgroundColor: AppColors.headerBlue,
-            title: const Text(
-              "Adicionar Jogadores",
-              style: TextStyle(color: AppColors.textWhite),
-            ),
-            contentPadding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            content: SizedBox(
-              width: double.maxFinite,
-              height: MediaQuery.of(context).size.height * 0.65,
-              child: Column(
-                children: [
-                  TextField(
-                    style: const TextStyle(color: Colors.white),
-                    decoration: InputDecoration(
-                      hintText: "Buscar nome...",
-                      hintStyle: const TextStyle(color: Colors.white30),
-                      prefixIcon: const Icon(
-                        Icons.search,
-                        color: Colors.white54,
-                      ),
-                      filled: true,
-                      fillColor: AppColors.deepBlue,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 0),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                    onChanged: (val) {
-                      st(() => searchQuery = val);
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  Expanded(
-                    child: available.isEmpty
-                        ? const Center(
-                            child: Text(
-                              "Nenhum jogador encontrado.",
-                              style: TextStyle(color: Colors.white54),
-                            ),
-                          )
-                        : ListView.builder(
-                            itemCount: available.length,
-                            itemBuilder: (c, i) => CheckboxListTile(
-                              activeColor: AppColors.accentBlue,
-                              checkColor: AppColors.textWhite,
-                              contentPadding: EdgeInsets.zero,
-                              title: Text(
-                                available[i]['name'],
-                                style: const TextStyle(
-                                  color: AppColors.textWhite,
-                                ),
-                              ),
-                              value: tempSelected.contains(available[i]),
-                              onChanged: (v) => st(
-                                () => v!
-                                    ? tempSelected.add(available[i])
-                                    : tempSelected.remove(available[i]),
-                              ),
-                            ),
-                          ),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(c),
-                child: const Text(
-                  "Cancelar",
-                  style: TextStyle(color: Colors.redAccent),
-                ),
-              ),
-              TextButton(
-                onPressed: () {
-                  _addPlayersToArrivalList(tempSelected);
-                  Navigator.pop(c);
-                },
-                child: const Text(
-                  "OK",
-                  style: TextStyle(
-                    color: AppColors.accentBlue,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
-      ),
+      allSavedPlayers: allSavedPlayers,
+      presentPlayers: presentPlayers,
+      pidOf: _pid,
+      onConfirm: _addPlayersToArrivalList,
     );
   }
 
   void _showActionSheet() {
-    showModalBottomSheet(
+    showMatchActionSheet(
       context: context,
-      backgroundColor: AppColors.headerBlue,
-      builder: (c) => Wrap(
-        children: [
-          ListTile(
-            leading: const Icon(Icons.person_add, color: Colors.greenAccent),
-            title: const Text(
-              'Adicionar',
-              style: TextStyle(color: AppColors.textWhite),
-            ),
-            onTap: () {
-              Navigator.pop(c);
-              _showMultiSelectDialog();
-            },
-          ),
-          if (!isDraftMode)
-            ListTile(
-              leading: const Icon(Icons.balance, color: Colors.orangeAccent),
-              title: const Text(
-                'Sorteio Nivelado',
-                style: TextStyle(color: AppColors.textWhite),
-              ),
-              onTap: () {
-                Navigator.pop(c);
-                _showSorteioOptionsDialog();
-              },
-            ),
-          if (isDraftMode)
-            ListTile(
-              leading: const Icon(
-                Icons.sports_soccer,
-                color: Colors.orangeAccent,
-              ),
-              title: const Text(
-                'Draft — Escolher Times',
-                style: TextStyle(color: AppColors.textWhite),
-              ),
-              onTap: () {
-                Navigator.pop(c);
-                _iniciarTimesDraft();
-              },
-            ),
-          ListTile(
-            leading: const Icon(Icons.delete_forever, color: Colors.redAccent),
-            title: const Text(
-              'Limpar Tudo',
-              style: TextStyle(color: AppColors.textWhite),
-            ),
-            onTap: () {
-              Navigator.pop(c);
-              _clearList();
-            },
-          ),
-        ],
-      ),
+      isDraftMode: isDraftMode,
+      onAddPlayers: _showMultiSelectDialog,
+      onSorteio: _showSorteioOptionsDialog,
+      onDraft: _iniciarTimesDraft,
+      onClearList: _clearList,
     );
   }
 
@@ -3155,62 +2334,17 @@ class _MatchScreenState extends State<MatchScreen>
     String? assist,
     String? assistId,
   }) {
-    String actionText = "";
-    if (type == 'goal') {
-      actionText =
-          "⚽ GOL: ${player['name']}\n" +
-          (assist != null ? "🤝 ASSIST: $assist" : "🏃‍♂️ (Jogada Individual)");
-    } else if (type == 'own_goal') {
-      actionText = "❌ GOL CONTRA: ${player['name']}";
-    } else if (type == 'yellow_card') {
-      actionText = "🟨 CARTÃO AMARELO: ${player['name']}";
-    } else if (type == 'red_card') {
-      actionText = "🟥 CARTÃO VERMELHO: ${player['name']}";
-    }
-
-    showDialog(
+    showConfirmEventDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.headerBlue,
-        title: const Text(
-          "Confirmar Evento?",
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-        content: Text(
-          actionText,
-          style: const TextStyle(color: Colors.white70, fontSize: 16),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text(
-              "Cancelar",
-              style: TextStyle(color: Colors.redAccent),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.accentBlue,
-            ),
-            onPressed: () {
-              Navigator.pop(ctx);
-              _registerEvent(
-                type,
-                player,
-                isRedTeam,
-                assist: assist,
-                assistId: assistId,
-              );
-            },
-            child: const Text(
-              "Lançar",
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-        ],
+      type: type,
+      player: player,
+      assist: assist,
+      onConfirm: () => _registerEvent(
+        type,
+        player,
+        isRedTeam,
+        assist: assist,
+        assistId: assistId,
       ),
     );
   }
@@ -3398,85 +2532,28 @@ class _MatchScreenState extends State<MatchScreen>
         teamRed.any((p) => _pid(p) == _pid(player)) ||
         teamWhite.any((p) => _pid(p) == _pid(player));
 
-    Widget chip(
-      IconData icon,
-      Color color,
-      String label,
-      VoidCallback onTap, {
-      required BuildContext ctx,
-    }) {
-      return ActionChip(
-        backgroundColor: AppColors.surfaceSubtle,
-        side: const BorderSide(color: AppColors.borderSubtle),
-        avatar: Icon(icon, color: color, size: 18),
-        label: Text(
-          label,
-          style: const TextStyle(color: AppColors.textPrimary, fontSize: 12),
-        ),
-        onPressed: () {
-          Navigator.pop(ctx);
-          onTap();
-        },
-      );
-    }
-
-    showModalBottomSheet(
+    showInGameOptionsSheet(
       context: context,
-      backgroundColor: AppColors.surfaceElevated,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                "${player['name']}",
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  chip(Icons.sports_soccer, AppColors.success, 'Gol',
-                      () => _handleGoal(player, isRedTeam), ctx: ctx),
-                  chip(Icons.error_outline, AppColors.danger, 'Gol contra',
-                      () => _confirmEventDialog("own_goal", player, isRedTeam),
-                      ctx: ctx),
-                  chip(Icons.style, AppColors.yellowWarning, 'Amarelo',
-                      () => _confirmEventDialog("yellow_card", player, isRedTeam),
-                      ctx: ctx),
-                  chip(Icons.style, AppColors.danger, 'Vermelho',
-                      () => _confirmEventDialog("red_card", player, isRedTeam),
-                      ctx: ctx),
-                  if (isGk)
-                    chip(Icons.swap_horiz_rounded, AppColors.orangeStreak,
-                        'Trocar goleiro', () {
-                      _showGoalkeeperSelectionDialog(isRedTeam, (selectedGk) {
-                        setState(() {
-                          if (isRedTeam) {
-                            activeGkRed = selectedGk;
-                          } else {
-                            activeGkWhite = selectedGk;
-                          }
-                        });
-                        _saveMatchState();
-                      });
-                    }, ctx: ctx),
-                  if (isLinePlayer)
-                    chip(Icons.sync_alt, AppColors.textMuted, 'Substituir',
-                        () => _showRemovePopup(player), ctx: ctx),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
+      player: player,
+      isGk: isGk,
+      isLinePlayer: isLinePlayer,
+      onGoal: () => _handleGoal(player, isRedTeam),
+      onOwnGoal: () => _confirmEventDialog("own_goal", player, isRedTeam),
+      onYellowCard: () => _confirmEventDialog("yellow_card", player, isRedTeam),
+      onRedCard: () => _confirmEventDialog("red_card", player, isRedTeam),
+      onSwapGoalkeeper: () {
+        _showGoalkeeperSelectionDialog(isRedTeam, (selectedGk) {
+          setState(() {
+            if (isRedTeam) {
+              activeGkRed = selectedGk;
+            } else {
+              activeGkWhite = selectedGk;
+            }
+          });
+          _saveMatchState();
+        });
+      },
+      onSubstitute: () => _showRemovePopup(player),
     );
   }
 
@@ -3847,282 +2924,10 @@ class _MatchScreenState extends State<MatchScreen>
   }
 
   void _showPendingSyncDialog() {
-    showDialog(
+    showPendingSyncDialog(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          backgroundColor: AppColors.headerBlue,
-          title: const Text("Sincronização",
-              style: TextStyle(color: AppColors.textWhite)),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: SingleChildScrollView(
-              child: ValueListenableBuilder<int>(
-                valueListenable: AppServices.instance.outbox.pending,
-                builder: (context, count, _) => ValueListenableBuilder<int>(
-                  valueListenable: AppServices.instance.outbox.failed,
-                  builder: (context, failedCount, _) =>
-                      ValueListenableBuilder<String?>(
-                    valueListenable: AppServices.instance.outbox.lastError,
-                    builder: (context, err, _) => Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (count == 0 && failedCount == 0)
-                          const Text(
-                            "Tudo sincronizado.",
-                            style: TextStyle(color: Colors.white70),
-                          )
-                        else if (count > 0)
-                          Text(
-                            "$count partida(s) aguardando envio ao servidor."
-                            "${err != null ? '\n\nÚltimo erro: $err' : ''}",
-                            style: const TextStyle(color: Colors.white70),
-                          )
-                        else
-                          const Text(
-                            "Nenhuma partida aguardando envio regular.",
-                            style: TextStyle(color: Colors.white70),
-                          ),
-                        if (failedCount > 0) ...[
-                          const SizedBox(height: 16),
-                          const Divider(color: AppColors.borderSubtle),
-                          const SizedBox(height: 8),
-                          const Row(
-                            children: [
-                              Icon(Icons.warning_amber_rounded,
-                                  color: AppColors.danger, size: 20),
-                              SizedBox(width: 8),
-                              Text(
-                                "Partidas com problema",
-                                style: TextStyle(
-                                  color: AppColors.textWhite,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 15,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          FutureBuilder<List<Map<String, dynamic>>>(
-                            future: AppServices.instance.outbox.failedJobs(),
-                            builder: (context, snapshot) {
-                              final failedList = snapshot.data ?? [];
-                              if (failedList.isEmpty) {
-                                return const SizedBox.shrink();
-                              }
-                              return Column(
-                                children: [
-                                  for (final job in failedList)
-                                    _buildFailedMatchCard(
-                                      ctx,
-                                      job,
-                                      () {
-                                        if (ctx.mounted) {
-                                          setDialogState(() {});
-                                        }
-                                      },
-                                    ),
-                                ],
-                              );
-                            },
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => AppServices.instance.outbox.flush(),
-              child: const Text("Tentar agora"),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text("Fechar"),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  String _formatFailedMatchScoreAndDate(Map<String, dynamic> job) {
-    final match = job['match'] as Map<String, dynamic>? ?? {};
-    final scoreRed = match['score_red'] ?? 0;
-    final scoreWhite = match['score_white'] ?? 0;
-    final playedAtStr = match['played_at']?.toString();
-    String dateFormatted = '';
-    if (playedAtStr != null) {
-      final dt = DateTime.tryParse(playedAtStr)?.toLocal();
-      if (dt != null) {
-        final day = dt.day.toString().padLeft(2, '0');
-        final month = dt.month.toString().padLeft(2, '0');
-        final hour = dt.hour.toString().padLeft(2, '0');
-        final minute = dt.minute.toString().padLeft(2, '0');
-        dateFormatted = '$day/$month às $hour:$minute - ';
-      }
-    }
-    return '$dateFormatted${_ls.shortLabel} $scoreRed x $scoreWhite ${_rs.shortLabel}';
-  }
-
-  String _formatOutboxErrorMessage(String? code, String? rawMsg) {
-    switch (code) {
-      case '23503':
-        return 'Um jogador desta partida não existe mais no grupo';
-      case '23502':
-        return 'Dados obrigatórios da partida estão ausentes no servidor';
-      case '23514':
-        return 'Os dados da partida violam uma restrição do banco de dados';
-      case '22P02':
-        return 'Formato de identificador ou dado inválido';
-      default:
-        if (rawMsg != null && rawMsg.trim().isNotEmpty) {
-          return rawMsg;
-        }
-        return 'Erro permanente ao processar a partida';
-    }
-  }
-
-  Widget _buildFailedMatchCard(
-    BuildContext ctx,
-    Map<String, dynamic> job,
-    VoidCallback onUpdated,
-  ) {
-    final matchId = job['match_id']?.toString() ?? '';
-    final scoreAndDate = _formatFailedMatchScoreAndDate(job);
-    final errorReason = _formatOutboxErrorMessage(
-      job['error_code']?.toString(),
-      job['error_message']?.toString(),
-    );
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceSubtle,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.borderSubtle),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            scoreAndDate,
-            style: const TextStyle(
-              color: AppColors.textWhite,
-              fontWeight: FontWeight.w600,
-              fontSize: 14,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            errorReason,
-            style: const TextStyle(
-              color: AppColors.danger,
-              fontSize: 12,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: [
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.textPrimary,
-                  side: const BorderSide(color: AppColors.borderSubtle),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  visualDensity: VisualDensity.compact,
-                ),
-                icon: const Icon(Icons.copy, size: 14),
-                label:
-                    const Text("Copiar dados", style: TextStyle(fontSize: 12)),
-                onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: jsonEncode(job)));
-                  if (ctx.mounted) {
-                    ScaffoldMessenger.of(ctx).showSnackBar(
-                      const SnackBar(
-                        content: Text("Dados da partida copiados com sucesso!"),
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                  }
-                },
-              ),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.highlightBlue,
-                  side: const BorderSide(color: AppColors.borderSubtle),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  visualDensity: VisualDensity.compact,
-                ),
-                icon: const Icon(Icons.refresh, size: 14),
-                label:
-                    const Text("Tentar de novo", style: TextStyle(fontSize: 12)),
-                onPressed: () async {
-                  await AppServices.instance.outbox.retryFailed(matchId);
-                  if (ctx.mounted) {
-                    onUpdated();
-                  }
-                },
-              ),
-              TextButton.icon(
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.danger,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  visualDensity: VisualDensity.compact,
-                ),
-                icon: const Icon(Icons.delete_outline, size: 14),
-                label:
-                    const Text("Descartar", style: TextStyle(fontSize: 12)),
-                onPressed: () async {
-                  final confirmed = await showDialog<bool>(
-                    context: ctx,
-                    builder: (confirmCtx) => AlertDialog(
-                      backgroundColor: AppColors.headerBlue,
-                      title: const Text(
-                        "Descartar partida?",
-                        style: TextStyle(color: AppColors.textWhite),
-                      ),
-                      content: const Text(
-                        "Esta partida será removida deste aparelho e não será enviada ao servidor. "
-                        "Você pode copiar os dados antes de descartar para não perder as informações.\n\n"
-                        "Deseja realmente descartar esta partida?",
-                        style: TextStyle(color: Colors.white70),
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(confirmCtx, false),
-                          child: const Text("Cancelar",
-                              style: TextStyle(color: Colors.white54)),
-                        ),
-                        TextButton(
-                          onPressed: () => Navigator.pop(confirmCtx, true),
-                          child: const Text("Descartar",
-                              style: TextStyle(color: AppColors.danger)),
-                        ),
-                      ],
-                    ),
-                  );
-                  if (confirmed == true) {
-                    await AppServices.instance.outbox.discardFailed(matchId);
-                    if (ctx.mounted) {
-                      onUpdated();
-                    }
-                  }
-                },
-              ),
-            ],
-          ),
-        ],
-      ),
+      leftStyle: _ls,
+      rightStyle: _rs,
     );
   }
 
@@ -4203,39 +3008,12 @@ class _MatchScreenState extends State<MatchScreen>
   }
 
   void _showChooseWinnerForSplitDialog() {
-    showDialog(
+    showChooseWinnerForSplitDialog(
       context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.headerBlue,
-        title: const Text(
-          "Dividir qual time?",
-          style: TextStyle(color: Colors.white),
-        ),
-        content: const Text(
-          "Empate: escolha o time que vai ser dividido.",
-          style: TextStyle(color: Colors.white70),
-        ),
-        actions: [
-          TextButton(
-            child: Text(
-              _ls.shortLabel,
-              style: TextStyle(color: _ls.accent),
-            ),
-            onPressed: () {
-              Navigator.pop(ctx);
-              _splitWinner(List.from(teamRed), List.from(teamWhite));
-            },
-          ),
-          TextButton(
-            child: Text(_rs.shortLabel, style: TextStyle(color: _rs.accent)),
-            onPressed: () {
-              Navigator.pop(ctx);
-              _splitWinner(List.from(teamWhite), List.from(teamRed));
-            },
-          ),
-        ],
-      ),
+      leftStyle: _ls,
+      rightStyle: _rs,
+      onChooseLeft: () => _splitWinner(List.from(teamRed), List.from(teamWhite)),
+      onChooseRight: () => _splitWinner(List.from(teamWhite), List.from(teamRed)),
     );
   }
 
@@ -4309,50 +3087,12 @@ class _MatchScreenState extends State<MatchScreen>
     List<Map<String, dynamic>> leavers,
     List<Map<String, dynamic>> entering,
   ) {
-    showDialog(
+    showLeaversPopupDialog(
       context: context,
-      barrierDismissible: false,
-      builder: (ctx) => PopScope(
-        canPop: false,
-        child: AlertDialog(
-          backgroundColor: AppColors.deepBlue,
-          title: const Text(
-            "Saindo de Campo",
-            style: TextStyle(color: Colors.redAccent),
-          ),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: ListView.builder(
-              shrinkWrap: true,
-              itemCount: leavers.length,
-              itemBuilder: (c, i) => ListTile(
-                dense: true,
-                leading: const Icon(
-                  Icons.arrow_downward,
-                  color: Colors.redAccent,
-                ),
-                title: Text(
-                  leavers[i]['name'],
-                  style: const TextStyle(color: Colors.redAccent, fontSize: 16),
-                ),
-              ),
-            ),
-          ),
-          actions: [
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.white24),
-              onPressed: () {
-                Navigator.pop(ctx);
-                if (entering.isNotEmpty) _showEnteringPlayersPopup(entering);
-              },
-              child: const Text(
-                "Ver Quem Entrou >>",
-                style: TextStyle(color: Colors.white),
-              ),
-            ),
-          ],
-        ),
-      ),
+      leavers: leavers,
+      onShowEntering: () {
+        if (entering.isNotEmpty) _showEnteringPlayersPopup(entering);
+      },
     );
   }
 
@@ -4375,52 +3115,10 @@ class _MatchScreenState extends State<MatchScreen>
   }
 
   void _showEnteringPlayersPopup(List<Map<String, dynamic>> entering) {
-    if (entering.isEmpty) return;
-    showDialog(
+    showEnteringPlayersPopupDialog(
       context: context,
-      barrierDismissible: false,
-      builder: (ctx) => PopScope(
-        canPop: false,
-        child: AlertDialog(
-          backgroundColor: AppColors.deepBlue,
-          title: const Text(
-            "Entrando em Campo",
-            style: TextStyle(color: Colors.greenAccent),
-          ),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: ListView.builder(
-              shrinkWrap: true,
-              itemCount: entering.length,
-              itemBuilder: (c, i) => ListTile(
-                dense: true,
-                leading: const Icon(
-                  Icons.arrow_upward,
-                  color: Colors.greenAccent,
-                ),
-                title: Text(
-                  entering[i]['name'],
-                  style: const TextStyle(
-                    color: Colors.greenAccent,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          actions: [
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
-              onPressed: () {
-                Navigator.pop(ctx);
-                _checkAndWarnTeamDisbalance();
-              },
-              child: const Text("OK", style: TextStyle(color: Colors.white)),
-            ),
-          ],
-        ),
-      ),
+      entering: entering,
+      onOk: _checkAndWarnTeamDisbalance,
     );
   }
 }
