@@ -7,6 +7,7 @@ import '../models/player_model.dart';
 import '../utils/stats_calculator.dart';
 import '../utils/rating_calculator.dart';
 import '../utils/overall_calculator.dart';
+import 'offline_cooldown.dart';
 
 enum BootstrapStatus { idle, loading, ready, offline }
 
@@ -149,18 +150,19 @@ class GroupBootstrap {
     status.value = BootstrapStatus.loading;
     try {
       final svc = AppServices.instance;
-      final players = await svc.players.getPlayersByGroup(groupId);
+      // Em paralelo: elenco, peladas e histórico do grupo.
+      final results = await Future.wait<dynamic>([
+        svc.players.getPlayersByGroup(groupId),
+        _swallow(svc.sessions.getSessionsByGroup(groupId)),
+        getAllGroupMatches(groupId),
+      ]);
+
+      final players = results[0] as List<PlayerModel>;
       if (players.isEmpty) {
         status.value = BootstrapStatus.offline;
         return false;
       }
-
-      // Em paralelo: peladas (já cacheia cada uma) e histórico do grupo.
-      final results = await Future.wait<dynamic>([
-        _swallow(svc.sessions.getSessionsByGroup(groupId)),
-        getAllGroupMatches(groupId),
-      ]);
-      final history = results[1] as List<dynamic>;
+      final history = results[2] as List<dynamic>;
 
       // Conta pesada fora da thread da UI (no web roda inline).
       final Map<String, double> notas =
@@ -178,6 +180,11 @@ class GroupBootstrap {
         await prefs.setString('players_$groupId', jsonEncode(list));
         await prefs.setString(
             'ratings_snapshot_at_$groupId', DateTime.now().toIso8601String());
+      }
+
+      if (OfflineCooldown.isOffline) {
+        status.value = BootstrapStatus.offline;
+        return false;
       }
 
       _lastRun[groupId] = DateTime.now();

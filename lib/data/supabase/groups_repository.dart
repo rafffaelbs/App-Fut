@@ -10,6 +10,7 @@ import '../../models/player_model.dart';
 import '../../models/group_member_model.dart';
 import '../../domain/services/permission_service.dart';
 import '../../domain/repositories/groups_repository.dart';
+import '../../services/offline_cooldown.dart';
 
 /// Monta o payload para inserção da temporada padrão ao criar um novo grupo.
 Map<String, dynamic> buildDefaultSeasonPayload(String groupId) {
@@ -153,6 +154,14 @@ class SupabaseGroupsRepository implements GroupsRepository {
 
     final cacheKey = 'groups:my:$currentUserId';
 
+    if (OfflineCooldown.isOffline) {
+      final cached = await _cache.read(cacheKey);
+      if (cached != null) {
+        _lastLoadFromCache = true;
+        return cached.asMapList().map(GroupModel.fromMap).toList();
+      }
+    }
+
     try {
       final List<GroupModel> result;
       if (_remoteFetcher != null) {
@@ -161,10 +170,12 @@ class SupabaseGroupsRepository implements GroupsRepository {
         result = await _fetchRemoteGroups(currentUserId);
       }
 
+      OfflineCooldown.markOnline();
       _lastLoadFromCache = false;
       await _cache.write(cacheKey, result.map(_groupToMap).toList());
       return result;
     } catch (e) {
+      OfflineCooldown.recordError(e);
       final cached = await _cache.read(cacheKey);
       if (cached != null) {
         _lastLoadFromCache = true;

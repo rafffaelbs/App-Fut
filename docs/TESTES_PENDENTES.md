@@ -80,3 +80,9 @@ Vale para os dois apps.
 1. Testes manuais de C1 + D1 (modo avião), depois S1b e D2/D3/D4/D5.
 2. Se tudo estiver bem, rodar `flutter test` e `flutter analyze` e registrar os números em `docs/TASKS.md`.
 3. Depois: C5, F2-t*, S1a.
+
+## FP5 — Abertura mais rápida do app pessoal (`fix/startup-speed`, versão `1.2.0+7`)
+
+- [ ] Abrir o app pessoal **com internet**: conferir grupos, painel inicial, ranking e uma partida; confirmar abertura mais rápida (~4,4 s medido no `DashboardStore`, ante 21,7 s).
+- [ ] Fechar por completo, ligar **modo avião** e abrir de novo: conferir que grupos, painel e peladas abrem rápido pelo cache (sem esperar ~7 s em cada etapa).
+- [ ] Finalizar uma partida em modo avião, conferir selo de pendentes, religar a rede e confirmar envio **uma só vez** (sem duplicar).

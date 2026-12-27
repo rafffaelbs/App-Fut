@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:app_do_fut/data/supabase/cached_permission_service.dart';
 import 'package:app_do_fut/domain/services/permission_service.dart';
+import 'package:app_do_fut/services/offline_cooldown.dart';
 
 class FakeInner implements PermissionService {
   bool online = true;
@@ -29,6 +30,7 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    OfflineCooldown.reset();
     inner = FakeInner();
     userId = 'user-1';
     service = CachedPermissionService(inner, currentUserId: () => userId);
@@ -91,5 +93,13 @@ void main() {
     await service.isAdmin('g1');
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getKeys(), {'admin_cache_v1:user-1:g1'});
+  });
+
+  test('com OfflineCooldown ativo, devolve cache sem chamar o servidor', () async {
+    await service.isAdmin('g1'); // grava true
+    OfflineCooldown.markOffline();
+    inner.online = false;
+    inner.admin = false;
+    expect(await service.isAdmin('g1'), isTrue);
   });
 }

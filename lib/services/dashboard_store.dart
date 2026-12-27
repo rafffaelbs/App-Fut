@@ -3,6 +3,7 @@ import 'package:app_do_fut/app/app_services.dart';
 import 'package:app_do_fut/models/milestone_update.dart';
 import 'package:app_do_fut/models/player_model.dart';
 import 'package:app_do_fut/models/season_model.dart';
+import 'package:app_do_fut/models/session_model.dart';
 import 'package:app_do_fut/services/group_bootstrap.dart';
 import 'package:app_do_fut/utils/dashboard_highlights.dart';
 import 'package:app_do_fut/utils/group_milestones_calculator.dart';
@@ -96,19 +97,34 @@ class DashboardStore {
     status.value = DashboardStatus.loading;
     try {
       // Espera a carga inicial do grupo (dedupe: reaproveita a que já roda).
-      await GroupBootstrap.instance.prefetch(groupId);
+      final online = await GroupBootstrap.instance.prefetch(groupId);
       final svc = AppServices.instance;
-      final history = await getAllGroupMatches(groupId);
-      final sessions = await svc.sessions.getSessionsByGroup(groupId);
-      final players = await svc.players.getPlayersByGroup(groupId);
+
+      // Em paralelo: histórico, peladas, jogadores e temporada atual (independentes).
+      // Se o prefetch já voltou em modo offline, pula a temporada (sem cache).
+      Future<SeasonModel?> loadSeason() async {
+        if (!online) return null;
+        try {
+          return await svc.seasons.getCurrentSeason(groupId);
+        } catch (_) {
+          return null;
+        }
+      }
+
+      final fetched = await Future.wait<dynamic>([
+        getAllGroupMatches(groupId),
+        svc.sessions.getSessionsByGroup(groupId),
+        svc.players.getPlayersByGroup(groupId),
+        loadSeason(),
+      ]);
+
+      final history = fetched[0] as List<dynamic>;
+      final sessions = fetched[1] as List<SessionModel>;
+      final players = fetched[2] as List<PlayerModel>;
+      final currentSeason = fetched[3] as SeasonModel?;
 
       final cur = monthKeyOf(DateTime.now());
       final prev = previousMonthKey(cur);
-
-      SeasonModel? currentSeason;
-      try {
-        currentSeason = await svc.seasons.getCurrentSeason(groupId);
-      } catch (_) {}
 
       final milestones = computeGroupMilestones(
         allHistory: history,
