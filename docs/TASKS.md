@@ -52,7 +52,7 @@ Status: ✅ feito · 🔄 em andamento · ⏳ pendente · ⏸️ adiada · ❌ c
 | T6 | Tabela de token + funções SQL (`group_share_tokens`) | 2 | ✅ | Claude (SQL) + Enzo | nenhuma | sem branch | 2026-11-04 |
 | T6b | Repositórios via token e `bootstrap_web` | 2 | ✅ | AG (revisão Claude) | T5, T6 | `feat/web-token-repos` | 2026-11-14 |
 | T7 | Build e deploy no Cloudflare Pages | 2 | ✅ (teste no iPhone F2-t1 feito, segundo o Obsidian) | AG + Enzo | T6b | `feat/web-deploy` | 2026-11-14 |
-| T6c | Tela do admin no app: ver, copiar, girar e desativar o link | 2 | ⏸️ adiada (backlog) | AG (revisão Claude) | F2-t4 (passo 5 de `F2_T6_testes.md`) | `feat/share-link-admin` | — |
+| T6c | Tela do admin no app: ver, copiar, girar e desativar o link | 2 | ⏸️ adiada (backlog) | AG (revisão Claude) | F2-t4 (passo 5) | `feat/share-link-admin` | — |
 | E1.0 | Levantamento e ideias do dashboard | 2 | ✅ | Claude Code | nenhuma | sem branch | 2026-11-15 |
 | E1a | Aba "Peladas" na carta do jogador | 2 | ✅ | AG | E1.0 | `feat/player-recent-sessions` | 2026-11-15 (commit `b2ea3fa`) |
 | E1b | Dashboard "Início" (site e app, DUVIDAS #44) | 2 | ✅ | AG | E1a | `feat/web-dashboard` | 2026-11-15 (commit `b2ea3fa`) |
@@ -62,7 +62,7 @@ Status: ✅ feito · 🔄 em andamento · ⏳ pendente · ⏸️ adiada · ❌ c
 | F2-t1 | Teste no iPhone: "Adicionar à Tela de Início" abre o site (não "Link inválido") | 2 | ✅ (segundo o Obsidian, 24/12) | Enzo (com um amigo) | T7 | — | — |
 | F2-t2 | Teste do erro de conexão no site publicado (bloquear `*supabase.co*` → "Tentar de novo") | 2 | ❌ cancelada (segundo o Obsidian, 24/12) | Enzo | T7 | — | — |
 | F2-t3 | Conferir que `_redirects` não expõe o token (`curl .../_redirects`) | 2 | ✅ (segundo o Obsidian, 24/12) | Enzo | T7 | — | — |
-| F2-t4 | Passo 5 de `docs/F2_T6_testes.md` (testes do admin das funções de token) | 2 | ⏳ | Enzo | T6 | — | — |
+| F2-t4 | Passo 5 (testes do admin das funções de token; roteiro removido em 27/12) | 2 | ✅ 26/12 | Enzo | T6 | — | — |
 | F2-t5 | Decidir se gira o token antes de divulgar o link (atualizar secret `FUT_TOKEN` e rodar o workflow) | 2 | ✅ (segundo o Obsidian, 24/12) | Enzo | T7 | — | — |
 | T7b | Aposentar o site antigo (envio `sync_data`, `my_sync_code`; lista em ARCHITECTURE §14) | 2 | ⏳ **liberada em 24/12/2026** (o Enzo não usa mais o site antigo; thread própria; exige teste de modo avião) | AG + Enzo | E1 e site novo em uso pelos amigos; revisão e teste de modo avião | `chore/remove-old-site` | — |
 | S1b | `createGhostPlayer` sem RETURNING e fim do plano B sem filtro | S1 | ✅ na `main` (commit `85cabd0`); checklist manual 1-4 e 9 feito em 13/12/2026 (grupo novo vazio não testado, DUVIDAS #54) | AG | nenhuma | `fix/ghost-player-insert` (já mesclada; branch removida) | 2026-12-13 |
@@ -127,5 +127,5 @@ Status: ✅ feito · 🔄 em andamento · ⏳ pendente · ⏸️ adiada · ❌ c
 
 - [x] `ARCHITECTURE.md` regra 5 com as exceções aditivas (T6 e S1); seção 7 (link `#/g/<token>`, Cloudflare Pages, web sem `match_screen`); B6 e §11 com "exceto o Fut do INF"; status do topo com a contagem real (322, não 217/222/320).
 - [x] `DUVIDAS.md` #19 (itens 7, 8 e 18): "`match_screen` não existe na web" marcado como decidido; item 11 corrigido (editar/excluir grupo exige admin).
-- [x] Referências a `docs/sql/...` trocadas por `docs/F2_T6_testes.md` e `docs/S1_players_select_rls.sql`; `F2_T6_share_link.sql` registrado como fora do repositório (C5).
+- [x] Referências a `docs/sql/...` trocadas pelo roteiro de testes (roteiro removido em 27/12) e `docs/S1_players_select_rls.sql`; `F2_T6_share_link.sql` registrado como fora do repositório (C5).
 - [ ] Trocar as referências a `docs/TASKS.md` nos documentos de contexto pelos arquivos por fase: os documentos de contexto agora são históricos (aviso no topo) e não foram reescritos.
