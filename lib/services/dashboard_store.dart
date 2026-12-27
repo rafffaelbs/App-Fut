@@ -8,6 +8,7 @@ import 'package:app_do_fut/utils/dashboard_highlights.dart';
 import 'package:app_do_fut/utils/group_milestones_calculator.dart';
 import 'package:app_do_fut/utils/rating_calculator.dart';
 import 'package:app_do_fut/utils/stats_calculator.dart';
+import 'package:app_do_fut/utils/startup_timer_log.dart';
 
 enum DashboardStatus { idle, loading, ready, error }
 
@@ -99,23 +100,23 @@ class DashboardStore {
       // Espera a carga inicial do grupo (dedupe: reaproveita a que já roda).
       final swPrefetch = Stopwatch()..start();
       await GroupBootstrap.instance.prefetch(groupId);
-      debugPrint(
+      StartupTimerLog.record(
         '[startup] DashboardStore.prefetch fim: ${swPrefetch.elapsedMilliseconds}ms',
       );
       final svc = AppServices.instance;
       final swHistory = Stopwatch()..start();
       final history = await getAllGroupMatches(groupId);
-      debugPrint(
+      StartupTimerLog.record(
         '[startup] DashboardStore.historico fim: ${swHistory.elapsedMilliseconds}ms (count=${history.length})',
       );
       final swSessions = Stopwatch()..start();
       final sessions = await svc.sessions.getSessionsByGroup(groupId);
-      debugPrint(
+      StartupTimerLog.record(
         '[startup] DashboardStore.sessoes fim: ${swSessions.elapsedMilliseconds}ms (count=${sessions.length})',
       );
       final swPlayers = Stopwatch()..start();
       final players = await svc.players.getPlayersByGroup(groupId);
-      debugPrint(
+      StartupTimerLog.record(
         '[startup] DashboardStore.jogadores fim: ${swPlayers.elapsedMilliseconds}ms (count=${players.length})',
       );
 
@@ -127,7 +128,7 @@ class DashboardStore {
       try {
         currentSeason = await svc.seasons.getCurrentSeason(groupId);
       } catch (_) {}
-      debugPrint(
+      StartupTimerLog.record(
         '[startup] DashboardStore.temporada fim: ${swSeason.elapsedMilliseconds}ms',
       );
 
@@ -167,7 +168,7 @@ class DashboardStore {
         overview: overview,
         updates: milestones,
       );
-      debugPrint(
+      StartupTimerLog.record(
         '[startup] DashboardStore.calculos fim: ${swCalc.elapsedMilliseconds}ms (total: ${swTotal.elapsedMilliseconds}ms)',
       );
       // O grupo pode ter mudado durante o cálculo.
@@ -175,7 +176,7 @@ class DashboardStore {
       data = result;
       status.value = DashboardStatus.ready;
     } catch (e, st) {
-      debugPrint(
+      StartupTimerLog.record(
         '[startup] DashboardStore._run erro: ${swTotal.elapsedMilliseconds}ms ($e)',
       );
       debugPrint('DashboardStore($groupId) falhou: $e\n$st');
