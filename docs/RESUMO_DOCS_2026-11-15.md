@@ -59,7 +59,7 @@ Os docs ARCHITECTURE, DUVIDAS, F2-TASK, TASKS e INVENTARIO_SHAREDPREFS foram edi
 | T6 | Token e funções SQL | 2 | ✅ (04/11) | não consta | sem branch |
 | T6b | Repositórios via token e `bootstrap_web` | 2 | ✅ | T5 e T6 | `feat/web-token-repos` |
 | T7 | Deploy no Cloudflare Pages | 2 | ✅ no ar (falta o teste no iPhone) | T6b | `feat/web-deploy` |
-| T6c | Tela do link no app | 2 | ⏸️ adiada | passo 5 de `F2_T6_testes.md` | `feat/share-link-admin` |
+| T6c | Tela do link no app | 2 | ⏸️ adiada | passo 5 (roteiro removido em 27/12) | `feat/share-link-admin` |
 | E1.0 | Levantamento | 2 | ✅ | não consta | não consta |
 | E1a | Aba "Peladas" na carta | 2 | ✅ | não consta | `feat/player-recent-sessions` |
 | E1b | Dashboard "Início" | 2 | ✅ | não consta | `feat/web-dashboard` |
@@ -95,8 +95,8 @@ As branches `feat/player-recent-sessions` e `feat/web-deploy` já estão mesclad
    - Por contagem de `test(` e `testWidgets(` achei cerca de 320 declarações. Não rodei a suíte.
    - O cabeçalho do `F2-TASK.md` ainda diz 222.
 4. **Pasta `docs/sql/` não existe.**
-   - `F2-TASK.md` e `S1-TASK.md` citam `docs/sql/F2_T6_share_link.sql`, `docs/sql/F2_T6_testes.md` e `docs/sql/S1a_players_select_rls.sql`.
-   - Em `docs/` só existem `F2_T6_testes.md` e `S1_players_select_rls.sql` (o nome do S1 também difere: falta o "a").
+   - `F2-TASK.md` e `S1-TASK.md` citam `docs/sql/F2_T6_share_link.sql` e `docs/sql/S1a_players_select_rls.sql`, além do roteiro de testes (roteiro removido em 27/12).
+   - Em `docs/` só existe `S1_players_select_rls.sql` (o nome do S1 também difere: falta o "a").
    - O arquivo `F2_T6_share_link.sql` não está no repositório. Se ele existe só na máquina do Enzo, o doc deve dizer isso.
 5. **ARCHITECTURE: regra 5.** Ainda não tem a exceção aditiva da T6 (tabela `group_share_tokens` e funções novas), nem a exceção da S1. Está na lista "Ajustes pendentes" do `TASKS.md`, e esses ajustes continuam sem ser feitos.
 6. **ARCHITECTURE, seção 1.** A web aparece como "(depois)" e o login como "a decidir". Já está decidido: sem login, e o site está no ar.

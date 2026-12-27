@@ -102,7 +102,7 @@ Métodos com 0 chamadores que ficaram nas classes Supabase (ver `docs/ARCHITECTU
 ## 5. Pendências pós-Fase 2 e fase C (registradas em 15/11/2026)
 
 - **S1 (✅ concluída em 14/12/2026):** restringir a leitura da tabela `players` (policy `players_select` expõe e-mail). Ver [S1-TASK.md](S1-TASK.md). A edição de colunas da própria linha é a DUVIDAS #28.
-- **T6c:** tela do admin no app para ver, copiar, girar e desativar o link. Adiada (14/11). Antes: passo 5 de `docs/F2_T6_testes.md`.
+- **T6c:** tela do admin no app para ver, copiar, girar e desativar o link. Adiada (14/11). Antes: passo 5 (roteiro removido em 27/12).
 - **Ideias do dashboard:** sequência de vitórias, melhor dupla, mais assíduo, goleiro do mês.
 - **`/fut` resolver o token em tempo de execução:** hoje exige atualizar o secret `FUT_TOKEN` e rodar o workflow depois de girar o token.
 - **`--no-web-resources-cdn`:** adicionar ao build web se o Network mostrar chamadas ao Google.

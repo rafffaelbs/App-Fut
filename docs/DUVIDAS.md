@@ -703,7 +703,7 @@ Resolvido em fix/players-cache
 - **Decisão do Enzo e estado:** história inteira. Branch `fix/rating-all-history`, **já mesclada na `main`** (commits `cab6d49`, `d146233`, merge `027fb03`, 15/11/2026; a branch não existe mais, nem local nem remota). Gols, jogos e posição continuam respeitando o filtro de período. `ranking_screen.dart` (ranking da pelada) e `season_stats_screen.dart` (média do período) são legítimos e não mudam.
 
 ### 51. `F2_T6_share_link.sql` fora do repositório e pasta `docs/sql/` inexistente — C5
-- Os docs da Fase 2 citavam `docs/sql/F2_T6_share_link.sql`, `docs/sql/F2_T6_testes.md` e `docs/sql/S1a_players_select_rls.sql`. Só existem `docs/F2_T6_testes.md` e `docs/S1_players_select_rls.sql`. O arquivo `F2_T6_share_link.sql` existe só na máquina do Enzo. C5: o Enzo fornece o arquivo; entra em `docs/sql/` **sem nenhum token dentro**.
+- Os docs da Fase 2 citavam `docs/sql/F2_T6_share_link.sql` e `docs/sql/S1a_players_select_rls.sql`, além do roteiro de testes (roteiro removido em 27/12). Só existe `docs/S1_players_select_rls.sql`. O arquivo `F2_T6_share_link.sql` existe só na máquina do Enzo. C5: o Enzo fornece o arquivo; entra em `docs/sql/` **sem nenhum token dentro**.
 
 ### 52. Fatiar `match_screen.dart` e `player_detail.dart` (backlog)
 - Mais de 4.300 linhas cada (ver `wc -l`). Candidato a tarefa própria; qualquer mudança no `match_screen` exige teste de modo avião.

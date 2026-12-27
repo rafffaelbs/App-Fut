@@ -11,10 +11,10 @@
 | # | Tarefa | Quem | Branch | Situação |
 |---|---|---|---|---|
 | T5 | Telas seguras para web, flags `web_readonly`, esconder escrita | AG, revisão CLAUDE | `feat/web-readonly-screens` | ✅ na `main` em 08/11/2026 (revisada, 233 testes, testada no celular) |
-| T6 | Tabela de token + funções SQL no Supabase | CLAUDE (SQL) + Enzo (executa) | sem branch (`docs/F2_T6_testes.md`; o `F2_T6_share_link.sql` NÃO está no repositório, ver C5 em `docs/C-TASK.md`) | ✅ executada e testada em produção em 04/11/2026 (testes da API como visitante ok; falta só o teste de admin do passo 5, necessário antes da T6c) |
+| T6 | Tabela de token + funções SQL no Supabase | CLAUDE (SQL) + Enzo (executa) | sem branch (o `F2_T6_share_link.sql` NÃO está no repositório, ver C5 em `docs/C-TASK.md`) | ✅ executada e testada em produção em 04/11/2026 (testes da API como visitante ok; falta só o teste de admin do passo 5, necessário antes da T6c) |
 | T6b | Repositórios via token, `bootstrap_web`, `main_web` completo | AG, revisão CLAUDE | `feat/web-token-repos` | ✅ na `main` em 14/11/2026 (URL mantém o token no F5; teste do erro de conexão a repetir no site publicado) |
 | T7 | Build + deploy no Cloudflare Pages + teste no iPhone | AG + Enzo | `feat/web-deploy` | ✅ no ar em 14/11/2026: `https://app-fut-site.pages.dev/fut` (302 para o link com token ok; 281 testes). **Falta:** teste no iPhone por um amigo (atalho da tela de início) |
-| T6c | Tela do admin **no app** (não no site): ver, copiar, girar e desativar o link | AG, revisão CLAUDE | `feat/share-link-admin` | ⏸️ **adiada (backlog)** por decisão de 14/11. Enquanto isso, o token é girado pelo SQL Editor. Ao retomar: rodar antes o passo 5 de `docs/F2_T6_testes.md` |
+| T6c | Tela do admin **no app** (não no site): ver, copiar, girar e desativar o link | AG, revisão CLAUDE | `feat/share-link-admin` | ⏸️ **adiada (backlog)** por decisão de 14/11. Enquanto isso, o token é girado pelo SQL Editor. Ao retomar: rodar antes o passo 5 (roteiro removido em 27/12) |
 | E1 | Estética e conteúdo do site e da carta: aba Peladas na carta (E1a), dashboard "Início" (E1b), melhorias no dashboard e estatísticas (E1c) | CLAUDE (desenho) + AG, revisão CLAUDE | por etapa | ✅ E1a, E1b, E1c e E1d concluídas em 15/11/2026 (E1d = estilos de avatar, seção "Atualizações" e sino de notificações pessoais). Suíte atual: 322 testes passando (conferido em 15/11/2026; o 308 era o número de antes da E1d) |
 | T7b | Aposentar o site antigo (código, Vercel, `sync_data`) | AG + Enzo | `chore/remove-old-site` | ⏳ **por último**, depois da E1 (**RASCUNHO**) |
 
@@ -76,7 +76,7 @@ A regra 5 diz para não alterar tabelas, RLS e RPCs. A Fase 2 exige uma exceçã
 
 ### Achado de segurança fora do escopo da Fase 2 (S1) — decidir depois
 
-A política `players_select` (`auth.uid() is not null`) permite que **qualquer usuário logado**, de qualquer grupo, leia **todas** as linhas de `players`, que inclui a coluna `email`. Como o cadastro no app é aberto e a chave `anon` é pública, isso pode expor nomes e e-mails dos jogadores de todos os grupos (a confirmar pela consulta 0.3 do `F2_T6_testes.md`; pode haver proteção por coluna). **A Fase 2 não depende disso e não mexe nisso** (desenho e plano em `docs/S1-TASK.md`; o estágio 2 foi descartado: só 2 e-mails no banco) (o site novo nunca devolve `email`), mas vale uma tarefa própria depois da T6: restringir o `SELECT` a jogadores de grupos onde o usuário é membro (ou criados por ele), com cuidado para não quebrar `claim_ghost_profile`, convites e pedidos de entrada. Registrar no `BACKLOG.md` com prioridade alta.
+A política `players_select` (`auth.uid() is not null`) permite que **qualquer usuário logado**, de qualquer grupo, leia **todas** as linhas de `players`, que inclui a coluna `email`. Como o cadastro no app é aberto e a chave `anon` é pública, isso pode expor nomes e e-mails dos jogadores de todos os grupos (a confirmar pela consulta 0.3, roteiro removido em 27/12; pode haver proteção por coluna). **A Fase 2 não depende disso e não mexe nisso** (desenho e plano em `docs/S1-TASK.md`; o estágio 2 foi descartado: só 2 e-mails no banco) (o site novo nunca devolve `email`), mas vale uma tarefa própria depois da T6: restringir o `SELECT` a jogadores de grupos onde o usuário é membro (ou criados por ele), com cuidado para não quebrar `claim_ghost_profile`, convites e pedidos de entrada. Registrar no `BACKLOG.md` com prioridade alta.
 
 ### Ideias para depois da validação do site
 
@@ -209,12 +209,12 @@ Antes do merge: `grep -rn "match_history_full" lib test tool docs` (o arquivo fo
 
 ## T6 · Token e funções no banco — CLAUDE (SQL), Enzo executa
 
-Sem branch. O Claude entregou `F2_T6_share_link.sql` (**não está no repositório**: existe só na máquina do Enzo; tarefa C5 em `docs/C-TASK.md`: o Enzo fornece o arquivo e ele entra em `docs/sql/` sem nenhum token dentro) e um arquivo de testes (`docs/F2_T6_testes.md`). **O banco é de produção** (o grupo "Fut do INF" tem os dados reais do Enzo): tudo é aditivo e roda dentro de uma transação.
+Sem branch. O Claude entregou `F2_T6_share_link.sql` (**não está no repositório**: existe só na máquina do Enzo; tarefa C5 em `docs/C-TASK.md`: o Enzo fornece o arquivo e ele entra em `docs/sql/` sem nenhum token dentro) e um arquivo de testes (roteiro removido em 27/12). **O banco é de produção** (o grupo "Fut do INF" tem os dados reais do Enzo): tudo é aditivo e roda dentro de uma transação.
 
-### Arquivos (`docs/F2_T6_testes.md` está no repositório; `F2_T6_share_link.sql` ainda não, ver C5)
+### Arquivos (`F2_T6_share_link.sql` ainda não está no repositório, ver C5)
 
 - `F2_T6_share_link.sql` (fora do repositório até a C5; a pasta `docs/sql/` ainda não existe) — cria a tabela `group_share_tokens` e as funções. Roda numa transação. Aditivo.
-- `docs/F2_T6_testes.md` — roteiro de testes na ordem: backup, rodar, testes estruturais, criar o link do Fut do INF, testes pela API como visitante (`anon`), testes de admin, conferência do app.
+- Roteiro de testes (roteiro removido em 27/12), na ordem: backup, rodar, testes estruturais, criar o link do Fut do INF, testes pela API como visitante (`anon`), testes de admin, conferência do app.
 
 **Validação:** a sintaxe SQL e PL/pgSQL foi conferida com o parser do Postgres, mas o script **não foi executado** num banco. Os testes do roteiro são obrigatórios.
 
@@ -425,7 +425,7 @@ Ao terminar: flutter analyze e flutter test; git diff main --stat; resumo em 5 l
 
 > Decisão de 14/11/2026: não é prioridade (o link já funciona; o token é girado pelo SQL Editor). A tela é do **app do celular** (configurações, só para admin), nunca do site. O prompt abaixo fica guardado e pronto para quando for retomada.
 
-Branch: `feat/share-link-admin` · Parte da `main` atual · **Pré-requisito:** teste de admin (passo 5 de `docs/F2_T6_testes.md`: `get_/rotate_/revoke_group_share_token` com usuário admin, com JWT simulado e rollback). Se esse teste não passou, não comece.
+Branch: `feat/share-link-admin` · Parte da `main` atual · **Pré-requisito:** teste de admin (passo 5, roteiro removido em 27/12: `get_/rotate_/revoke_group_share_token` com usuário admin, com JWT simulado e rollback). Se esse teste não passou, não comece.
 
 **Funções do banco (já existem, assinaturas reais):** `get_group_share_token(p_group_id text) returns text` (null = link desativado/inexistente), `rotate_group_share_token(p_group_id text) returns text` (cria ou troca e devolve o token), `revoke_group_share_token(p_group_id text) returns void`. Só `authenticated` e só admin do grupo; não-admin recebe erro "Acesso negado".
 
@@ -697,7 +697,7 @@ Branch: `chore/remove-old-site` · Só depois de a E1 estar na `main` e o site n
 3. **Teste do erro de conexão no site publicado** (DevTools → Network request blocking → `*supabase.co*` → recarregar → "Tentar de novo").
 4. Conferir `curl -s https://app-fut-site.pages.dev/_redirects | grep -c <início do token>` = 0.
 5. **T7b** (remover o site antigo): só quando o site novo estiver em uso pelos amigos; mexe no `match_screen`, então precisa de revisão e do teste de modo avião.
-6. **T6c** (tela de admin no app para ver/girar o link): adiada (backlog). Antes, rodar o passo 5 de `docs/F2_T6_testes.md`.
+6. **T6c** (tela de admin no app para ver/girar o link): adiada (backlog). Antes, rodar o passo 5 (roteiro removido em 27/12).
 7. **E1c e E1d concluídas em 15/11**; eventuais novos refinamentos estéticos pontuais no futuro podem ser feitos conforme feedback.
 8. Antes de divulgar o link: decidir se gira o token (o atual passou por prints e chat); se girar, atualizar o secret `FUT_TOKEN` no GitHub e rodar o workflow.
 9. Registrar no `BACKLOG.md`: tela de admin do link (T6c); sequência de vitórias, melhor dupla, mais assíduo e goleiro do mês no dashboard; `/fut` resolver o token atual em tempo de execução (hoje exige atualizar `FUT_TOKEN` após girar); `--no-web-resources-cdn` se o Network mostrar chamadas ao Google; selo "Craque do mês" não guarda o mês (só o portador atual).

@@ -267,7 +267,7 @@ Tarefa C1: corrigir a pré-visualização "Entra:" do diálogo de fim de partida
 
 ## C5: `F2_T6_share_link.sql` no repositório
 
-O arquivo existe só na máquina do Enzo e os docs o citam como `docs/sql/F2_T6_share_link.sql`. Mover para `docs/sql/` **sem nenhum token dentro** (as funções e a tabela podem ficar; o valor do token não). Branch `docs/share-link-sql`. Depois ajustar as citações nos docs, que na C4 apontam para `docs/F2_T6_testes.md` e `docs/S1_players_select_rls.sql`.
+O arquivo existe só na máquina do Enzo e os docs o citam como `docs/sql/F2_T6_share_link.sql`. Mover para `docs/sql/` **sem nenhum token dentro** (as funções e a tabela podem ficar; o valor do token não). Branch `docs/share-link-sql`. Depois ajustar as citações nos docs, que na C4 apontam para `docs/S1_players_select_rls.sql`.
 
 ---
 
