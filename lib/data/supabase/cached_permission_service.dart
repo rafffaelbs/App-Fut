@@ -16,6 +16,7 @@ import 'supabase_config.dart';
 class CachedPermissionService implements PermissionService {
   /// Prefixo da chave nova no SharedPreferences. Não mexe em nenhuma chave antiga.
   static const String keyPrefix = 'admin_cache_v1';
+  static const Duration _netTimeout = Duration(seconds: 8);
 
   final PermissionService _inner;
   final String? Function() _currentUserId;
@@ -34,7 +35,7 @@ class CachedPermissionService implements PermissionService {
     if (userId == null) return _inner.isAdmin(groupId);
 
     try {
-      final result = await _inner.isAdmin(groupId);
+      final result = await _inner.isAdmin(groupId).timeout(_netTimeout);
       await _save(userId, groupId, result);
       return result;
     } catch (_) {

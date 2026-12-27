@@ -61,7 +61,8 @@ class SupabaseSeasonsRepository implements SeasonsRepository {
         .select()
         .eq('group_id', groupId)
         .eq('is_active', true)
-        .maybeSingle();
+        .maybeSingle()
+        .timeout(const Duration(seconds: 8));
 
     if (response == null) return null;
     return SeasonModel.fromMap(Map<String, dynamic>.from(response));

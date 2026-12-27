@@ -154,7 +154,10 @@ class SupabasePlayersRepository implements PlayersRepository, PlayerAccountRepos
 
     // Fallback: fetch every row from `players` if group_members is empty.
     try {
-      final response = await _client.from('players').select();
+      final response = await _client
+          .from('players')
+          .select()
+          .timeout(const Duration(seconds: 8));
       final rawPlayers = (response as List)
           .whereType<Map>()
           .map((item) => Map<String, dynamic>.from(item))
@@ -374,7 +377,9 @@ class SupabasePlayersRepository implements PlayersRepository, PlayerAccountRepos
   /// Call this right after login/signup: automatically links the current
   /// user to any "ghost" player that already has their email saved.
   Future<List<PlayerModel>> claimGhostProfiles() async {
-    final response = await _client.rpc('claim_ghost_profile');
+    final response = await _client
+        .rpc('claim_ghost_profile')
+        .timeout(const Duration(seconds: 8));
     return (response as List)
         .whereType<Map>()
         .map((e) => PlayerModel.fromMap(Map<String, dynamic>.from(e)))
@@ -385,7 +390,11 @@ class SupabasePlayersRepository implements PlayersRepository, PlayerAccountRepos
   Future<List<PlayerModel>> getMyPlayers() async {
     final currentUserId = _client.auth.currentUser?.id;
     if (currentUserId == null) return [];
-    final response = await _client.from('players').select().eq('creator_id', currentUserId);
+    final response = await _client
+        .from('players')
+        .select()
+        .eq('creator_id', currentUserId)
+        .timeout(const Duration(seconds: 8));
     return (response as List)
         .whereType<Map>()
         .map((e) => PlayerModel.fromMap(Map<String, dynamic>.from(e)))
