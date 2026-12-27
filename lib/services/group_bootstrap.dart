@@ -7,6 +7,7 @@ import '../models/player_model.dart';
 import '../utils/stats_calculator.dart';
 import '../utils/rating_calculator.dart';
 import '../utils/overall_calculator.dart';
+import '../utils/startup_timer_log.dart';
 
 enum BootstrapStatus { idle, loading, ready, offline }
 
@@ -149,22 +150,51 @@ class GroupBootstrap {
     status.value = BootstrapStatus.loading;
     try {
       final svc = AppServices.instance;
-      final players = await svc.players.getPlayersByGroup(groupId);
+      // Em paralelo: elenco, peladas e histórico do grupo.
+      final swFetch = Stopwatch()..start();
+      final results = await Future.wait<dynamic>([
+        () async {
+          final sw = Stopwatch()..start();
+          final res = await svc.players.getPlayersByGroup(groupId);
+          StartupTimerLog.record(
+            '[startup] prefetch.players fim: ${sw.elapsedMilliseconds}ms (count=${res.length})',
+          );
+          return res;
+        }(),
+        () async {
+          final sw = Stopwatch()..start();
+          await _swallow(svc.sessions.getSessionsByGroup(groupId));
+          StartupTimerLog.record(
+            '[startup] prefetch.sessions fim: ${sw.elapsedMilliseconds}ms',
+          );
+        }(),
+        () async {
+          final sw = Stopwatch()..start();
+          final res = await getAllGroupMatches(groupId);
+          StartupTimerLog.record(
+            '[startup] prefetch.history fim: ${sw.elapsedMilliseconds}ms (count=${res.length})',
+          );
+          return res;
+        }(),
+      ]);
+      StartupTimerLog.record(
+        '[startup] prefetch.fetch paralelo fim: ${swFetch.elapsedMilliseconds}ms',
+      );
+
+      final players = results[0] as List<PlayerModel>;
       if (players.isEmpty) {
         status.value = BootstrapStatus.offline;
         return false;
       }
-
-      // Em paralelo: peladas (já cacheia cada uma) e histórico do grupo.
-      final results = await Future.wait<dynamic>([
-        _swallow(svc.sessions.getSessionsByGroup(groupId)),
-        getAllGroupMatches(groupId),
-      ]);
-      final history = results[1] as List<dynamic>;
+      final history = results[2] as List<dynamic>;
 
       // Conta pesada fora da thread da UI (no web roda inline).
+      final swCompute = Stopwatch()..start();
       final Map<String, double> notas =
           history.isEmpty ? {} : await compute(_computeRatings, history);
+      StartupTimerLog.record(
+        '[startup] prefetch.computeRatings fim: ${swCompute.elapsedMilliseconds}ms',
+      );
 
       final list = players.map<Map<String, dynamic>>((p) {
         final nota = notas[p.id] ?? p.rating ?? kRatingBase;
@@ -174,10 +204,14 @@ class GroupBootstrap {
       if (svc.features.isReadOnly) {
         _memorySnapshots[groupId] = list;
       } else {
+        final swPrefs = Stopwatch()..start();
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('players_$groupId', jsonEncode(list));
         await prefs.setString(
             'ratings_snapshot_at_$groupId', DateTime.now().toIso8601String());
+        StartupTimerLog.record(
+          '[startup] prefetch.savePrefs fim: ${swPrefs.elapsedMilliseconds}ms',
+        );
       }
 
       _lastRun[groupId] = DateTime.now();
