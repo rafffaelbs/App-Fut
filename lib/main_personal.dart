@@ -19,7 +19,10 @@ import 'package:app_do_fut/services/admin_action_gate.dart';
 final RouteObserver routeObserver = RouteObserver();
 
 void main() async {
+  final sw = Stopwatch()..start();
+  debugPrint('[startup] main inicio');
   await bootstrapPersonal();
+  debugPrint('[startup] bootstrapPersonal fim: ${sw.elapsedMilliseconds}ms');
   runApp(const MyApp());
 }
 
@@ -56,14 +59,29 @@ Future<ProfileCheckResult> checkUserProfile({
   PlayerAccountRepository? playerAccounts,
 }) async {
   final accounts = playerAccounts ?? AppServices.instance.playerAccounts;
+  final swTotal = Stopwatch()..start();
   try {
     // Automatically links "ghost" players with the same email.
+    final swClaim = Stopwatch()..start();
     await accounts.claimGhostProfiles();
+    debugPrint(
+      '[startup] _ProfileCheck.claimGhostProfiles fim: ${swClaim.elapsedMilliseconds}ms',
+    );
+    final swMyPlayers = Stopwatch()..start();
     final myPlayers = await accounts.getMyPlayers();
+    debugPrint(
+      '[startup] _ProfileCheck.getMyPlayers fim: ${swMyPlayers.elapsedMilliseconds}ms',
+    );
+    debugPrint(
+      '[startup] _ProfileCheck fim: ${swTotal.elapsedMilliseconds}ms (count=${myPlayers.length})',
+    );
     return myPlayers.isNotEmpty
         ? ProfileCheckResult.hasProfile
         : ProfileCheckResult.noProfile;
   } catch (e) {
+    debugPrint(
+      '[startup] _ProfileCheck erro: ${swTotal.elapsedMilliseconds}ms ($e)',
+    );
     debugPrint('Error checking profile: $e');
     return ProfileCheckResult.failed;
   }
@@ -238,16 +256,28 @@ class _HomePageState extends State<HomePage> {
       isLoading = true;
       _hasConnectionError = false;
     });
+    final swLoadGroups = Stopwatch()..start();
     try {
+      final swGroups = Stopwatch()..start();
       final fetchedGroups = await AppServices.instance.groups.getMyGroups();
+      debugPrint(
+        '[startup] _loadGroups.getMyGroups fim: ${swGroups.elapsedMilliseconds}ms (count=${fetchedGroups.length})',
+      );
       Map<String, bool> adminMap = {};
       try {
         final entries = await Future.wait(
           fetchedGroups.map((g) async {
+            final swAdmin = Stopwatch()..start();
             try {
               final isAdmin = await AppServices.instance.permissions.isAdmin(g.id);
+              debugPrint(
+                '[startup] _loadGroups.isAdmin(${g.id}) fim: ${swAdmin.elapsedMilliseconds}ms',
+              );
               return MapEntry(g.id, isAdmin);
             } catch (_) {
+              debugPrint(
+                '[startup] _loadGroups.isAdmin(${g.id}) erro: ${swAdmin.elapsedMilliseconds}ms',
+              );
               return MapEntry(g.id, false);
             }
           }),
@@ -256,11 +286,17 @@ class _HomePageState extends State<HomePage> {
       } catch (_) {
         adminMap = {};
       }
+      debugPrint(
+        '[startup] _loadGroups fim: ${swLoadGroups.elapsedMilliseconds}ms',
+      );
       setState(() {
         groups = fetchedGroups;
         _groupAdminStatus = adminMap;
       });
     } catch (e) {
+      debugPrint(
+        '[startup] _loadGroups erro: ${swLoadGroups.elapsedMilliseconds}ms ($e)',
+      );
       debugPrint("Error loading groups: $e");
       setState(() {
         _hasConnectionError = true;

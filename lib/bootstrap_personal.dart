@@ -22,8 +22,12 @@ import 'data/supabase/supabase_site_sync_service.dart';
 
 /// Inicializa o Supabase e monta o [AppServices] com as implementações Supabase*.
 Future<void> bootstrapPersonal() async {
+  final sw = Stopwatch()..start();
   WidgetsFlutterBinding.ensureInitialized();
   await SupabaseConfig.initialize();
+  debugPrint(
+    '[startup] SupabaseConfig.initialize fim: ${sw.elapsedMilliseconds}ms',
+  );
 
   final client = SupabaseConfig.client;
   final auth = SupabaseAuthService();

@@ -94,22 +94,44 @@ class DashboardStore {
 
   Future<void> _run(String groupId) async {
     status.value = DashboardStatus.loading;
+    final swTotal = Stopwatch()..start();
     try {
       // Espera a carga inicial do grupo (dedupe: reaproveita a que já roda).
+      final swPrefetch = Stopwatch()..start();
       await GroupBootstrap.instance.prefetch(groupId);
+      debugPrint(
+        '[startup] DashboardStore.prefetch fim: ${swPrefetch.elapsedMilliseconds}ms',
+      );
       final svc = AppServices.instance;
+      final swHistory = Stopwatch()..start();
       final history = await getAllGroupMatches(groupId);
+      debugPrint(
+        '[startup] DashboardStore.historico fim: ${swHistory.elapsedMilliseconds}ms (count=${history.length})',
+      );
+      final swSessions = Stopwatch()..start();
       final sessions = await svc.sessions.getSessionsByGroup(groupId);
+      debugPrint(
+        '[startup] DashboardStore.sessoes fim: ${swSessions.elapsedMilliseconds}ms (count=${sessions.length})',
+      );
+      final swPlayers = Stopwatch()..start();
       final players = await svc.players.getPlayersByGroup(groupId);
+      debugPrint(
+        '[startup] DashboardStore.jogadores fim: ${swPlayers.elapsedMilliseconds}ms (count=${players.length})',
+      );
 
       final cur = monthKeyOf(DateTime.now());
       final prev = previousMonthKey(cur);
 
       SeasonModel? currentSeason;
+      final swSeason = Stopwatch()..start();
       try {
         currentSeason = await svc.seasons.getCurrentSeason(groupId);
       } catch (_) {}
+      debugPrint(
+        '[startup] DashboardStore.temporada fim: ${swSeason.elapsedMilliseconds}ms',
+      );
 
+      final swCalc = Stopwatch()..start();
       final milestones = computeGroupMilestones(
         allHistory: history,
         sessions: sessions,
@@ -145,11 +167,17 @@ class DashboardStore {
         overview: overview,
         updates: milestones,
       );
+      debugPrint(
+        '[startup] DashboardStore.calculos fim: ${swCalc.elapsedMilliseconds}ms (total: ${swTotal.elapsedMilliseconds}ms)',
+      );
       // O grupo pode ter mudado durante o cálculo.
       if (_groupId != groupId) return;
       data = result;
       status.value = DashboardStatus.ready;
     } catch (e, st) {
+      debugPrint(
+        '[startup] DashboardStore._run erro: ${swTotal.elapsedMilliseconds}ms ($e)',
+      );
       debugPrint('DashboardStore($groupId) falhou: $e\n$st');
       if (_groupId == groupId) status.value = DashboardStatus.error;
     }
