@@ -142,7 +142,6 @@ void main() {
           hasCosmetics: false,
           hasGoalSounds: false,
           hasAuditLog: false,
-          hasSiteSync: false,
           hasCloudDraftSync: false,
           hasAdminDebug: false,
           hasDbExportImport: true,
