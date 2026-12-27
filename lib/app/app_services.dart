@@ -10,6 +10,7 @@ import '../domain/repositories/players_repository.dart';
 import '../domain/repositories/seasons_repository.dart';
 import '../domain/repositories/session_arrivals_repository.dart';
 import '../domain/repositories/sessions_repository.dart';
+import '../domain/repositories/share_link_repository.dart';
 import '../domain/services/auth_service.dart';
 import '../domain/services/backup_service.dart';
 import '../domain/services/diagnostics_service.dart';
@@ -37,6 +38,7 @@ class AppServices {
     required this.customBadges,
     this.diagnostics,
     this.backup,
+    this.shareLinks,
   });
 
   static AppServices? _instance;
@@ -72,4 +74,5 @@ class AppServices {
 
   final DiagnosticsService? diagnostics;
   final BackupService? backup;
+  final ShareLinkRepository? shareLinks;
 }
