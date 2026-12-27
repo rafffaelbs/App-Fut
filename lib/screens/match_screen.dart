@@ -1381,6 +1381,11 @@ class _MatchScreenState extends State<MatchScreen>
           } else {
             final playerAtTarget = waiting[newIndex];
             targetMainIndex = presentPlayers.indexOf(playerAtTarget);
+            // Arrastando para baixo, o jogador deve ficar DEPOIS do que
+            // estava na posição de destino (senão volta uma posição).
+            if (oldIndex < newIndex && targetMainIndex >= 0) {
+              targetMainIndex += 1;
+            }
           }
           if (targetMainIndex > presentPlayers.length) {
             targetMainIndex = presentPlayers.length;

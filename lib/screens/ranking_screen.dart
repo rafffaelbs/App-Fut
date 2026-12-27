@@ -1362,6 +1362,13 @@ class _RankingScreenState extends State<RankingScreen> {
               goals: player['goals'] as int,
               assists: player['assists'] as int,
             ),
+          ] else ...[
+            const SizedBox(height: 4),
+            Text(
+              '${player['conceded'] ?? 0} sofridos · ⚽ ${player['goals'] ?? 0} · 👟 ${player['assists'] ?? 0}',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.textMuted, fontSize: 10),
+            ),
           ],
           const SizedBox(height: 6),
           RatingPill(rating: nota, fontSize: first ? 15 : 13),
@@ -1446,6 +1453,14 @@ class _RankingScreenState extends State<RankingScreen> {
                           if (!isGk)
                             Text(
                               '⚽ ${player['goals']} · 👟 ${player['assists']} · ',
+                              style: const TextStyle(
+                                color: AppColors.textMuted,
+                                fontSize: 12,
+                              ),
+                            )
+                          else
+                            Text(
+                              '${player['conceded'] ?? 0} sofridos · ⚽ ${player['goals'] ?? 0} · 👟 ${player['assists'] ?? 0} · ',
                               style: const TextStyle(
                                 color: AppColors.textMuted,
                                 fontSize: 12,
@@ -2274,7 +2289,7 @@ class _RankingScreenState extends State<RankingScreen> {
               ),
               const SizedBox(height: 8),
               if (gkLeaderboard.length > 3) _buildTop4To8(top4to8, isGk: true),
-              if (gkLeaderboard.length > 8) ...[
+              if (gkLeaderboard.length > 3) ...[
                 const SizedBox(height: 12),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),

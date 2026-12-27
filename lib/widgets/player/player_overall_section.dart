@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../constants/app_colors.dart';
+import '../../utils/attribute_labels.dart';
 import '../../utils/overall_calculator.dart';
 import '../../utils/rating_calculator.dart';
 
@@ -279,7 +280,7 @@ class PlayerOverallSection extends StatelessWidget {
     if (community.ratingOverride != null) {
       commDetail = 'Valor informado diretamente pelo admin';
     } else if (community.average != null) {
-      commDetail = 'Média simples dos 6 atributos (PAC, SHO, PAS, DRI, DEF, PHY)';
+      commDetail = 'Média simples dos 6 atributos (${[for (final k in const ['pac', 'sho', 'pas', 'dri', 'def', 'phy']) attributeLabel(k)].join(', ')})';
     } else {
       commDetail =
           'Ainda sem avaliação da comunidade: usando ${kCommunityNeutral.round()} (neutro)';
