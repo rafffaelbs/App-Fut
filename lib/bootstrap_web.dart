@@ -158,7 +158,6 @@ Future<BootstrapWebResult> bootstrapWeb({
       outbox: ReadonlyMatchOutbox(),
       matchHistory: const EmptyMatchHistoryStore(),
       customBadges: const EmptyCustomBadgesRepository(),
-      siteSync: null,
       diagnostics: null,
     );
 

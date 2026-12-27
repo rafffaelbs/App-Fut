@@ -45,7 +45,6 @@ void main() {
       expect(services.features.hasCosmetics, isFalse);
       expect(services.features.hasGoalSounds, isFalse);
       expect(services.features.hasAuditLog, isFalse);
-      expect(services.features.hasSiteSync, isFalse);
       expect(services.features.hasCloudDraftSync, isFalse);
       expect(services.features.hasAdminDebug, isFalse);
       expect(services.features.hasDbExportImport, isTrue);
@@ -56,7 +55,6 @@ void main() {
       expect(services.auth.currentUserId, 'local-owner');
       expect(services.auth.isSignedIn, isTrue);
       expect(await services.permissions.isAdmin('any-group'), isTrue);
-      expect(services.siteSync, isNull);
       expect(services.diagnostics, isNull);
 
       expect(await services.playerAccounts.getMyPlayers(), isEmpty);

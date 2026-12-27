@@ -18,7 +18,6 @@ import 'data/supabase/supabase_diagnostics_service.dart';
 import 'data/supabase/supabase_match_outbox.dart';
 import 'data/supabase/cached_permission_service.dart';
 import 'data/supabase/supabase_permission_service.dart';
-import 'data/supabase/supabase_site_sync_service.dart';
 
 /// Inicializa o Supabase e monta o [AppServices] com as implementações Supabase*.
 Future<void> bootstrapPersonal() async {
@@ -42,10 +41,6 @@ Future<void> bootstrapPersonal() async {
   final matches = SupabaseMatchesRepository(client: client);
   final outbox = SupabaseMatchOutbox(matchesRepository: matches);
   final diagnostics = SupabaseDiagnosticsService(client: client);
-  final siteSync = SupabaseSiteSyncService(
-    client: client,
-    diagnosticsService: diagnostics,
-  );
 
   final matchHistory = PrefsMatchHistoryStore();
   final customBadges = PrefsCustomBadgesRepository();
@@ -71,7 +66,6 @@ Future<void> bootstrapPersonal() async {
     outbox: outbox,
     matchHistory: matchHistory,
     customBadges: customBadges,
-    siteSync: siteSync,
     diagnostics: diagnostics,
   );
 }

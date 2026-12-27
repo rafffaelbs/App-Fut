@@ -129,7 +129,6 @@ void main() {
       expect(AppServices.instance.features.hasAuth, isFalse);
       expect(AppServices.instance.features.hasCosmetics, isTrue);
       expect(AppServices.instance.features.hasGoalSounds, isFalse);
-      expect(AppServices.instance.siteSync, isNull);
       expect(AppServices.instance.diagnostics, isNull);
     });
   });

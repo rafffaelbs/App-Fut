@@ -71,7 +71,6 @@ class _MatchScreenState extends State<MatchScreen>
   final Map<String, int> _playerGoalAudioIndices = {};
 
   List<Map<String, dynamic>> allSavedPlayers = [];
-  Timer? _siteSyncTimer;
   List<Map<String, dynamic>> presentPlayers = [];
   final Map<String, DateTime> _waitingSince = {};
   List<FinishedMatchInfo> _finishedMatches = [];
@@ -138,12 +137,6 @@ class _MatchScreenState extends State<MatchScreen>
   void dispose() {
     _matchTimer?.cancel();
     _cloudSyncDebounce?.cancel();
-    // Se ainda havia um sync do site agendado, dispara agora ao sair da tela.
-    if (AppServices.instance.features.hasSiteSync &&
-        _siteSyncTimer?.isActive == true) {
-      _siteSyncTimer!.cancel();
-      _triggerBackgroundSync();
-    }
     _tabController.dispose();
     _highlightedPlayer.dispose();
     _audioPlayer.dispose();
@@ -3618,8 +3611,6 @@ class _MatchScreenState extends State<MatchScreen>
         ((redWon && redWinStreak >= winLimit) ||
             (!isTie && !redWon && whiteWinStreak >= winLimit));
 
-    _scheduleSiteSync();
-
     // Quem sai volta para o fim da fila alternando forte/fraco (em vez de
     // aleatório), para os próximos grupos saírem equilibrados. Ver QueueBalancer.
     List<Map<String, dynamic>> orderLeavers(List<Map<String, dynamic>> l) =>
@@ -3853,23 +3844,6 @@ class _MatchScreenState extends State<MatchScreen>
   Future<void> _appendLocalHistory(Map<String, dynamic> matchRecord) async {
     await AppServices.instance.matchHistory
         .appendToSession(widget.tournamentId, matchRecord);
-  }
-
-  /// Agenda o export pesado (site_data/backup) pra DEPOIS do jogo, em vez de
-  /// rodar a cada partida finalizada. Espera a fila de upload esvaziar e não
-  /// dispara enquanto uma partida está rolando.
-  void _scheduleSiteSync() {
-    if (!AppServices.instance.features.hasSiteSync) return;
-    if (AppServices.instance.siteSync == null) return;
-    _siteSyncTimer?.cancel();
-    _siteSyncTimer = Timer(const Duration(seconds: 90), () {
-      if (!mounted) return;
-      if (isMatchRunning || AppServices.instance.outbox.pending.value > 0) {
-        _scheduleSiteSync();
-        return;
-      }
-      _triggerBackgroundSync();
-    });
   }
 
   void _showPendingSyncDialog() {
@@ -4448,36 +4422,6 @@ class _MatchScreenState extends State<MatchScreen>
         ),
       ),
     );
-  }
-
-  void _triggerBackgroundSync() async {
-    if (!AppServices.instance.features.hasSiteSync) return;
-    // Fire and forget
-    final siteSync = AppServices.instance.siteSync;
-    if (siteSync == null) return;
-    try {
-      final String code = await siteSync.getOrCreateSyncCode();
-      siteSync.exportDataToSupabase(code).then((_) async {
-        _recordSyncHistory(true);
-      }).catchError((e) {
-        _recordSyncHistory(false, e.toString());
-      });
-    } catch (e) {
-      _recordSyncHistory(false, e.toString());
-    }
-  }
-
-  void _recordSyncHistory(bool success, [String? error]) async {
-    final prefs = await SharedPreferences.getInstance();
-    List<String> history = prefs.getStringList('sync_history') ?? [];
-    final now = DateTime.now().toIso8601String();
-    String entry = "$now|$success";
-    if (error != null) {
-      entry += "|${error.replaceAll('|', ' ')}";
-    }
-    history.add(entry);
-    if (history.length > 50) history.removeAt(0);
-    await prefs.setStringList('sync_history', history);
   }
 }
 

@@ -22,7 +22,6 @@ class _AdminDebugScreenState extends State<AdminDebugScreen> {
   bool _isActionRunning = false;
   CacheSyncStatus? _status;
   Map<String, String> _storageDump = {};
-  String _syncCode = '';
 
   @override
   void initState() {
@@ -33,17 +32,14 @@ class _AdminDebugScreenState extends State<AdminDebugScreen> {
   Future<void> _loadData() async {
     setState(() => _isLoading = true);
     final diagnostics = AppServices.instance.diagnostics;
-    final siteSync = AppServices.instance.siteSync;
 
     final status = diagnostics != null ? await diagnostics.getStatus() : null;
     final dump = diagnostics != null ? await diagnostics.getDebugStorageDump() : <String, String>{};
-    final code = siteSync != null ? await siteSync.getOrCreateSyncCode() : '';
 
     if (mounted) {
       setState(() {
         _status = status;
         _storageDump = dump;
-        _syncCode = code;
         _isLoading = false;
       });
     }
@@ -154,15 +150,8 @@ class _AdminDebugScreenState extends State<AdminDebugScreen> {
                 ),
               ],
             ),
-            if (_syncCode.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Text(
-                'Sync Code Ativo: $_syncCode',
-                style: const TextStyle(color: Colors.white70, fontSize: 13),
-              ),
-            ],
             if (ping != null) ...[
-              const SizedBox(height: 4),
+              const SizedBox(height: 12),
               Text(
                 'Latência (Ping): ${ping}ms',
                 style: const TextStyle(color: Colors.white70, fontSize: 13),
