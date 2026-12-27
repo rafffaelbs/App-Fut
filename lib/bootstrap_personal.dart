@@ -19,16 +19,11 @@ import 'data/supabase/supabase_match_outbox.dart';
 import 'data/supabase/cached_permission_service.dart';
 import 'data/supabase/supabase_permission_service.dart';
 import 'data/supabase/supabase_site_sync_service.dart';
-import 'utils/startup_timer_log.dart';
 
 /// Inicializa o Supabase e monta o [AppServices] com as implementações Supabase*.
 Future<void> bootstrapPersonal() async {
-  final sw = Stopwatch()..start();
   WidgetsFlutterBinding.ensureInitialized();
   await SupabaseConfig.initialize();
-  StartupTimerLog.record(
-    '[startup] SupabaseConfig.initialize fim: ${sw.elapsedMilliseconds}ms',
-  );
 
   final client = SupabaseConfig.client;
   final auth = SupabaseAuthService();

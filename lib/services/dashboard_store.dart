@@ -9,7 +9,6 @@ import 'package:app_do_fut/utils/dashboard_highlights.dart';
 import 'package:app_do_fut/utils/group_milestones_calculator.dart';
 import 'package:app_do_fut/utils/rating_calculator.dart';
 import 'package:app_do_fut/utils/stats_calculator.dart';
-import 'package:app_do_fut/utils/startup_timer_log.dart';
 
 enum DashboardStatus { idle, loading, ready, error }
 
@@ -96,63 +95,28 @@ class DashboardStore {
 
   Future<void> _run(String groupId) async {
     status.value = DashboardStatus.loading;
-    final swTotal = Stopwatch()..start();
     try {
       // Espera a carga inicial do grupo (dedupe: reaproveita a que já roda).
-      final swPrefetch = Stopwatch()..start();
       final online = await GroupBootstrap.instance.prefetch(groupId);
-      StartupTimerLog.record(
-        '[startup] DashboardStore.prefetch fim: ${swPrefetch.elapsedMilliseconds}ms (online=$online)',
-      );
       final svc = AppServices.instance;
 
       // Em paralelo: histórico, peladas, jogadores e temporada atual (independentes).
       // Se o prefetch já voltou em modo offline, pula a temporada (sem cache).
       Future<SeasonModel?> loadSeason() async {
         if (!online) return null;
-        final swSeason = Stopwatch()..start();
         try {
           return await svc.seasons.getCurrentSeason(groupId);
         } catch (_) {
           return null;
-        } finally {
-          StartupTimerLog.record(
-            '[startup] DashboardStore.temporada fim: ${swSeason.elapsedMilliseconds}ms',
-          );
         }
       }
 
-      final swFetch = Stopwatch()..start();
       final fetched = await Future.wait<dynamic>([
-        () async {
-          final sw = Stopwatch()..start();
-          final res = await getAllGroupMatches(groupId);
-          StartupTimerLog.record(
-            '[startup] DashboardStore.historico fim: ${sw.elapsedMilliseconds}ms (count=${res.length})',
-          );
-          return res;
-        }(),
-        () async {
-          final sw = Stopwatch()..start();
-          final res = await svc.sessions.getSessionsByGroup(groupId);
-          StartupTimerLog.record(
-            '[startup] DashboardStore.sessoes fim: ${sw.elapsedMilliseconds}ms (count=${res.length})',
-          );
-          return res;
-        }(),
-        () async {
-          final sw = Stopwatch()..start();
-          final res = await svc.players.getPlayersByGroup(groupId);
-          StartupTimerLog.record(
-            '[startup] DashboardStore.jogadores fim: ${sw.elapsedMilliseconds}ms (count=${res.length})',
-          );
-          return res;
-        }(),
+        getAllGroupMatches(groupId),
+        svc.sessions.getSessionsByGroup(groupId),
+        svc.players.getPlayersByGroup(groupId),
         loadSeason(),
       ]);
-      StartupTimerLog.record(
-        '[startup] DashboardStore.fetch_paralelo fim: ${swFetch.elapsedMilliseconds}ms',
-      );
 
       final history = fetched[0] as List<dynamic>;
       final sessions = fetched[1] as List<SessionModel>;
@@ -162,7 +126,6 @@ class DashboardStore {
       final cur = monthKeyOf(DateTime.now());
       final prev = previousMonthKey(cur);
 
-      final swCalc = Stopwatch()..start();
       final milestones = computeGroupMilestones(
         allHistory: history,
         sessions: sessions,
@@ -198,17 +161,11 @@ class DashboardStore {
         overview: overview,
         updates: milestones,
       );
-      StartupTimerLog.record(
-        '[startup] DashboardStore.calculos fim: ${swCalc.elapsedMilliseconds}ms (total: ${swTotal.elapsedMilliseconds}ms)',
-      );
       // O grupo pode ter mudado durante o cálculo.
       if (_groupId != groupId) return;
       data = result;
       status.value = DashboardStatus.ready;
     } catch (e, st) {
-      StartupTimerLog.record(
-        '[startup] DashboardStore._run erro: ${swTotal.elapsedMilliseconds}ms ($e)',
-      );
       debugPrint('DashboardStore($groupId) falhou: $e\n$st');
       if (_groupId == groupId) status.value = DashboardStatus.error;
     }
