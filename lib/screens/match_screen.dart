@@ -1798,23 +1798,8 @@ class _MatchScreenState extends State<MatchScreen>
     );
   }
 
-  void _finishMatch() async {
-    if (AppServices.instance.features.isReadOnly) return;
-    _matchTimer?.cancel();
-    // Snapshot ANTES de zerar goleiros/estado: o código antigo montava as
-    // escalações do Supabase depois do setState que limpa firstGkRed/White,
-    // então o flag is_goalkeeper nunca era gravado.
-    final Map<String, dynamic>? gkRedSnap = firstGkRed;
-    final Map<String, dynamic>? gkWhiteSnap = firstGkWhite;
-    final List<Map<String, dynamic>> redSnap = List.from(teamRed);
-    final List<Map<String, dynamic>> whiteSnap = List.from(teamWhite);
-    final List<Map<String, dynamic>> eventsSnap = List.from(matchEvents);
-    final int redScoreSnap = scoreRed;
-    final int whiteScoreSnap = scoreWhite;
-    final int durationSnap = totalSecondsElapsed;
-    final DateTime startedAtSnap = _lastStartTime ??
-        DateTime.now().subtract(Duration(seconds: totalSecondsElapsed));
-    final Map<String, dynamic> matchRecord = {
+  Map<String, dynamic> _buildLocalMatchRecord() {
+    return {
       "match_id": DateTime.now().millisecondsSinceEpoch.toString(),
       "date": DateTime.now().toIso8601String(),
       "match_duration": _formatTime(totalSecondsElapsed),
@@ -1828,26 +1813,12 @@ class _MatchScreenState extends State<MatchScreen>
         "gk_white": firstGkWhite,
       },
     };
+  }
 
-    setState(() {
-      activeGkRed = null;
-      activeGkWhite = null;
-      firstGkRed = null;
-      firstGkWhite = null;
-    });
-    _saveMatchState();
-
-    // --- Persistência: nada aqui espera a rede ---------------------------
-    final String matchId = const Uuid().v4();
-
-    final List<Map<String, dynamic>> lineupMaps = buildMatchLineupMaps(
-      redPlayers: redSnap,
-      whitePlayers: whiteSnap,
-      gkRed: gkRedSnap,
-      gkWhite: gkWhiteSnap,
-    );
-
-    final List<Map<String, dynamic>> eventMaps = eventsSnap.map((ev) {
+  List<Map<String, dynamic>> _buildOutboxEventMaps(
+    List<Map<String, dynamic>> eventsSnap,
+  ) {
+    return eventsSnap.map((ev) {
       final pid = eventPlayerId(ev, 'player');
       final astId = eventPlayerId(ev, 'assist');
       // matchEvents guarda "Vermelho"/"Branco" pra exibição; o banco só
@@ -1863,6 +1834,28 @@ class _MatchScreenState extends State<MatchScreen>
         minute: ev['time']?.toString(),
       ).toMap(includeId: false)..remove('match_id');
     }).toList();
+  }
+
+  Future<void> _enqueueFinishedMatch({
+    required String matchId,
+    required List<Map<String, dynamic>> redSnap,
+    required List<Map<String, dynamic>> whiteSnap,
+    required Map<String, dynamic>? gkRedSnap,
+    required Map<String, dynamic>? gkWhiteSnap,
+    required List<Map<String, dynamic>> eventsSnap,
+    required int redScoreSnap,
+    required int whiteScoreSnap,
+    required int durationSnap,
+    required DateTime startedAtSnap,
+  }) async {
+    final List<Map<String, dynamic>> lineupMaps = buildMatchLineupMaps(
+      redPlayers: redSnap,
+      whitePlayers: whiteSnap,
+      gkRed: gkRedSnap,
+      gkWhite: gkWhiteSnap,
+    );
+    final List<Map<String, dynamic>> eventMaps =
+        _buildOutboxEventMaps(eventsSnap);
 
     // 1 escrita local rápida e o envio vai pra fila (retry automático).
     await AppServices.instance.outbox.enqueue({
@@ -1879,11 +1872,15 @@ class _MatchScreenState extends State<MatchScreen>
       'lineups': lineupMaps,
       'events': eventMaps,
     });
+  }
 
-    // Backup local do histórico: em segundo plano.
-    unawaited(_appendLocalHistory(matchRecord));
-
-    // Atualiza imediatamente a lista de partidas finalizadas para a fila de espera
+  void _recordFinishedMatchForBench({
+    required String matchId,
+    required List<Map<String, dynamic>> redSnap,
+    required List<Map<String, dynamic>> whiteSnap,
+    required Map<String, dynamic>? gkRedSnap,
+    required Map<String, dynamic>? gkWhiteSnap,
+  }) {
     final newFinishedInfo = FinishedMatchInfo(
       id: matchId,
       endTime: DateTime.now(),
@@ -1895,9 +1892,17 @@ class _MatchScreenState extends State<MatchScreen>
       }..removeWhere((id) => id.isEmpty),
     );
     _finishedMatches.add(newFinishedInfo);
+  }
 
-    bool isTie = scoreRed == scoreWhite;
-    bool redWon = scoreRed > scoreWhite;
+  ({
+    bool isTie,
+    bool redWon,
+    bool thresholdMet,
+    String popupTitle,
+    Color popupColor,
+  }) _computeFinishResult() {
+    final bool isTie = scoreRed == scoreWhite;
+    final bool redWon = scoreRed > scoreWhite;
     String popupTitle;
     Color popupColor;
 
@@ -1929,6 +1934,25 @@ class _MatchScreenState extends State<MatchScreen>
         ((redWon && redWinStreak >= winLimit) ||
             (!isTie && !redWon && whiteWinStreak >= winLimit));
 
+    return (
+      isTie: isTie,
+      redWon: redWon,
+      thresholdMet: thresholdMet,
+      popupTitle: popupTitle,
+      popupColor: popupColor,
+    );
+  }
+
+  ({
+    MatchExitAction defaultAction,
+    List<MatchExitAction> manualOptions,
+    List<Map<String, dynamic>> winners,
+    List<Map<String, dynamic>> losers,
+  }) _buildMatchExitOptions({
+    required bool isTie,
+    required bool redWon,
+    required bool thresholdMet,
+  }) {
     // Quem sai volta para o fim da fila alternando forte/fraco (em vez de
     // aleatório), para os próximos grupos saírem equilibrados. Ver QueueBalancer.
     List<Map<String, dynamic>> orderLeavers(List<Map<String, dynamic>> l) =>
@@ -1957,7 +1981,8 @@ class _MatchScreenState extends State<MatchScreen>
       badgeText: isTie
           ? "Ação Manual"
           : (redWon && !thresholdMet ? "Sugestão da Pelada" : "Ação Manual"),
-      description: "O ${_rs.fullLabel} sai de campo e dá lugar aos próximos da fila.",
+      description:
+          "O ${_rs.fullLabel} sai de campo e dá lugar aos próximos da fila.",
       leavingSummary: "${_rs.fullLabel} (${whiteLeavers.length} jogadores)",
       stayingSummary: "${_ls.fullLabel} continua em campo",
       leavers: whiteLeavers,
@@ -1972,7 +1997,8 @@ class _MatchScreenState extends State<MatchScreen>
       badgeText: isTie
           ? "Ação Manual"
           : (!redWon && !thresholdMet ? "Sugestão da Pelada" : "Ação Manual"),
-      description: "O ${_ls.fullLabel} sai de campo e dá lugar aos próximos da fila.",
+      description:
+          "O ${_ls.fullLabel} sai de campo e dá lugar aos próximos da fila.",
       leavingSummary: "${_ls.fullLabel} (${redLeavers.length} jogadores)",
       stayingSummary: "${_rs.fullLabel} continua em campo",
       leavers: redLeavers,
@@ -1989,7 +2015,8 @@ class _MatchScreenState extends State<MatchScreen>
           : (thresholdMet && streakAction == 'dual_exit'
               ? "Regra de Vitórias"
               : "Ação Manual"),
-      description: "Ambos os times saem de campo e 2 novos times da fila entram.",
+      description:
+          "Ambos os times saem de campo e 2 novos times da fila entram.",
       leavingSummary: "${_ls.fullLabel} e ${_rs.fullLabel}",
       stayingSummary: "Nenhum time continua em campo",
       leavers: bothLeavers,
@@ -2037,8 +2064,26 @@ class _MatchScreenState extends State<MatchScreen>
       defaultAction = redWon ? optWhite : optRed;
     }
 
-    final manualOptions = [optWhite, optRed, optBoth, optSplit];
+    return (
+      defaultAction: defaultAction,
+      manualOptions: [optWhite, optRed, optBoth, optSplit],
+      winners: winners,
+      losers: losers,
+    );
+  }
 
+  void _showFinishConfirmationDialog({
+    required int redScoreSnap,
+    required int whiteScoreSnap,
+    required bool isTie,
+    required bool thresholdMet,
+    required String popupTitle,
+    required Color popupColor,
+    required MatchExitAction defaultAction,
+    required List<MatchExitAction> manualOptions,
+    required List<Map<String, dynamic>> winners,
+    required List<Map<String, dynamic>> losers,
+  }) {
     void confirmExit(MatchExitAction action, bool mixAll) {
       if (action.type == MatchExitType.splitWinner) {
         if (isTie) {
@@ -2075,6 +2120,80 @@ class _MatchScreenState extends State<MatchScreen>
         // Depois de uma vitória só, quem ganhou fica como está.
         onConfirmMix: (isTie || thresholdMet) ? confirmExit : null,
       ),
+    );
+  }
+
+  void _finishMatch() async {
+    if (AppServices.instance.features.isReadOnly) return;
+    _matchTimer?.cancel();
+    // Snapshot ANTES de zerar goleiros/estado: o código antigo montava as
+    // escalações do Supabase depois do setState que limpa firstGkRed/White,
+    // então o flag is_goalkeeper nunca era gravado.
+    final Map<String, dynamic>? gkRedSnap = firstGkRed;
+    final Map<String, dynamic>? gkWhiteSnap = firstGkWhite;
+    final List<Map<String, dynamic>> redSnap = List.from(teamRed);
+    final List<Map<String, dynamic>> whiteSnap = List.from(teamWhite);
+    final List<Map<String, dynamic>> eventsSnap = List.from(matchEvents);
+    final int redScoreSnap = scoreRed;
+    final int whiteScoreSnap = scoreWhite;
+    final int durationSnap = totalSecondsElapsed;
+    final DateTime startedAtSnap = _lastStartTime ??
+        DateTime.now().subtract(Duration(seconds: totalSecondsElapsed));
+    final Map<String, dynamic> matchRecord = _buildLocalMatchRecord();
+
+    setState(() {
+      activeGkRed = null;
+      activeGkWhite = null;
+      firstGkRed = null;
+      firstGkWhite = null;
+    });
+    _saveMatchState();
+
+    // --- Persistência: nada aqui espera a rede ---------------------------
+    final String matchId = const Uuid().v4();
+    await _enqueueFinishedMatch(
+      matchId: matchId,
+      redSnap: redSnap,
+      whiteSnap: whiteSnap,
+      gkRedSnap: gkRedSnap,
+      gkWhiteSnap: gkWhiteSnap,
+      eventsSnap: eventsSnap,
+      redScoreSnap: redScoreSnap,
+      whiteScoreSnap: whiteScoreSnap,
+      durationSnap: durationSnap,
+      startedAtSnap: startedAtSnap,
+    );
+
+    // Backup local do histórico: em segundo plano.
+    unawaited(_appendLocalHistory(matchRecord));
+
+    // Atualiza imediatamente a lista de partidas finalizadas para a fila de espera
+    _recordFinishedMatchForBench(
+      matchId: matchId,
+      redSnap: redSnap,
+      whiteSnap: whiteSnap,
+      gkRedSnap: gkRedSnap,
+      gkWhiteSnap: gkWhiteSnap,
+    );
+
+    final result = _computeFinishResult();
+    final exitOptions = _buildMatchExitOptions(
+      isTie: result.isTie,
+      redWon: result.redWon,
+      thresholdMet: result.thresholdMet,
+    );
+
+    _showFinishConfirmationDialog(
+      redScoreSnap: redScoreSnap,
+      whiteScoreSnap: whiteScoreSnap,
+      isTie: result.isTie,
+      thresholdMet: result.thresholdMet,
+      popupTitle: result.popupTitle,
+      popupColor: result.popupColor,
+      defaultAction: exitOptions.defaultAction,
+      manualOptions: exitOptions.manualOptions,
+      winners: exitOptions.winners,
+      losers: exitOptions.losers,
     );
   }
 
