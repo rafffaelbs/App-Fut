@@ -87,7 +87,7 @@ void main() {
     )));
 
     expect(
-      find.text('Média simples dos 6 atributos (PAC, SHO, PAS, DRI, DEF, PHY)'),
+      find.text('Média simples dos 6 atributos (RIT, FIN, PAS, DRI, DEF, FIS)'),
       findsOneWidget,
     );
   });

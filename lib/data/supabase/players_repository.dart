@@ -616,8 +616,8 @@ class SupabasePlayersRepository implements PlayersRepository, PlayerAccountRepos
     return updated;
   }
 
-  /// Define (ou limpa) os atributos da comunidade de um jogador (PAC, SHO,
-  /// PAS, DRI, DEF, PHY de 0 a 100 + override opcional da Nota da Comunidade).
+  /// Define (ou limpa) os atributos da comunidade de um jogador (RIT, FIN,
+  /// PAS, DRI, DEF, FIS de 0 a 100 + override opcional da Nota da Comunidade).
   /// Somente admins do grupo podem chamar isso -- a checagem aqui é só para a
   /// UI reagir rápido; a garantia real é a policy de RLS de `players`.
   ///

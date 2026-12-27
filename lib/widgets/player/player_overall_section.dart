@@ -344,7 +344,7 @@ class PlayerOverallSection extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Calculada automaticamente a partir dos números coletados nas partidas do período selecionado: resultados (vitórias, empates, derrotas), gols, assistências, cartões, gols contra, clean sheets, hat-tricks, gols da virada e gols decisivos.',
+            'Calculada automaticamente a partir dos números coletados em todo o histórico de partidas (não muda com o filtro de período): resultados (vitórias, empates, derrotas), gols, assistências, cartões, gols contra, clean sheets, hat-tricks, gols da virada e gols decisivos.',
             style: TextStyle(color: Colors.white60, fontSize: 12, height: 1.35),
           ),
           const SizedBox(height: 12),

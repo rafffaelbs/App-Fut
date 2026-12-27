@@ -31,9 +31,9 @@ void main() {
       expect(attributeLabel('def', localized: true), 'DEF');
       expect(attributeLabel('phy', localized: true), 'FIS');
 
-      expect(attributeLabel('pac', localized: false), 'PAC');
-      expect(attributeLabel('sho', localized: false), 'SHO');
-      expect(attributeLabel('phy', localized: false), 'PHY');
+      expect(attributeLabel('pac', localized: false), 'RIT');
+      expect(attributeLabel('sho', localized: false), 'FIN');
+      expect(attributeLabel('phy', localized: false), 'FIS');
     });
 
     test('chave desconhecida faz fallback para uppercase', () {
@@ -43,18 +43,18 @@ void main() {
   });
 
   group('attributeLabel (via AppServices.instance.features)', () {
-    test('AppFeatures.personal() mantém PAC/SHO/PAS/DRI/DEF/PHY', () {
+    test('AppFeatures.personal() usa RIT/FIN/PAS/DRI/DEF/FIS', () {
       setupTestAppServices(features: const AppFeatures.personal());
 
-      expect(attributeLabel('pac'), 'PAC');
-      expect(attributeLabel('sho'), 'SHO');
+      expect(attributeLabel('pac'), 'RIT');
+      expect(attributeLabel('sho'), 'FIN');
       expect(attributeLabel('pas'), 'PAS');
       expect(attributeLabel('dri'), 'DRI');
       expect(attributeLabel('def'), 'DEF');
-      expect(attributeLabel('phy'), 'PHY');
+      expect(attributeLabel('phy'), 'FIS');
     });
 
-    test('AppFeatures.webReadonly() mantém PAC/SHO/PAS/DRI/DEF/PHY', () {
+    test('AppFeatures.webReadonly() usa RIT/FIN/PAS/DRI/DEF/FIS', () {
       setupTestAppServices(features: const AppFeatures.webReadonly());
 
       for (final key in kAttributeKeys) {
@@ -147,7 +147,7 @@ void main() {
       expect(find.byType(StarsBadge), findsNothing);
     });
 
-    testWidgets('FifaCard no personal mantém PAC/SHO/PHY e cosméticos', (tester) async {
+    testWidgets('FifaCard no personal usa RIT/FIN/FIS e mantém cosméticos', (tester) async {
       setupTestAppServices(features: const AppFeatures.personal());
       final frame = PlayerFrameInfo(resolveCosmetic(fullCosmetics));
 
@@ -173,9 +173,9 @@ void main() {
         ),
       );
 
-      expect(find.text('PAC'), findsOneWidget);
-      expect(find.text('SHO'), findsOneWidget);
-      expect(find.text('PHY'), findsOneWidget);
+      expect(find.text('RIT'), findsOneWidget);
+      expect(find.text('FIN'), findsOneWidget);
+      expect(find.text('FIS'), findsOneWidget);
       expect(find.byType(CosmeticFrame), findsOneWidget);
       expect(find.byType(StarsBadge), findsOneWidget);
     });

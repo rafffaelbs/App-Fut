@@ -113,7 +113,7 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
   bool _showRadarChart = true;
   bool _isAdmin = false;
 
-  /// Atributos da comunidade (PAC/SHO/PAS/DRI/DEF/PHY + override).
+  /// Atributos da comunidade (RIT/FIN/PAS/DRI/DEF/FIS + override).
   CommunityAttributes _community = CommunityAttributes.empty;
 
   @override

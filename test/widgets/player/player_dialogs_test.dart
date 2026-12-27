@@ -366,7 +366,7 @@ void main() {
 
     expect(find.text('Atributos da comunidade · Enzo'), findsOneWidget);
 
-    // Valor inválido no primeiro campo (PAC)
+    // Valor inválido no primeiro campo (RIT)
     await tester.enterText(find.byType(TextField).first, '150');
     await tester.tap(find.text('Salvar'));
     await tester.pumpAndSettle();

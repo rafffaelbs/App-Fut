@@ -24,16 +24,16 @@ const double kCommunityNeutral = 50.0;
 const int kOverallMax = 99;
 
 /// Os 6 atributos da comunidade, na ordem de exibição do card FIFA
-/// (coluna esquerda: PAC/SHO/PAS, coluna direita: DRI/DEF/PHY).
+/// (coluna esquerda: RIT/FIN/PAS, coluna direita: DRI/DEF/FIS).
 const List<String> kAttributeKeys = ['pac', 'sho', 'pas', 'dri', 'def', 'phy'];
 
 const Map<String, String> kAttributeLabels = {
-  'pac': 'PAC',
-  'sho': 'SHO',
+  'pac': 'RIT',
+  'sho': 'FIN',
   'pas': 'PAS',
   'dri': 'DRI',
   'def': 'DEF',
-  'phy': 'PHY',
+  'phy': 'FIS',
 };
 
 const Map<String, String> kAttributeDescriptions = {
