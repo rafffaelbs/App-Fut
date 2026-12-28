@@ -1146,7 +1146,11 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
           RatingPill(rating: nota, fontSize: first ? 13 : 11),
           const SizedBox(height: 6),
           Text(
-            '${isGk ? s.gkGames : s.matches} ${isGk ? 'jogos' : 'partidas'}',
+            () {
+              final n = isGk ? s.gkGames : s.matches;
+              final one = n == 1;
+              return '$n ${isGk ? (one ? 'jogo' : 'jogos') : (one ? 'partida' : 'partidas')}';
+            }(),
             style: const TextStyle(color: _Vs.textMuted, fontSize: 10),
           ),
           WdlText(

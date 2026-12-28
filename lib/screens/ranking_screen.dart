@@ -512,6 +512,39 @@ class _RankingScreenState extends State<RankingScreen> {
     });
   }
 
+  /// Valor e rótulo em destaque do goleiro, conforme o "Ordenar por".
+  (String, String, String) _gkMetric(Map<String, dynamic> p) {
+    switch (_gkSortColumn) {
+      case 'nota':
+        return ((p['nota'] as num).toStringAsFixed(1), 'Nota', 'Nota');
+      case 'games':
+        return ('${p['games']}', 'Jogos', 'Jgs');
+      case 'conceded':
+        return ('${p['conceded']}', 'Gols sofridos', 'GS');
+      case 'goals':
+        return ('${p['goals']}', 'Gols', 'Gols');
+      case 'assists':
+        return ('${p['assists']}', 'Assistências', 'Ast');
+      case 'clean_sheets':
+      default:
+        return ('${p['clean_sheets']}', 'Jogos sem sofrer gol', 'CS');
+    }
+  }
+
+  /// Linha de detalhes do goleiro: tudo que NÃO é o critério em destaque.
+  String _gkDetail(Map<String, dynamic> p) {
+    final parts = <String>[
+      if (_gkSortColumn != 'clean_sheets')
+        '${p['clean_sheets'] ?? 0} sem sofrer',
+      if (_gkSortColumn != 'conceded') '${p['conceded'] ?? 0} sofridos',
+      if (_gkSortColumn != 'goals') '⚽ ${p['goals'] ?? 0}',
+      if (_gkSortColumn != 'assists') '👟 ${p['assists'] ?? 0}',
+    ];
+    return parts.join(' · ');
+  }
+
+  static String _jogosLabel(int n) => '$n ${n == 1 ? 'jogo' : 'jogos'}';
+
   void _applyGkSorting(List<Map<String, dynamic>> list) {
     list.sort((a, b) {
       int cmp = 0;
@@ -1324,9 +1357,9 @@ class _RankingScreenState extends State<RankingScreen> {
     final double nota = player['nota'] as double;
     final cosmetic = cosmeticOfMap(player);
     final String metric = isGk
-        ? '${player['clean_sheets'] ?? 0}'
+        ? _gkMetric(player).$1
         : '${(player['goals'] as int) + (player['assists'] as int)}';
-    final String metricLabel = isGk ? 'Jogos sem sofrer gol' : 'G+A';
+    final String metricLabel = isGk ? _gkMetric(player).$2 : 'G+A';
 
     return GestureDetector(
       onTap: () => _openPlayer(player),
@@ -1365,7 +1398,7 @@ class _RankingScreenState extends State<RankingScreen> {
           ] else ...[
             const SizedBox(height: 4),
             Text(
-              '${player['conceded'] ?? 0} sofridos · ⚽ ${player['goals'] ?? 0} · 👟 ${player['assists'] ?? 0}',
+              _gkDetail(player),
               textAlign: TextAlign.center,
               style: const TextStyle(color: AppColors.textMuted, fontSize: 10),
             ),
@@ -1374,7 +1407,7 @@ class _RankingScreenState extends State<RankingScreen> {
           RatingPill(rating: nota, fontSize: first ? 15 : 13),
           const SizedBox(height: 6),
           Text(
-            '${player['games']} jogos',
+            _jogosLabel(player['games'] as int),
             style: const TextStyle(color: AppColors.textMuted, fontSize: 10),
           ),
           WdlText(
@@ -1413,9 +1446,9 @@ class _RankingScreenState extends State<RankingScreen> {
         final player = items[i];
         final int games = player['games'] as int;
         final String metric = isGk
-            ? '${player['clean_sheets'] ?? 0}'
+            ? _gkMetric(player).$1
             : '${(player['goals'] as int) + (player['assists'] as int)}';
-        final String metricLabel = isGk ? 'CS' : 'G+A';
+        final String metricLabel = isGk ? _gkMetric(player).$3 : 'G+A';
 
         return GestureDetector(
           onTap: () => _openPlayer(player),
@@ -1460,7 +1493,7 @@ class _RankingScreenState extends State<RankingScreen> {
                             )
                           else
                             Text(
-                              '${player['conceded'] ?? 0} sofridos · ⚽ ${player['goals'] ?? 0} · 👟 ${player['assists'] ?? 0} · ',
+                              '${_gkDetail(player)} · ',
                               style: const TextStyle(
                                 color: AppColors.textMuted,
                                 fontSize: 12,
