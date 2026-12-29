@@ -123,6 +123,16 @@ class SupabaseMatchesRepository implements MatchesRepository {
     final cacheKey = 'matches:session:$sessionId';
     List<MatchModel> remote = [];
     bool loaded = false;
+    // Já sabemos que está sem internet: mostra o cache na hora, sem esperar
+    // os 8 s de timeout de cada tentativa (e sem o caminho antigo, que faz
+    // uma consulta de rede por partida).
+    if (OfflineCooldown.isOffline) {
+      final cached = await _cache.read(cacheKey);
+      if (cached != null) {
+        final fromCache = cached.asMapList().map(MatchModel.fromMap).toList();
+        return _mergePendingSession(sessionId, fromCache);
+      }
+    }
     try {
       final matchesResp = await _client
           .from("matches")
@@ -137,7 +147,9 @@ class SupabaseMatchesRepository implements MatchesRepository {
       await _cache.write(cacheKey, raw);
       remote = raw.map(MatchModel.fromMap).toList();
       loaded = true;
+      OfflineCooldown.markOnline();
     } catch (e) {
+      OfflineCooldown.recordError(e);
       final cached = await _cache.read(cacheKey);
       if (cached != null) {
         remote = cached.asMapList().map(MatchModel.fromMap).toList();
@@ -145,8 +157,8 @@ class SupabaseMatchesRepository implements MatchesRepository {
       }
     }
 
-    if (!loaded) {
-      // Sem rede e sem cache: tenta o caminho antigo (sem joins).
+    if (!loaded && !OfflineCooldown.isOffline) {
+      // Erro que não é falta de internet e sem cache: tenta o caminho antigo.
       try {
         final matchesResp = await _client
             .from("matches")
@@ -169,6 +181,11 @@ class SupabaseMatchesRepository implements MatchesRepository {
       } catch (_) {}
     }
 
+    return _mergePendingSession(sessionId, remote);
+  }
+
+  Future<List<MatchModel>> _mergePendingSession(
+      String sessionId, List<MatchModel> remote) async {
     final pending = await _pendingMatches(sessionId: sessionId);
     if (pending.isEmpty) return remote;
     final known = remote.map((m) => m.id).toSet();
