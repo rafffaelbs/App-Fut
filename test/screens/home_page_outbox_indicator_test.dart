@@ -140,8 +140,8 @@ void main() {
       await tester.tap(cloudButton);
       await tester.pumpAndSettle();
 
-      expect(find.text('2 partida(s) aguardando envio'), findsOneWidget);
-      expect(find.text('1 partida(s) com problema'), findsOneWidget);
+      expect(find.text('2 item(ns) aguardando envio (peladas, jogadores ou partidas)'), findsOneWidget);
+      expect(find.text('1 item(ns) com problema'), findsOneWidget);
       expect(find.text('Abra a pelada para ver os detalhes e tentar de novo'), findsOneWidget);
     });
   });

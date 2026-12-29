@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import 'supabase_config.dart';
 import 'cache_store.dart';
 import 'action_logs_repository.dart';
+import 'supabase_setup_outbox.dart';
 import '../../models/cosmetic_effect.dart';
 import '../../models/player_model.dart';
 import '../../models/player_badge_model.dart';
@@ -99,6 +100,7 @@ class SupabasePlayersRepository implements PlayersRepository, PlayerAccountRepos
   final PermissionService _permissions;
   final ActionLogsRepository _logs;
   final String? Function()? _currentUserIdProvider;
+  final SupabaseSetupOutbox? _setupOutbox;
   static const _uuid = Uuid();
 
   SupabasePlayersRepository({
@@ -107,7 +109,9 @@ class SupabasePlayersRepository implements PlayersRepository, PlayerAccountRepos
     PermissionService? permissions,
     ActionLogsRepository? logsRepo,
     String? Function()? currentUserIdProvider,
-  })  : _client = client ?? supabase,
+    SupabaseSetupOutbox? setupOutbox,
+  })  : _setupOutbox = setupOutbox,
+        _client = client ?? supabase,
         _cache = cache ?? CacheStore(),
         _permissions = permissions ?? SupabasePermissionService(),
         _logs = logsRepo ?? SupabaseActionLogsRepository(client: client ?? supabase),
@@ -122,6 +126,34 @@ class SupabasePlayersRepository implements PlayersRepository, PlayerAccountRepos
   /// if the network call fails (e.g. no connection) -- in that case we
   /// return the last known good result instead of an empty list.
   Future<List<PlayerModel>> getPlayersByGroup(String groupId) async {
+    final list = await _fetchPlayersByGroup(groupId);
+    return _withPendingPlayers(groupId, list);
+  }
+
+  /// Junta jogadores criados offline que ainda não subiram (senão sumiriam da
+  /// lista assim que a internet voltasse, antes do envio terminar).
+  Future<List<PlayerModel>> _withPendingPlayers(
+      String groupId, List<PlayerModel> list) async {
+    if (_setupOutbox == null) return list;
+    try {
+      final jobs = await SupabaseSetupOutbox.readAll();
+      final ids = list.map((p) => p.id).toSet();
+      final extra = <PlayerModel>[];
+      for (final j in jobs) {
+        if (j['kind'] != setupKindCreatePlayer) continue;
+        if (j['group_id']?.toString() != groupId) continue;
+        final payload = Map<String, dynamic>.from(j['payload'] as Map);
+        final id = payload['id']?.toString() ?? '';
+        if (id.isEmpty || ids.contains(id)) continue;
+        extra.add(PlayerModel.fromMap(payload));
+      }
+      return extra.isEmpty ? list : [...list, ...extra];
+    } catch (_) {
+      return list;
+    }
+  }
+
+  Future<List<PlayerModel>> _fetchPlayersByGroup(String groupId) async {
     final cacheKey = 'players:group:$groupId';
 
     if (OfflineCooldown.isOffline) {
@@ -198,23 +230,63 @@ class SupabasePlayersRepository implements PlayersRepository, PlayerAccountRepos
 
     final playerId = insertPayload['id'] as String;
 
-    return createGhostPlayerFlow<PlayerModel>(
-      // Sem .select(): não pede a linha de volta (S1b).
-      insertPlayer: () => _client.from('players').insert(insertPayload),
-      insertGroupMember: () => _client.from('group_members').insert({
-        'group_id': groupId,
-        'player_id': playerId,
-        'role': 'member',
-      }),
-      fetchPlayer: () async {
-        final player = await getPlayerById(playerId);
-        if (player == null) {
-          throw Exception('Jogador criado, mas não foi possível lê-lo de volta.');
-        }
-        return player;
-      },
-      invalidateCache: () => _cache.invalidate('players:group:$groupId'),
+    final setup = _setupOutbox;
+    // Sem internet (já detectado): guarda no aparelho na hora, sem esperar.
+    if (setup != null && OfflineCooldown.isOffline) {
+      return _createGhostPlayerOffline(setup, groupId, insertPayload);
+    }
+
+    try {
+      return await createGhostPlayerFlow<PlayerModel>(
+        // Sem .select(): não pede a linha de volta (S1b).
+        insertPlayer: () => _client.from('players').insert(insertPayload),
+        insertGroupMember: () => _client.from('group_members').insert({
+          'group_id': groupId,
+          'player_id': playerId,
+          'role': 'member',
+        }),
+        fetchPlayer: () async {
+          final player = await getPlayerById(playerId);
+          if (player == null) {
+            throw Exception(
+                'Jogador criado, mas não foi possível lê-lo de volta.');
+          }
+          return player;
+        },
+        invalidateCache: () => _cache.invalidate('players:group:$groupId'),
+      ).timeout(const Duration(seconds: 15));
+    } catch (e) {
+      // Só falta de internet vira fila. Erro do servidor (permissão, dado
+      // inválido) continua aparecendo para o usuário.
+      if (setup != null && OfflineCooldown.isNetworkError(e)) {
+        OfflineCooldown.recordError(e);
+        return _createGhostPlayerOffline(setup, groupId, insertPayload);
+      }
+      rethrow;
+    }
+  }
+
+  /// Guarda o jogador na fila (`pending_setup_v1`) e já o coloca no cache local
+  /// para aparecer no elenco e no seletor de presentes. O mesmo id é reenviado
+  /// depois (duplicado = sucesso), então nunca cria dois.
+  Future<PlayerModel> _createGhostPlayerOffline(
+    SupabaseSetupOutbox setup,
+    String groupId,
+    Map<String, dynamic> payload,
+  ) async {
+    await setup.enqueue(
+      kind: setupKindCreatePlayer,
+      groupId: groupId,
+      payload: payload,
     );
+    final cacheKey = 'players:group:$groupId';
+    final cached = await _cache.read(cacheKey);
+    final rows = cached?.asMapList() ?? <Map<String, dynamic>>[];
+    if (!rows.any((r) => r['id']?.toString() == payload['id'])) {
+      rows.add({...payload, 'created_at': DateTime.now().toIso8601String()});
+      await _cache.write(cacheKey, rows);
+    }
+    return PlayerModel.fromMap(payload);
   }
 
   /// Creates or links a player to a user account.

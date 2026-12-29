@@ -15,7 +15,9 @@ import 'data/supabase/sessions_repository.dart';
 import 'data/supabase/supabase_auth_service.dart';
 import 'data/supabase/supabase_config.dart';
 import 'data/supabase/supabase_diagnostics_service.dart';
+import 'data/supabase/combined_outbox.dart';
 import 'data/supabase/supabase_match_outbox.dart';
+import 'data/supabase/supabase_setup_outbox.dart';
 import 'data/supabase/cached_permission_service.dart';
 import 'data/supabase/supabase_permission_service.dart';
 import 'data/supabase/supabase_share_link_repository.dart';
@@ -34,13 +36,20 @@ Future<void> bootstrapPersonal() async {
     permissions: permissions,
   );
   final actionLogs = SupabaseActionLogsRepository(client: client);
+  // Fila de jogadores/peladas criados sem internet (pending_setup_v1).
+  final setupOutbox = SupabaseSetupOutbox();
   final players = SupabasePlayersRepository(
     client: client,
     permissions: permissions,
     logsRepo: actionLogs,
+    setupOutbox: setupOutbox,
   );
   final matches = SupabaseMatchesRepository(client: client);
-  final outbox = SupabaseMatchOutbox(matchesRepository: matches);
+  // Ordem do envio: jogadores -> peladas -> partidas.
+  final outbox = CombinedOutbox(
+    setup: setupOutbox,
+    matches: SupabaseMatchOutbox(matchesRepository: matches),
+  );
   final diagnostics = SupabaseDiagnosticsService(client: client);
   final shareLinks = SupabaseShareLinkRepository(client: client);
 
@@ -57,7 +66,8 @@ Future<void> bootstrapPersonal() async {
     ),
     players: players,
     playerAccounts: players,
-    sessions: SupabaseSessionsRepository(client: client),
+    sessions:
+        SupabaseSessionsRepository(client: client, setupOutbox: setupOutbox),
     matches: matches,
     sessionArrivals: SupabaseSessionArrivalsRepository(client: client),
     actionLogs: actionLogs,

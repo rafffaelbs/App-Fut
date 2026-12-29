@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import '../../domain/services/setup_outbox_info.dart'
+    show describeSetupJob, formatSetupErrorMessage;
 import 'package:flutter/services.dart';
 
 import '../../app/app_services.dart';
@@ -425,13 +427,14 @@ void showPendingSyncDialog({
                         )
                       else if (count > 0)
                         Text(
-                          "$count partida(s) aguardando envio ao servidor."
+                          "$count item(ns) aguardando envio ao servidor "
+                          "(peladas, jogadores ou partidas)."
                           "${err != null ? '\n\nÚltimo erro: $err' : ''}",
                           style: const TextStyle(color: Colors.white70),
                         )
                       else
                         const Text(
-                          "Nenhuma partida aguardando envio regular.",
+                          "Nada aguardando envio regular.",
                           style: TextStyle(color: Colors.white70),
                         ),
                       if (failedCount > 0) ...[
@@ -447,7 +450,7 @@ void showPendingSyncDialog({
                             ),
                             SizedBox(width: 8),
                             Text(
-                              "Partidas com problema",
+                              "Itens com problema",
                               style: TextStyle(
                                 color: AppColors.textWhite,
                                 fontWeight: FontWeight.bold,
@@ -561,13 +564,22 @@ class FailedMatchCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final matchId = job['match_id']?.toString() ?? '';
-    final scoreAndDate =
-        formatFailedMatchScoreAndDate(job, leftStyle, rightStyle);
-    final errorReason = formatOutboxErrorMessage(
-      job['error_code']?.toString(),
-      job['error_message']?.toString(),
-    );
+    final isSetup = job['kind'] != null && job['op_id'] != null;
+    final matchId =
+        (isSetup ? job['op_id'] : job['match_id'])?.toString() ?? '';
+    final scoreAndDate = isSetup
+        ? describeSetupJob(job)
+        : formatFailedMatchScoreAndDate(job, leftStyle, rightStyle);
+    final errorReason = isSetup
+        ? formatSetupErrorMessage(
+            job['error_code']?.toString(),
+            job['error_message']?.toString(),
+            kind: job['kind']?.toString(),
+          )
+        : formatOutboxErrorMessage(
+            job['error_code']?.toString(),
+            job['error_message']?.toString(),
+          );
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -617,7 +629,7 @@ class FailedMatchCard extends StatelessWidget {
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
-                        content: Text("Dados da partida copiados com sucesso!"),
+                        content: Text("Dados copiados com sucesso!"),
                         duration: Duration(seconds: 2),
                       ),
                     );
@@ -657,13 +669,13 @@ class FailedMatchCard extends StatelessWidget {
                     builder: (confirmCtx) => AlertDialog(
                       backgroundColor: AppColors.headerBlue,
                       title: const Text(
-                        "Descartar partida?",
+                        "Descartar item?",
                         style: TextStyle(color: AppColors.textWhite),
                       ),
                       content: const Text(
-                        "Esta partida será removida deste aparelho e não será enviada ao servidor. "
+                        "Este item será removido deste aparelho e não será enviado ao servidor. "
                         "Você pode copiar os dados antes de descartar para não perder as informações.\n\n"
-                        "Deseja realmente descartar esta partida?",
+                        "Deseja realmente descartar este item?",
                         style: TextStyle(color: Colors.white70),
                       ),
                       actions: [
