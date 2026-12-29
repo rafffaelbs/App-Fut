@@ -6,22 +6,14 @@ import '../constants/app_colors.dart';
 import '../constants/web_site_config.dart';
 import '../domain/repositories/share_link_repository.dart';
 
-enum _ShareLinkViewState {
-  loading,
-  loaded,
-  error,
-  accessDenied,
-}
+enum _ShareLinkViewState { loading, loaded, error, accessDenied }
 
 /// Tela de administração do link público somente leitura do site do grupo.
 ///
 /// Permite consultar, gerar, copiar, girar e desativar o token via
 /// [ShareLinkRepository]. Nunca registra o token em logs.
 class ShareLinkScreen extends StatefulWidget {
-  const ShareLinkScreen({
-    super.key,
-    required this.groupId,
-  });
+  const ShareLinkScreen({super.key, required this.groupId});
 
   final String groupId;
 
@@ -64,7 +56,9 @@ class _ShareLinkScreenState extends State<ShareLinkScreen> {
       final token = await repo.getToken(widget.groupId);
       if (!mounted) return;
       setState(() {
-        _token = (token != null && token.trim().isNotEmpty) ? token.trim() : null;
+        _token = (token != null && token.trim().isNotEmpty)
+            ? token.trim()
+            : null;
         _viewState = _ShareLinkViewState.loaded;
       });
     } on ShareLinkAccessDenied catch (e) {
@@ -203,12 +197,10 @@ class _ShareLinkScreenState extends State<ShareLinkScreen> {
       setState(() {
         _token = null;
         _viewState = _ShareLinkViewState.loaded;
-        _showRotatedNotice = false;
+        _showRotatedNotice = true;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Link do site desativado com sucesso.'),
-        ),
+        const SnackBar(content: Text('Link do site desativado com sucesso.')),
       );
     } on ShareLinkAccessDenied catch (e) {
       if (!mounted) return;
@@ -237,7 +229,9 @@ class _ShareLinkScreenState extends State<ShareLinkScreen> {
     await Clipboard.setData(ClipboardData(text: url));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Link copiado para a área de transferência.')),
+      const SnackBar(
+        content: Text('Link copiado para a área de transferência.'),
+      ),
     );
   }
 
@@ -268,7 +262,8 @@ class _ShareLinkScreenState extends State<ShareLinkScreen> {
           icon: Icons.lock_outline,
           iconColor: AppColors.danger,
           title: 'Acesso negado',
-          message: _errorMessage ??
+          message:
+              _errorMessage ??
               'Apenas administradores podem gerenciar o link do site.',
         );
       case _ShareLinkViewState.error:
@@ -276,7 +271,8 @@ class _ShareLinkScreenState extends State<ShareLinkScreen> {
           icon: Icons.wifi_off_outlined,
           iconColor: AppColors.warning,
           title: 'Erro ao carregar',
-          message: _errorMessage ??
+          message:
+              _errorMessage ??
               'Não foi possível carregar o link do site. Verifique sua conexão.',
           action: FilledButton.icon(
             key: const Key('share_link_retry_button'),
@@ -343,13 +339,40 @@ class _ShareLinkScreenState extends State<ShareLinkScreen> {
                 ),
                 textAlign: TextAlign.center,
               ),
-              if (action != null) ...[
-                const SizedBox(height: 20),
-                action,
-              ],
+              if (action != null) ...[const SizedBox(height: 20), action],
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildFutNotice() {
+    return Container(
+      key: const Key('share_link_rotated_notice'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.warning.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.warning.withValues(alpha: 0.5)),
+      ),
+      child: const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.warning_amber_rounded, color: AppColors.warning, size: 22),
+          SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'Atenção: o link curto /fut só muda após atualizar o '
+              'secret FUT_TOKEN e rodar o deploy.',
+              style: TextStyle(
+                color: AppColors.textWhite,
+                fontSize: 13,
+                height: 1.4,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -358,6 +381,10 @@ class _ShareLinkScreenState extends State<ShareLinkScreen> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        if (_showRotatedNotice) ...[
+          _buildFutNotice(),
+          const SizedBox(height: 16),
+        ],
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
@@ -432,39 +459,7 @@ class _ShareLinkScreenState extends State<ShareLinkScreen> {
       padding: const EdgeInsets.all(16),
       children: [
         if (_showRotatedNotice) ...[
-          Container(
-            key: const Key('share_link_rotated_notice'),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppColors.warning.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: AppColors.warning.withValues(alpha: 0.5),
-              ),
-            ),
-            child: const Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.warning_amber_rounded,
-                  color: AppColors.warning,
-                  size: 22,
-                ),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Atenção: o link curto /fut só muda após atualizar o '
-                    'secret FUT_TOKEN e rodar o deploy.',
-                    style: TextStyle(
-                      color: AppColors.textWhite,
-                      fontSize: 13,
-                      height: 1.4,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          _buildFutNotice(),
           const SizedBox(height: 16),
         ],
         Container(

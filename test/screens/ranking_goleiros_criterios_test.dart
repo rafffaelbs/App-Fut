@@ -108,4 +108,43 @@ void main() {
     expect(find.text('1 jogo'), findsWidgets);
     expect(find.text('1 jogos'), findsNothing);
   });
+
+  testWidgets('Ver todos: colunas de gols e assistências e ordem por gols sofridos',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    setupTestAppServices(
+      features: const AppFeatures.public(),
+      players: StubPlayersRepository(players: const [
+        PlayerModel(id: 'g1', name: 'G1', rating: 8),
+        PlayerModel(id: 'g2', name: 'G2', rating: 8),
+        PlayerModel(id: 'g3', name: 'G3', rating: 8),
+        PlayerModel(id: 'g4', name: 'G4', rating: 8),
+      ]),
+      matches: StubMatchesRepository(matches: [
+        _m('m1', 3, 0, 'g4', 'g1'), // g4 sofre 0, g1 sofre 3
+        _m('m2', 2, 1, 'g2', 'g3'), // g2 sofre 1, g3 sofre 2
+      ]),
+    );
+    await tester.binding.setSurfaceSize(const Size(800, 1400));
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(body: RankingScreen(groupId: 'g', tournamentId: 's1')),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Goleiros'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Ver todos'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ranking Completo (Goleiros)'), findsOneWidget);
+    expect(find.text('G'), findsWidgets);
+    expect(find.text('A'), findsWidgets);
+    await tester.tap(find.text('GS'));
+    await tester.pumpAndSettle();
+    final ys = {
+      for (final n in ['G4', 'G2', 'G3', 'G1'])
+        n: tester.getTopLeft(find.text(n).last).dy,
+    };
+    expect(ys['G4']! < ys['G2']! && ys['G2']! < ys['G3']! && ys['G3']! < ys['G1']!,
+        isTrue,
+        reason: 'menos gols sofridos primeiro: G4(0), G2(1), G3(2), G1(3)');
+  });
 }

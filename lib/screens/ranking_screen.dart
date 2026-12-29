@@ -1159,22 +1159,26 @@ class _RankingScreenState extends State<RankingScreen> {
                               Colors.greenAccent,
                               sort,
                             ),
-                            const SizedBox(width: 15),
+                            const SizedBox(width: 8),
                             _gkSortHeader(
                               'CS',
                               'clean_sheets',
                               Colors.blueAccent,
                               sort,
                             ),
-                            const SizedBox(width: 15),
+                            const SizedBox(width: 8),
                             _gkSortHeader(
                               'GS',
                               'conceded',
                               Colors.redAccent,
                               sort,
                             ),
-                            const SizedBox(width: 15),
+                            const SizedBox(width: 8),
                             _gkSortHeader('Jgs', 'games', Colors.white54, sort),
+                            const SizedBox(width: 8),
+                            _gkSortHeader('G', 'goals', Colors.white54, sort),
+                            const SizedBox(width: 8),
+                            _gkSortHeader('A', 'assists', Colors.white54, sort),
                           ],
                         ),
                       ),
@@ -1217,45 +1221,31 @@ class _RankingScreenState extends State<RankingScreen> {
                                 children: [
                                   // Nota
                                   SizedBox(width: 48, child: Center(child: RatingPill(rating: player['nota'] as double, fontSize: 12))),
-                                  const SizedBox(width: 15),
-                                  // CS
-                                  SizedBox(
-                                    width: 25,
-                                    child: Text(
-                                      '${player['clean_sheets']}',
-                                      style: const TextStyle(
-                                        color: Colors.blueAccent,
-                                        fontSize: 11,
+                                  for (final col in const [
+                                    ['clean_sheets', Colors.blueAccent],
+                                    ['conceded', Colors.redAccent],
+                                    ['games', Colors.white38],
+                                    ['goals', Colors.white38],
+                                    ['assists', Colors.white38],
+                                  ]) ...[
+                                    const SizedBox(width: 8),
+                                    SizedBox(
+                                      width: 25,
+                                      child: Text(
+                                        '${player[col[0] as String] ?? 0}',
+                                        style: TextStyle(
+                                          color: _gkSortColumn == col[0]
+                                              ? Colors.white
+                                              : col[1] as Color,
+                                          fontWeight: _gkSortColumn == col[0]
+                                              ? FontWeight.bold
+                                              : FontWeight.normal,
+                                          fontSize: 11,
+                                        ),
+                                        textAlign: TextAlign.center,
                                       ),
-                                      textAlign: TextAlign.center,
                                     ),
-                                  ),
-                                  const SizedBox(width: 15),
-                                  // GS
-                                  SizedBox(
-                                    width: 25,
-                                    child: Text(
-                                      '${player['conceded']}',
-                                      style: const TextStyle(
-                                        color: Colors.redAccent,
-                                        fontSize: 11,
-                                      ),
-                                      textAlign: TextAlign.center,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 15),
-                                  // Jogos
-                                  SizedBox(
-                                    width: 25,
-                                    child: Text(
-                                      '${player['games']}',
-                                      style: const TextStyle(
-                                        color: Colors.white38,
-                                        fontSize: 11,
-                                      ),
-                                      textAlign: TextAlign.center,
-                                    ),
-                                  ),
+                                  ],
                                 ],
                               ),
                             );

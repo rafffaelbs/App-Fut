@@ -223,6 +223,8 @@ void main() {
       expect(fakeRepo.revokeCalls, 1);
       expect(find.text('Link do site desativado'), findsOneWidget);
       expect(find.text('Gerar link'), findsOneWidget);
+      // Depois de desativar, /fut continua apontando para o token antigo.
+      expect(find.byKey(const Key('share_link_rotated_notice')), findsOneWidget);
     });
 
     testWidgets('erro de rede exibe botão Tentar de novo e recupera ao clicar', (tester) async {
