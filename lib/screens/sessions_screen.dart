@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/friendly_error.dart';
 import '../constants/app_colors.dart';
 import '../models/session_model.dart';
 import 'package:app_do_fut/app/app_services.dart';
@@ -124,7 +125,12 @@ class _SessionsScreenState extends State<SessionsScreen> {
           debugPrint('Error saving session: $e');
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Erro ao salvar: ${e.toString()}')),
+              SnackBar(
+                  content: Text(friendlyError(e,
+                      acao: existing == null
+                          ? 'criar a pelada'
+                          : 'salvar a pelada')),
+                  duration: const Duration(seconds: 6)),
             );
           }
         }
@@ -147,7 +153,10 @@ class _SessionsScreenState extends State<SessionsScreen> {
       debugPrint('Error deleting session: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao excluir: ${e.toString()}')),
+          SnackBar(
+              content: Text(friendlyError(e, acao: 'excluir a pelada')),
+              duration: const Duration(seconds: 6),
+            ),
         );
       }
     } finally {

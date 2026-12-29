@@ -515,12 +515,12 @@ class _HomePageState extends State<HomePage> {
             children: [
               if (pendingCount > 0)
                 Text(
-                  '$pendingCount partida(s) aguardando envio',
+                  '$pendingCount item(ns) aguardando envio (peladas, jogadores ou partidas)',
                   style: const TextStyle(color: AppColors.textWhite, fontSize: 14),
                 ),
               if (failedCount > 0)
                 Text(
-                  '$failedCount partida(s) com problema',
+                  '$failedCount item(ns) com problema',
                   style: const TextStyle(color: AppColors.danger, fontSize: 14),
                 ),
               const SizedBox(height: 12),

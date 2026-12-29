@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/friendly_error.dart';
 import '../constants/app_colors.dart';
 import 'package:app_do_fut/app/app_services.dart';
 import '../utils/rating_calculator.dart';
@@ -158,7 +159,10 @@ class _PlayersScreenState extends State<PlayersScreen> {
       debugPrint("Error adding player: $e");
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao adicionar: ${e.toString()}')),
+          SnackBar(
+            content: Text(friendlyError(e, acao: 'adicionar o jogador')),
+            duration: const Duration(seconds: 6),
+          ),
         );
       }
     } finally {
