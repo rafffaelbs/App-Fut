@@ -4,7 +4,6 @@ import 'dart:math';
 import 'package:app_do_fut/constants/app_colors.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/constants.dart';
 import '../utils/entering_players_calculator.dart';
@@ -16,8 +15,8 @@ import '../utils/team_balancer.dart';
 
 import '../utils/roster_utils.dart';
 import '../utils/match_lineup_builder.dart';
-import '../utils/stats_calculator.dart';
 import '../services/group_bootstrap.dart';
+import '../services/match_state_store.dart';
 import '../services/team_style_manager.dart';
 import '../models/team_style.dart';
 import 'package:uuid/uuid.dart';
@@ -26,16 +25,18 @@ import '../models/session_model.dart';
 import '../models/match_event_model.dart';
 
 import '../widgets/match/match_scoreboard.dart';
-import '../widgets/match/match_player_tile.dart';
-import '../widgets/match/tactical_pitch.dart';
-import '../widgets/match/match_events_panel.dart';
-import '../widgets/match/arrival_swipe.dart';
-import '../widgets/match/waiting_player_card.dart';
 import '../widgets/match/match_finish_confirmation_dialog.dart';
+import '../widgets/match/match_tab.dart';
+import '../widgets/match/next_teams_tab.dart';
+import '../widgets/match/order_arrival_tab.dart';
 import '../widgets/shared/player_name_text.dart';
-import '../widgets/shared/player_avatar_frame.dart';
 import '../utils/bench_time_calculator.dart';
 import 'draft_screen.dart';
+import 'match/arrival_dialogs.dart';
+import 'match/draw_options_dialog.dart';
+import 'match/goalkeeper_selection_dialog.dart';
+import 'match/in_game_options_sheet.dart';
+import 'match/match_summary_and_exit_dialogs.dart';
 
 class MatchScreen extends StatefulWidget {
   final String tournamentName;
@@ -71,7 +72,6 @@ class _MatchScreenState extends State<MatchScreen>
   final Map<String, int> _playerGoalAudioIndices = {};
 
   List<Map<String, dynamic>> allSavedPlayers = [];
-  Timer? _siteSyncTimer;
   List<Map<String, dynamic>> presentPlayers = [];
   final Map<String, DateTime> _waitingSince = {};
   List<FinishedMatchInfo> _finishedMatches = [];
@@ -138,12 +138,6 @@ class _MatchScreenState extends State<MatchScreen>
   void dispose() {
     _matchTimer?.cancel();
     _cloudSyncDebounce?.cancel();
-    // Se ainda havia um sync do site agendado, dispara agora ao sair da tela.
-    if (AppServices.instance.features.hasSiteSync &&
-        _siteSyncTimer?.isActive == true) {
-      _siteSyncTimer!.cancel();
-      _triggerBackgroundSync();
-    }
     _tabController.dispose();
     _highlightedPlayer.dispose();
     _audioPlayer.dispose();
@@ -205,64 +199,35 @@ class _MatchScreenState extends State<MatchScreen>
 
   String _pid(Map<String, dynamic> player) => playerIdFromObject(player);
 
+  late final MatchStateStore _stateStore = MatchStateStore(widget.tournamentId);
+
+  MatchRuntimeSnapshot _currentSnapshot() => MatchRuntimeSnapshot(
+        presentPlayers: presentPlayers,
+        teamRed: teamRed,
+        teamWhite: teamWhite,
+        scoreRed: scoreRed,
+        scoreWhite: scoreWhite,
+        matchEvents: matchEvents,
+        isOvertime: isOvertime,
+        secondsPlayed: _secondsPlayedBeforePause,
+        isRunning: isMatchRunning,
+        lastStartTime: _lastStartTime,
+        redWinStreak: redWinStreak,
+        whiteWinStreak: whiteWinStreak,
+        activeGkRed: activeGkRed,
+        activeGkWhite: activeGkWhite,
+        firstGkRed: firstGkRed,
+        firstGkWhite: firstGkWhite,
+      );
+
   // Várias chamadas seguidas (finalizar + sair + ratings) viravam 3 rodadas
   // completas de ~15 gravações. Agora, se já há uma gravação em andamento,
   // apenas marca que precisa de mais uma (que lê o estado mais recente).
-  bool _savingState = false;
-  bool _saveStateQueued = false;
-
   Future<void> _saveMatchState() async {
-    if (_savingState) {
-      _saveStateQueued = true;
-      return;
-    }
-    _savingState = true;
-    try {
-      do {
-        _saveStateQueued = false;
-        await _writeMatchState();
-      } while (_saveStateQueued);
-    } finally {
-      _savingState = false;
-    }
-  }
-
-  Future<void> _writeMatchState() async {
-    final prefs = await SharedPreferences.getInstance();
-    final String id = widget.tournamentId;
-
-    await prefs.setString('present_players_$id', jsonEncode(presentPlayers));
-    await prefs.setString('team_red_$id', jsonEncode(teamRed));
-    await prefs.setString('team_white_$id', jsonEncode(teamWhite));
-    await prefs.setInt('score_red_$id', scoreRed);
-    await prefs.setInt('score_white_$id', scoreWhite);
-    await prefs.setString('match_events_$id', jsonEncode(matchEvents));
-    await prefs.setBool('is_overtime_$id', isOvertime);
-    await prefs.setInt('seconds_played_$id', _secondsPlayedBeforePause);
-    await prefs.setBool('is_running_$id', isMatchRunning);
-
-    if (_lastStartTime != null) {
-      await prefs.setString(
-        'start_timestamp_$id',
-        _lastStartTime!.toIso8601String(),
-      );
-    } else {
-      await prefs.remove('start_timestamp_$id');
-    }
-
-    await prefs.setInt('red_streak_$id', redWinStreak);
-    await prefs.setInt('white_streak_$id', whiteWinStreak);
-
-    if (activeGkRed != null) await prefs.setString('active_gk_red_$id', jsonEncode(activeGkRed));
-    else await prefs.remove('active_gk_red_$id');
-    if (activeGkWhite != null) await prefs.setString('active_gk_white_$id', jsonEncode(activeGkWhite));
-    else await prefs.remove('active_gk_white_$id');
-    if (firstGkRed != null) await prefs.setString('first_gk_red_$id', jsonEncode(firstGkRed));
-    else await prefs.remove('first_gk_red_$id');
-    if (firstGkWhite != null) await prefs.setString('first_gk_white_$id', jsonEncode(firstGkWhite));
-    else await prefs.remove('first_gk_white_$id');
-
-    _scheduleCloudSync();
+    await _stateStore.save(() {
+      _scheduleCloudSync();
+      return _currentSnapshot();
+    });
   }
 
   Timer? _cloudSyncDebounce;
@@ -339,18 +304,13 @@ class _MatchScreenState extends State<MatchScreen>
     final prefs = await SharedPreferences.getInstance();
     final String id = widget.tournamentId;
 
-    _showTacticalPitch = prefs.getBool('show_tactical_pitch') ?? true;
-    _pitchHorizontal = prefs.getBool('pitch_horizontal') ?? true;
-    final bool useCards = prefs.getBool('pitch_use_cards') ??
-        (!(prefs.getBool('pitch_use_chips') ?? false));
-    _pitchUseChips = !useCards;
-    final defaults = resolveMatchToggleDefaults(
-      requireGkPref: prefs.getBool('require_gk'),
-      queueBalancePref: prefs.getBool(kPrefQueueBalanceEnabled),
-    );
-    _requireGk = defaults.requireGk;
-    _confirmTimerEnabled = prefs.getBool(kPrefConfirmTimerEnabled) ?? true;
-    _queueBalanceEnabled = defaults.queueBalanceEnabled;
+    final screenPrefs = MatchStateStore.readPrefs(prefs);
+    _showTacticalPitch = screenPrefs.showTacticalPitch;
+    _pitchHorizontal = screenPrefs.pitchHorizontal;
+    _pitchUseChips = screenPrefs.pitchUseChips;
+    _requireGk = screenPrefs.requireGk;
+    _confirmTimerEnabled = screenPrefs.confirmTimerEnabled;
+    _queueBalanceEnabled = screenPrefs.queueBalanceEnabled;
     unawaited(_loadSessionMatches());
 
     final String? dbData = prefs.getString('players_${widget.groupId}');
@@ -414,38 +374,19 @@ class _MatchScreenState extends State<MatchScreen>
               .map(hydrate)
               .toList();
 
-          await prefs.setString(
-              'present_players_$id', jsonEncode(recoveredPresent));
-          await prefs.setString('team_red_$id', jsonEncode(recoveredRed));
-          await prefs.setString('team_white_$id', jsonEncode(recoveredWhite));
-
-          // As colunas de runtime (score/timer/streak) não fazem parte do
-          // SessionModel, então busca direto pra não perder esse estado.
+          Map<String, dynamic>? raw;
           try {
-            final raw =
-                await AppServices.instance.sessions.getRuntimeState(id);
-            if (raw != null) {
-              await prefs.setInt(
-                  'seconds_played_$id', (raw['seconds_played'] as num?)?.toInt() ?? 0);
-              await prefs.setBool('is_running_$id', false);
-              await prefs.setInt(
-                  'score_red_$id', (raw['score_red'] as num?)?.toInt() ?? 0);
-              await prefs.setInt('score_white_$id',
-                  (raw['score_white'] as num?)?.toInt() ?? 0);
-              await prefs.setInt(
-                  'red_streak_$id', (raw['red_streak'] as num?)?.toInt() ?? 0);
-              await prefs.setInt('white_streak_$id',
-                  (raw['white_streak'] as num?)?.toInt() ?? 0);
-              await prefs.setBool(
-                  'is_overtime_$id', raw['is_overtime'] == true);
-              // O cronômetro nunca volta rodando automaticamente após uma
-              // recuperação -- o usuário aperta o play de novo, evitando
-              // um `_lastStartTime` de outro aparelho/sessão desatualizado.
-              await prefs.remove('start_timestamp_$id');
-            }
+            raw = await AppServices.instance.sessions.getRuntimeState(id);
           } catch (e) {
             debugPrint('Error recovering session runtime state: $e');
           }
+
+          await _stateStore.writeRecoveredDraft(
+            presentPlayers: recoveredPresent,
+            teamRed: recoveredRed,
+            teamWhite: recoveredWhite,
+            runtimeRaw: raw,
+          );
         }
       } catch (e) {
         debugPrint('Error recovering session draft from Supabase: $e');
@@ -457,52 +398,23 @@ class _MatchScreenState extends State<MatchScreen>
     final SessionModel? cachedSession =
         await AppServices.instance.sessions.getCachedSession(widget.tournamentId);
     if (!mounted) return;
-    setState(() {
-      if (prefs.containsKey('present_players_$id'))
-        presentPlayers = ensurePlayerIds(
-          List<Map<String, dynamic>>.from(
-            jsonDecode(prefs.getString('present_players_$id')!),
-          ),
-        );
-      if (prefs.containsKey('team_red_$id'))
-        teamRed = ensurePlayerIds(
-          List<Map<String, dynamic>>.from(
-            jsonDecode(prefs.getString('team_red_$id')!),
-          ),
-        );
-      if (prefs.containsKey('team_white_$id'))
-        teamWhite = ensurePlayerIds(
-          List<Map<String, dynamic>>.from(
-            jsonDecode(prefs.getString('team_white_$id')!),
-          ),
-        );
-      if (prefs.containsKey('match_events_$id'))
-        matchEvents = List<Map<String, dynamic>>.from(
-          jsonDecode(prefs.getString('match_events_$id')!),
-        );
 
-      int sessionWinLimit = 3;
-      final sessionsData = prefs.getString('sessions_${widget.groupId}');
-      if (sessionsData != null) {
-        // Legado: só vale se não houver nada melhor (cache/Supabase abaixo).
-        final List<dynamic> allSessions = jsonDecode(sessionsData);
-        final currentSession = allSessions.firstWhere(
-          (s) => s['id'] == widget.tournamentId,
-          orElse: () => null,
-        );
-        if (currentSession != null && currentSession is Map) {
-          if (currentSession.containsKey('win_limit')) {
-            sessionWinLimit = currentSession['win_limit'];
-          }
-          if (currentSession.containsKey('draft_mode')) {
-            isDraftMode = currentSession['draft_mode'];
-          }
-          if (currentSession.containsKey('streak_action')) {
-            streakAction = currentSession['streak_action'];
-          }
-        }
-      }
-      winLimit = sessionWinLimit;
+    final snapshot = _stateStore.readSnapshot(prefs);
+    final legacy = MatchStateStore.readLegacySessionSettings(
+      prefs,
+      groupId: widget.groupId,
+      sessionId: widget.tournamentId,
+    );
+
+    setState(() {
+      presentPlayers = snapshot.presentPlayers;
+      teamRed = snapshot.teamRed;
+      teamWhite = snapshot.teamWhite;
+      matchEvents = snapshot.matchEvents;
+
+      winLimit = legacy.winLimit;
+      if (legacy.draftMode != null) isDraftMode = legacy.draftMode!;
+      if (legacy.streakAction != null) streakAction = legacy.streakAction!;
       if (cachedSession != null) _applySessionSettings(cachedSession);
 
       void syncRatings(List<Map<String, dynamic>> list) {
@@ -515,21 +427,19 @@ class _MatchScreenState extends State<MatchScreen>
       syncRatings(teamRed);
       syncRatings(teamWhite);
 
-      scoreRed = prefs.getInt('score_red_$id') ?? 0;
-      scoreWhite = prefs.getInt('score_white_$id') ?? 0;
-      redWinStreak = prefs.getInt('red_streak_$id') ?? 0;
-      whiteWinStreak = prefs.getInt('white_streak_$id') ?? 0;
-      isOvertime = prefs.getBool('is_overtime_$id') ?? false;
-      _secondsPlayedBeforePause = prefs.getInt('seconds_played_$id') ?? 0;
-      isMatchRunning = prefs.getBool('is_running_$id') ?? false;
+      scoreRed = snapshot.scoreRed;
+      scoreWhite = snapshot.scoreWhite;
+      redWinStreak = snapshot.redWinStreak;
+      whiteWinStreak = snapshot.whiteWinStreak;
+      isOvertime = snapshot.isOvertime;
+      _secondsPlayedBeforePause = snapshot.secondsPlayed;
+      isMatchRunning = snapshot.isRunning;
+      _lastStartTime = snapshot.lastStartTime;
 
-      String? stamp = prefs.getString('start_timestamp_$id');
-      _lastStartTime = stamp != null ? DateTime.parse(stamp) : null;
-
-      if (prefs.containsKey('active_gk_red_$id')) activeGkRed = Map<String, dynamic>.from(jsonDecode(prefs.getString('active_gk_red_$id')!));
-      if (prefs.containsKey('active_gk_white_$id')) activeGkWhite = Map<String, dynamic>.from(jsonDecode(prefs.getString('active_gk_white_$id')!));
-      if (prefs.containsKey('first_gk_red_$id')) firstGkRed = Map<String, dynamic>.from(jsonDecode(prefs.getString('first_gk_red_$id')!));
-      if (prefs.containsKey('first_gk_white_$id')) firstGkWhite = Map<String, dynamic>.from(jsonDecode(prefs.getString('first_gk_white_$id')!));
+      activeGkRed = snapshot.activeGkRed;
+      activeGkWhite = snapshot.activeGkWhite;
+      firstGkRed = snapshot.firstGkRed;
+      firstGkWhite = snapshot.firstGkWhite;
 
       if (activeGkRed != null) _refreshStrengthFromSnapshot(activeGkRed!);
       if (activeGkWhite != null) _refreshStrengthFromSnapshot(activeGkWhite!);
@@ -681,62 +591,13 @@ class _MatchScreenState extends State<MatchScreen>
 
     _disbalanceWarned = true;
 
-    showDialog(
+    showTeamDisbalanceDialog(
       context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.headerBlue,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: const [
-            Icon(Icons.warning_amber_rounded, color: Colors.orangeAccent, size: 28),
-            SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                "Times Desbalanceados",
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
-              ),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              "A diferença de força entre os times é muito grande: ${diff.toStringAsFixed(1)} pontos (${rRed.toStringAsFixed(1)} vs ${rWhite.toStringAsFixed(1)}).",
-              style: const TextStyle(color: Colors.white70, fontSize: 14),
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              "Você gostaria de misturar os times para equilibrar a partida?",
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 15),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              onProceed?.call();
-            },
-            child: const Text("Não, manter assim", style: TextStyle(color: Colors.white54)),
-          ),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.amber,
-              foregroundColor: Colors.black,
-            ),
-            icon: const Icon(Icons.shuffle_rounded, size: 18),
-            label: const Text("Sim, misturar times", style: TextStyle(fontWeight: FontWeight.bold)),
-            onPressed: () {
-              Navigator.pop(ctx);
-              _rebalanceCurrentTeams();
-              onProceed?.call();
-            },
-          ),
-        ],
-      ),
+      diff: diff,
+      ratingRed: rRed,
+      ratingWhite: rWhite,
+      onRebalance: _rebalanceCurrentTeams,
+      onProceed: onProceed,
     );
   }
 
@@ -828,263 +689,73 @@ class _MatchScreenState extends State<MatchScreen>
 
     teammates.removeWhere((p) => _pid(p) == ev['playerId']);
 
-    showDialog(
+    showEditAssistDialog(
       context: context,
-      builder: (ctx) => SimpleDialog(
-        backgroundColor: AppColors.headerBlue,
-        title: const Text(
-          "Editar Assistência",
-          style: TextStyle(
-            color: AppColors.highlightBlue,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        children: [
-          SimpleDialogOption(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 24),
-            child: const Text(
-              "Jogada Individual (Remover Assist.)",
-              style: TextStyle(color: Colors.redAccent, fontSize: 16),
-            ),
-            onPressed: () {
-              Navigator.pop(ctx);
-              setState(() {
-                matchEvents[eventIndex]['assist'] = null;
-                matchEvents[eventIndex]['assistId'] = null;
-              });
-              _saveMatchState();
-              setSummaryState(() {});
-            },
-          ),
-          const Divider(color: Colors.white12),
-          ...teammates.map(
-            (teammate) => SimpleDialogOption(
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 24),
-              child: PlayerNameText(
-                name: teammate['name'].toString(),
-                nameEffect: teammate['name_effect']?.toString(),
-                style: const TextStyle(
-                  color: AppColors.textWhite,
-                  fontSize: 16,
-                ),
-              ),
-              onPressed: () {
-                Navigator.pop(ctx);
-                setState(() {
-                  matchEvents[eventIndex]['assist'] = teammate['name'];
-                  matchEvents[eventIndex]['assistId'] = _pid(teammate);
-                });
-                _saveMatchState();
-                setSummaryState(() {});
-              },
-            ),
-          ),
-          const Divider(color: Colors.white12),
-          SimpleDialogOption(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 24),
-            child: const Row(
-              children: [
-                Icon(
-                  Icons.sports_handball,
-                  color: AppColors.textWhite,
-                  size: 20,
-                ),
-                SizedBox(width: 8),
-                Text(
-                  "Goleiro",
-                  style: TextStyle(
-                    color: AppColors.textWhite,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            onPressed: () {
-              Navigator.pop(ctx);
-              _showGoalkeeperSelectionDialog(isRedTeam, (selectedGk) {
-                setState(() {
-                  matchEvents[eventIndex]['assist'] = selectedGk['name'];
-                  matchEvents[eventIndex]['assistId'] = _pid(selectedGk);
-                });
-                _saveMatchState();
-                setSummaryState(() {});
-              });
-            },
-          ),
-        ],
-      ),
+      teammates: teammates,
+      onClearAssist: () {
+        setState(() {
+          matchEvents[eventIndex]['assist'] = null;
+          matchEvents[eventIndex]['assistId'] = null;
+        });
+        _saveMatchState();
+        setSummaryState(() {});
+      },
+      onSelectTeammate: (teammate) {
+        setState(() {
+          matchEvents[eventIndex]['assist'] = teammate['name'];
+          matchEvents[eventIndex]['assistId'] = _pid(teammate);
+        });
+        _saveMatchState();
+        setSummaryState(() {});
+      },
+      onSelectGoalkeeper: () {
+        _showGoalkeeperSelectionDialog(isRedTeam, (selectedGk) {
+          setState(() {
+            matchEvents[eventIndex]['assist'] = selectedGk['name'];
+            matchEvents[eventIndex]['assistId'] = _pid(selectedGk);
+          });
+          _saveMatchState();
+          setSummaryState(() {});
+        });
+      },
     );
   }
 
   void _showMatchSummary() {
-    showDialog(
+    showMatchSummaryDialog(
       context: context,
-      barrierDismissible: false,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              backgroundColor: AppColors.deepBlue,
-              title: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    "Súmula",
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Text(
-                    "$scoreRed x $scoreWhite",
-                    style: const TextStyle(
-                      color: AppColors.accentBlue,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 20,
-                    ),
-                  ),
-                ],
-              ),
-              content: SizedBox(
-                width: double.maxFinite,
-                height: MediaQuery.of(context).size.height * 0.5,
-                child: matchEvents.isEmpty
-                    ? const Center(
-                        child: Text(
-                          "Nenhum evento registrado.",
-                          style: TextStyle(color: Colors.white54),
-                        ),
-                      )
-                    : ListView.builder(
-                        shrinkWrap: true,
-                        itemCount: matchEvents.length,
-                        itemBuilder: (c, i) {
-                          final ev = matchEvents[i];
-                          IconData icon = Icons.circle;
-                          Color iconColor = Colors.grey;
-                          if (ev['type'] == 'goal') {
-                            icon = Icons.sports_soccer;
-                            iconColor = Colors.greenAccent;
-                          } else if (ev['type'] == 'own_goal') {
-                            icon = Icons.error_outline;
-                            iconColor = Colors.redAccent;
-                          } else if (ev['type'] == 'yellow_card') {
-                            icon = Icons.style;
-                            iconColor = Colors.yellow;
-                          } else if (ev['type'] == 'red_card') {
-                            icon = Icons.style;
-                            iconColor = Colors.red;
-                          }
-
-                          return ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            dense: true,
-                            leading: Icon(icon, color: iconColor, size: 20),
-                            title: Text(
-                              "${ev['player']} (${ev['team']})",
-                              style: const TextStyle(color: Colors.white),
-                            ),
-                            subtitle: Text(
-                              ev['type'] == 'goal'
-                                  ? (ev['assist'] != null
-                                        ? "Assist: ${ev['assist']}"
-                                        : "Individual")
-                                  : "",
-                              style: const TextStyle(
-                                color: Colors.white54,
-                                fontSize: 12,
-                              ),
-                            ),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (ev['type'] == 'goal')
-                                  IconButton(
-                                    icon: const Icon(
-                                      Icons.edit,
-                                      color: Colors.amber,
-                                      size: 20,
-                                    ),
-                                    onPressed: () =>
-                                        _editAssistInSummary(i, setDialogState),
-                                  ),
-                                IconButton(
-                                  icon: const Icon(
-                                    Icons.delete_outline,
-                                    color: Colors.redAccent,
-                                    size: 20,
-                                  ),
-                                  onPressed: () {
-                                    setState(() {
-                                      var removed = matchEvents.removeAt(i);
-                                      bool isRed =
-                                          removed['team'] == 'Vermelho';
-                                      if (removed['type'] == 'goal') {
-                                        final pid =
-                                            removed['playerId']?.toString();
-                                        if (pid != null &&
-                                            _playerGoalAudioIndices
-                                                .containsKey(pid)) {
-                                          _playerGoalAudioIndices[pid] = max(
-                                              0,
-                                              (_playerGoalAudioIndices[pid] ??
-                                                      1) -
-                                                  1);
-                                        }
-                                        if (isRed)
-                                          scoreRed = max(0, scoreRed - 1);
-                                        else
-                                          scoreWhite = max(0, scoreWhite - 1);
-                                      } else if (removed['type'] ==
-                                          'own_goal') {
-                                        if (isRed)
-                                          scoreWhite = max(0, scoreWhite - 1);
-                                        else
-                                          scoreRed = max(0, scoreRed - 1);
-                                      }
-                                    });
-                                    _saveMatchState();
-                                    setDialogState(() {});
-                                  },
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text(
-                    "Voltar ao Jogo",
-                    style: TextStyle(color: Colors.white54),
-                  ),
-                ),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.green,
-                  ),
-                  onPressed: AppServices.instance.features.isReadOnly
-                      ? null
-                      : () {
-                          Navigator.pop(ctx);
-                          _finishMatch();
-                        },
-                  child: const Text(
-                    "Encerrar Partida",
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
-        );
+      getScoreRed: () => scoreRed,
+      getScoreWhite: () => scoreWhite,
+      matchEvents: matchEvents,
+      onEditAssist: _editAssistInSummary,
+      onDeleteEvent: (i) {
+        setState(() {
+          var removed = matchEvents.removeAt(i);
+          bool isRed = removed['team'] == 'Vermelho';
+          if (removed['type'] == 'goal') {
+            final pid = removed['playerId']?.toString();
+            if (pid != null && _playerGoalAudioIndices.containsKey(pid)) {
+              _playerGoalAudioIndices[pid] = max(
+                0,
+                (_playerGoalAudioIndices[pid] ?? 1) - 1,
+              );
+            }
+            if (isRed) {
+              scoreRed = max(0, scoreRed - 1);
+            } else {
+              scoreWhite = max(0, scoreWhite - 1);
+            }
+          } else if (removed['type'] == 'own_goal') {
+            if (isRed) {
+              scoreWhite = max(0, scoreWhite - 1);
+            } else {
+              scoreRed = max(0, scoreRed - 1);
+            }
+          }
+        });
+        _saveMatchState();
       },
+      onFinishMatch: _finishMatch,
     );
   }
 
@@ -1100,64 +771,12 @@ class _MatchScreenState extends State<MatchScreen>
   }
 
   void _showSorteioOptionsDialog() {
-    final int n = widget.totalPlayers * 2;
-    final int ativos = activePlayers(presentPlayers).length;
-    showDialog(
+    showSorteioOptionsDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.headerBlue,
-        title: const Text(
-          'Sorteio Nivelado',
-          style: TextStyle(color: Colors.white),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.people, color: Colors.orangeAccent),
-              title: const Text(
-                'Sortear todos os jogadores',
-                style: TextStyle(color: Colors.white),
-              ),
-              subtitle: Text(
-                ativos > n
-                    ? 'Sorteia $n entre os $ativos presentes (quem desistiu fica de fora) e monta times equilibrados pelo Overall'
-                    : 'Distribui os $ativos jogadores (sem os desistentes) em dois times equilibrados pelo Overall',
-                style: const TextStyle(color: Colors.white54, fontSize: 12),
-              ),
-              onTap: () {
-                Navigator.pop(ctx);
-                _sortearTeams(useAllPlayers: true);
-              },
-            ),
-            const Divider(color: Colors.white24),
-            ListTile(
-              leading: const Icon(Icons.filter_list, color: Colors.greenAccent),
-              title: Text(
-                'Sortear os $n primeiros',
-                style: const TextStyle(color: Colors.white),
-              ),
-              subtitle: Text(
-                'Apenas os $n primeiros da chegada serão sorteados (${widget.totalPlayers} por time)',
-                style: const TextStyle(color: Colors.white54, fontSize: 12),
-              ),
-              onTap: () {
-                Navigator.pop(ctx);
-                _sortearTeams(useAllPlayers: false);
-              },
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text(
-              'Cancelar',
-              style: TextStyle(color: Colors.white54),
-            ),
-          ),
-        ],
-      ),
+      totalPlayersPerTeam: widget.totalPlayers,
+      activePlayersCount: activePlayers(presentPlayers).length,
+      onDrawAll: () => _sortearTeams(useAllPlayers: true),
+      onDrawFirst: () => _sortearTeams(useAllPlayers: false),
     );
   }
 
@@ -1188,132 +807,25 @@ class _MatchScreenState extends State<MatchScreen>
   void _showSplitSuggestions(List<Map<String, dynamic>> pool) {
     final byId = {for (final p in pool) _pid(p): p};
     final balancePool = pool.map(_balancePlayer).toList();
-    List<SplitResult> suggestions = [];
 
-    void generate() {
-      suggestions = TeamBalancer.suggest(
-        balancePool,
-        count: 3,
-        tolerance: 1.0,
-        excludeKeys: _lastDrawKey == null ? <String>{} : {_lastDrawKey!},
-      );
-    }
+    List<SplitResult> generate() => TeamBalancer.suggest(
+          balancePool,
+          count: 3,
+          tolerance: 1.0,
+          excludeKeys: _lastDrawKey == null ? <String>{} : {_lastDrawKey!},
+        );
 
-    generate();
-    if (suggestions.isEmpty) return;
+    final initial = generate();
+    if (initial.isEmpty) return;
 
-    String firstNames(List<BalancePlayer> l) => l
-        .map((bp) {
-          final p = byId[bp.id]!;
-          final first = p['name'].toString().split(' ')[0];
-          return '$first ${bp.rating.round()}';
-        })
-        .join(' · ');
-
-    String quality(double diff) {
-      if (diff <= 1.0) return 'Super equilibrado';
-      if (diff <= 2.5) return 'Equilibrado';
-      return 'Mais ou menos';
-    }
-
-    showDialog(
+    showSplitSuggestionsDialog(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSt) => AlertDialog(
-          backgroundColor: AppColors.headerBlue,
-          title: const Text(
-            'Sugestões de times',
-            style: TextStyle(color: Colors.white),
-          ),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: ListView.builder(
-              shrinkWrap: true,
-              itemCount: suggestions.length,
-              itemBuilder: (c, i) {
-                final s = suggestions[i];
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: AppColors.deepBlue,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.white12),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Opção ${i + 1} · ${quality(s.diff)} (dif. ${s.diff.toStringAsFixed(1)})',
-                        style: const TextStyle(
-                          color: Colors.orangeAccent,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        '${_ls.dot} ${_ls.shortLabel} ${s.meanA.toStringAsFixed(1)}  (${s.eliteA} elite${s.eliteA == 1 ? '' : 's'})',
-                        style: TextStyle(
-                          color: _ls.accent,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
-                        ),
-                      ),
-                      Text(
-                        firstNames(s.a),
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 12,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        '${_rs.dot} ${_rs.shortLabel} ${s.meanB.toStringAsFixed(1)}  (${s.eliteB} elite${s.eliteB == 1 ? '' : 's'})',
-                        style: TextStyle(
-                          color: _rs.accent,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
-                        ),
-                      ),
-                      Text(
-                        firstNames(s.b),
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 12,
-                        ),
-                      ),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton(
-                          onPressed: () {
-                            Navigator.pop(ctx);
-                            _applySplit(s, byId);
-                          },
-                          child: const Text('Usar esta'),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text(
-                'Cancelar',
-                style: TextStyle(color: Colors.white54),
-              ),
-            ),
-            TextButton(
-              onPressed: () => setSt(generate),
-              child: const Text('Outras opções'),
-            ),
-          ],
-        ),
-      ),
+      initialSuggestions: initial,
+      byId: byId,
+      leftStyle: _ls,
+      rightStyle: _rs,
+      onRegenerate: generate,
+      onApply: (s) => _applySplit(s, byId),
     );
   }
 
@@ -1489,46 +1001,10 @@ class _MatchScreenState extends State<MatchScreen>
       _pid,
       excludedIds: _activeGkIds,
     ).where((p) => _pid(p) != otherGkId).toList();
-    if (waiting.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            "Não há outros jogadores disponíveis para selecionar como goleiro!",
-          ),
-        ),
-      );
-      return;
-    }
-    showDialog(
+    showGoalkeeperSelectionDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.headerBlue,
-        title: const Text(
-          "Selecione o Goleiro",
-          style: TextStyle(
-            color: Colors.orangeAccent,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: ListView.builder(
-            shrinkWrap: true,
-            itemCount: waiting.length,
-            itemBuilder: (c, i) => ListTile(
-              leading: const Icon(Icons.sports_handball, color: Colors.white54),
-              title: Text(
-                waiting[i]['name'],
-                style: const TextStyle(color: AppColors.textWhite),
-              ),
-              onTap: () {
-                Navigator.pop(ctx);
-                onSelected(waiting[i]);
-              },
-            ),
-          ),
-        ),
-      ),
+      waitingPlayers: waiting,
+      onSelected: onSelected,
     );
   }
 
@@ -1622,136 +1098,22 @@ class _MatchScreenState extends State<MatchScreen>
   }
 
   void _showSettingsDialog() {
-    showModalBottomSheet(
+    showMatchSettingsSheet(
       context: context,
-      backgroundColor: AppColors.deepBlue,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setModalState) => Wrap(
-          children: [
-            const Padding(
-              padding: EdgeInsets.all(16.0),
-              child: Text(
-                "Configurações da Partida",
-                style: TextStyle(
-                  color: Colors.white54,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            SwitchListTile(
-              activeColor: AppColors.accentBlue,
-              title: const Text(
-                "Campo tático ou lista",
-                style: TextStyle(color: Colors.white),
-              ),
-              subtitle: const Text(
-                "Ligado: campo tático com cards. Desligado: lista de jogadores",
-                style: TextStyle(color: Colors.white54, fontSize: 12),
-              ),
-              value: _showTacticalPitch,
-              onChanged: (val) async {
-                await _setShowTacticalPitch(val);
-                setModalState(() => _showTacticalPitch = val);
-              },
-            ),
-            SwitchListTile(
-              activeColor: AppColors.accentBlue,
-              title: const Text(
-                "Campo tático horizontal",
-                style: TextStyle(color: Colors.white),
-              ),
-              subtitle: const Text(
-                "Ligado: horizontal (padrão). Desligado: vertical",
-                style: TextStyle(color: Colors.white54, fontSize: 12),
-              ),
-              value: _pitchHorizontal,
-              onChanged: (val) async {
-                setState(() => _pitchHorizontal = val);
-                setModalState(() => _pitchHorizontal = val);
-                final prefs = await SharedPreferences.getInstance();
-                await prefs.setBool('pitch_horizontal', val);
-              },
-            ),
-            SwitchListTile(
-              activeColor: AppColors.accentBlue,
-              title: const Text(
-                "Usar cards no campo tático",
-                style: TextStyle(color: Colors.white),
-              ),
-              subtitle: Text(
-                AppServices.instance.features.useLocalizedCardLabels
-                    ? "Desligado: chips com foto (padrão). Ligado: cards com estatísticas"
-                    : "Desligado: chips com foto (padrão). Ligado: cards estilo FIFA",
-                style: const TextStyle(color: Colors.white54, fontSize: 12),
-              ),
-              value: !_pitchUseChips,
-              onChanged: (val) async {
-                setState(() => _pitchUseChips = !val);
-                setModalState(() => _pitchUseChips = !val);
-                final prefs = await SharedPreferences.getInstance();
-                await prefs.setBool('pitch_use_cards', val);
-                await prefs.setBool('pitch_use_chips', !val);
-              },
-            ),
-            SwitchListTile(
-              activeColor: AppColors.accentBlue,
-              title: const Text(
-                "Obrigatório ter goleiro para começar",
-                style: TextStyle(color: Colors.white),
-              ),
-              subtitle: const Text(
-                "Exige que ambos os times tenham goleiros definidos",
-                style: TextStyle(color: Colors.white54, fontSize: 12),
-              ),
-              value: _requireGk,
-              onChanged: (val) async {
-                setState(() => _requireGk = val);
-                setModalState(() => _requireGk = val);
-                final prefs = await SharedPreferences.getInstance();
-                await prefs.setBool('require_gk', val);
-              },
-            ),
-            SwitchListTile(
-              activeColor: AppColors.accentBlue,
-              title: const Text(
-                "Timer de proteção ao confirmar",
-                style: TextStyle(color: Colors.white),
-              ),
-              subtitle: const Text(
-                "Bloqueia o botão Confirmar por 3s após encerrar para evitar cliques sem ler",
-                style: TextStyle(color: Colors.white54, fontSize: 12),
-              ),
-              value: _confirmTimerEnabled,
-              onChanged: (val) async {
-                setState(() => _confirmTimerEnabled = val);
-                setModalState(() => _confirmTimerEnabled = val);
-                final prefs = await SharedPreferences.getInstance();
-                await prefs.setBool(kPrefConfirmTimerEnabled, val);
-              },
-            ),
-            SwitchListTile(
-              activeColor: AppColors.accentBlue,
-              title: const Text(
-                "Fila equilibrada",
-                style: TextStyle(color: Colors.white),
-              ),
-              subtitle: const Text(
-                "Pode deixar alguém da fila esperar 1 jogo a mais (entra garantido no seguinte) para os times ficarem mais parecidos. Desligado: fila na ordem pura",
-                style: TextStyle(color: Colors.white54, fontSize: 12),
-              ),
-              value: _queueBalanceEnabled,
-              onChanged: (val) async {
-                setState(() => _queueBalanceEnabled = val);
-                setModalState(() => _queueBalanceEnabled = val);
-                final prefs = await SharedPreferences.getInstance();
-                await prefs.setBool(kPrefQueueBalanceEnabled, val);
-              },
-            ),
-            const SizedBox(height: 20),
-          ],
-        ),
-      ),
+      showTacticalPitch: _showTacticalPitch,
+      pitchHorizontal: _pitchHorizontal,
+      pitchUseChips: _pitchUseChips,
+      requireGk: _requireGk,
+      confirmTimerEnabled: _confirmTimerEnabled,
+      queueBalanceEnabled: _queueBalanceEnabled,
+      onSetShowTacticalPitch: _setShowTacticalPitch,
+      onSetPitchHorizontal: (val) => setState(() => _pitchHorizontal = val),
+      onSetPitchUseChips: (val) => setState(() => _pitchUseChips = val),
+      onSetRequireGk: (val) => setState(() => _requireGk = val),
+      onSetConfirmTimerEnabled: (val) =>
+          setState(() => _confirmTimerEnabled = val),
+      onSetQueueBalanceEnabled: (val) =>
+          setState(() => _queueBalanceEnabled = val),
     );
   }
 
@@ -1887,523 +1249,80 @@ class _MatchScreenState extends State<MatchScreen>
   }
 
   Widget _buildGoalScorers() {
-    List<Widget> redScorers = [];
-    List<Widget> whiteScorers = [];
-    for (var ev in matchEvents) {
-      if (ev['type'] == 'goal') {
-        if (ev['team'] == 'Vermelho')
-          redScorers.add(
-            Text(
-              "⚽ ${ev['player']} (${ev['time']})",
-              style: TextStyle(
-                color: _ls.accent,
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          );
-        else
-          whiteScorers.add(
-            Text(
-              "⚽ ${ev['player']} (${ev['time']})",
-              style: TextStyle(
-                color: _rs.accent,
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          );
-      } else if (ev['type'] == 'own_goal') {
-        if (ev['team'] == 'Vermelho')
-          whiteScorers.add(
-            Text(
-              "⚽ ${ev['player']} (GC) (${ev['time']})",
-              style: TextStyle(
-                color: _rs.accent,
-                fontSize: 13,
-                fontStyle: FontStyle.italic,
-              ),
-            ),
-          );
-        else
-          redScorers.add(
-            Text(
-              "⚽ ${ev['player']} (GC) (${ev['time']})",
-              style: TextStyle(
-                color: _ls.accent,
-                fontSize: 13,
-                fontStyle: FontStyle.italic,
-              ),
-            ),
-          );
-      }
-    }
-    if (redScorers.isEmpty && whiteScorers.isEmpty)
-      return const SizedBox.shrink();
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.headerBlue,
-        border: Border(
-          bottom: BorderSide(color: AppColors.borderSubtle, width: 1),
-        ),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: redScorers,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: whiteScorers,
-            ),
-          ),
-        ],
-      ),
+    return GoalScorersBar(
+      matchEvents: matchEvents,
+      leftStyle: _ls,
+      rightStyle: _rs,
     );
   }
 
   Widget _buildOrderArrivalTab() {
-    if (presentPlayers.isEmpty)
-      return const Center(
-        child: Text("Lista vazia.", style: TextStyle(color: AppColors.textMuted)),
-      );
-    final activePlayers =
-        presentPlayers.where((p) => p['desistiu'] != true).toList();
-    final desistPlayers =
-        presentPlayers.where((p) => p['desistiu'] == true).toList();
-    final displayList = [...activePlayers, ...desistPlayers];
-    int total = activePlayers.length;
-    int times = total ~/ widget.totalPlayers;
-    int sobram = total % widget.totalPlayers;
-    // "8/12 chegaram": meta = próximo múltiplo do tamanho do time (mín. 2 times).
-    final int meta = max(
-      widget.totalPlayers * 2,
-      ((total + widget.totalPlayers - 1) ~/ widget.totalPlayers) *
-          widget.totalPlayers,
-    );
-    String resumoText = "$total/$meta chegaram | $times Times";
-    if (sobram > 0) resumoText += " | Restam $sobram";
-    return ReorderableListView(
-      padding: const EdgeInsets.all(16),
-      header: Container(
-        margin: const EdgeInsets.only(bottom: 16),
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          color: AppColors.surfaceSubtle,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppColors.borderSubtle),
-        ),
-        child: Center(
-          child: Text(
-            resumoText,
-            style: const TextStyle(
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.bold,
-              fontSize: 14,
-            ),
-          ),
-        ),
-      ),
-      onReorder: (oldIndex, newIndex) {
+    return OrderArrivalTab(
+      presentPlayers: presentPlayers,
+      totalPlayersPerTeam: widget.totalPlayers,
+      pidOf: _pid,
+      onReorder: (reordered) {
         setState(() {
-          if (newIndex > oldIndex) newIndex -= 1;
-          // Jogadores que desistiram ficam fixos na seção final;
-          // arrastar não se aplica a eles.
-          if (oldIndex >= activePlayers.length) return;
-          if (newIndex >= activePlayers.length) {
-            newIndex = activePlayers.length - 1;
-          }
-          final item = activePlayers.removeAt(oldIndex);
-          activePlayers.insert(newIndex, item);
-          presentPlayers = [...activePlayers, ...desistPlayers];
+          presentPlayers = reordered;
         });
         _saveMatchState();
       },
-      children: [
-        for (int i = 0, activeCount = 0; i < displayList.length; i++)
-          Builder(
-            key: ValueKey(_pid(displayList[i])), // ✅ Mova a key para o filho direto (Builder)
-            builder: (context) {
-            final bool desistiu = displayList[i]['desistiu'] == true;
-            final bool isFirstDesistente =
-                desistiu && i == activePlayers.length;
-            if (!desistiu) activeCount++;
-            final int displayOrder = activeCount;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (isFirstDesistente)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8, top: 4),
-                    child: Row(
-                      children: [
-                        const Expanded(child: Divider(color: Colors.white24)),
-                        Padding(
-                          padding:
-                              const EdgeInsets.symmetric(horizontal: 8),
-                          child: Text(
-                            "DESISTIRAM (${desistPlayers.length})",
-                            style: const TextStyle(
-                              color: Colors.white38,
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                        ),
-                        const Expanded(child: Divider(color: Colors.white24)),
-                      ],
-                    ),
-                  ),
-                ArrivalSwipe(
-                playerId: _pid(displayList[i]),
-                absent: desistiu,
-                onAbsent: () => _swipeAbsent(displayList[i]),
-                onArrived: () => _swipeArrived(displayList[i]),
-                child: Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  decoration: BoxDecoration(
-                    color: AppColors.headerBlue,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.borderSubtle),
-                  ),
-                child: Material(
-                color: Colors.transparent,
-                child: ListTile(
-                  leading: Stack(
-                    clipBehavior: Clip.none,
-                    alignment: Alignment.bottomRight,
-                    children: [
-                      PlayerAvatarFrame(
-                        frame: resolvePlayerFrame(displayList[i]),
-                        compact: true,
-                        isCircular: true,
-                        child: CircleAvatar(
-                          backgroundColor: AppColors.deepBlue,
-                          backgroundImage: displayList[i]['icon'] != null
-                              ? AssetImage(displayList[i]['icon'])
-                              : null,
-                          child: displayList[i]['icon'] == null
-                              ? Text(
-                                  displayList[i]['name'][0].toUpperCase(),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                )
-                              : null,
-                        ),
-                      ),
-                      if (!desistiu)
-                        Positioned(
-                          right: -2,
-                          bottom: -2,
-                          child: Container(
-                            padding: const EdgeInsets.all(2),
-                            decoration: const BoxDecoration(
-                              color: AppColors.accentBlue,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Text(
-                              "$displayOrder",
-                              style: const TextStyle(
-                                fontSize: 9,
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  title: Row(
-                    children: [
-                      Expanded(
-                        child: PlayerNameText(
-                          name: displayList[i]['name'].toString(),
-                          nameEffect: displayList[i]['name_effect']?.toString(),
-                          style: TextStyle(
-                            color: desistiu
-                                ? Colors.white54
-                                : AppColors.textWhite,
-                            fontWeight: FontWeight.bold,
-                            decoration: desistiu
-                                ? TextDecoration.lineThrough
-                                : TextDecoration.none,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      if (desistiu)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.08),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: const Text(
-                            "Desistiu",
-                            style: TextStyle(
-                              color: Colors.white54,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 11,
-                            ),
-                          ),
-                        )
-                      else
-                        _overallBadge(displayList[i]),
-                    ],
-                  ),
-                  trailing: Icon(
-                    desistiu ? Icons.undo : Icons.more_vert,
-                    color: desistiu ? Colors.white38 : Colors.white24,
-                  ),
-                  onTap: () => _showChegadaOptions(displayList[i]),
-                ),
-              ),
-              ),
-            ),
-              ],
-            );
-          }),
-      ],
+      onSwipeAbsent: _swipeAbsent,
+      onSwipeArrived: _swipeArrived,
+      onTapPlayer: _showChegadaOptions,
     );
   }
 
-  Widget _buildMatchTab() {
-    Map<String, Map<String, dynamic>> allStats = {};
-    String? motmPlayerId;
-    double highestNota = -1;
-    int highestGa = -1;
-    void checkMotm(Map<String, dynamic> player, Map<String, dynamic> stats) {
-      double n = stats['nota'];
-      int ga = stats['ga'];
-      if (n > highestNota) {
-        highestNota = n;
-        highestGa = ga;
-        motmPlayerId = _pid(player);
-      } else if (n == highestNota && n > 7.0) {
-        if (ga > highestGa) {
-          highestGa = ga;
-          motmPlayerId = _pid(player);
-        }
-      }
+  void _handleGkTap(bool isRed) {
+    final gk = isRed ? activeGkRed : activeGkWhite;
+    if (gk == null) {
+      _showGoalkeeperSelectionDialog(isRed, (player) {
+        setState(() {
+          if (isRed) {
+            activeGkRed = player;
+            firstGkRed ??= player;
+          } else {
+            activeGkWhite = player;
+            firstGkWhite ??= player;
+          }
+        });
+        _saveMatchState();
+      });
+    } else {
+      _showInGameOptions(gk, isRed, isGk: true);
     }
+  }
 
-    for (var p in teamRed) {
-      var s = _getPlayerMatchStats(p, true);
-      allStats[_pid(p)] = s;
-      checkMotm(p, s);
-    }
-    for (var p in teamWhite) {
-      var s = _getPlayerMatchStats(p, false);
-      allStats[_pid(p)] = s;
-      checkMotm(p, s);
-    }
-    if (activeGkRed != null) {
-      var s = _getPlayerMatchStats(activeGkRed!, true);
-      allStats[_pid(activeGkRed!)] = s;
-      checkMotm(activeGkRed!, s);
-    }
-    if (activeGkWhite != null) {
-      var s = _getPlayerMatchStats(activeGkWhite!, false);
-      allStats[_pid(activeGkWhite!)] = s;
-      checkMotm(activeGkWhite!, s);
-    }
-    return LayoutBuilder(
-      builder: (context, box) => Stack(
-        children: [
-          Positioned.fill(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.only(bottom: MatchEventsPanel.peekHeight),
-              child: Column(
-        children: [
-          _buildPitchListToggle(),
-          if (redWinStreak > 0 || whiteWinStreak > 0)
-            Padding(
-              padding: const EdgeInsets.only(top: 8.0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  Text(
-                    redWinStreak > 0
-                        ? "🔥 Sequência: $redWinStreak${winLimit > 0 ? '/$winLimit' : ''}"
-                        : "",
-                    style: const TextStyle(
-                      color: Colors.redAccent,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Text(
-                    whiteWinStreak > 0
-                        ? "🔥 Sequência: $whiteWinStreak${winLimit > 0 ? '/$winLimit' : ''}"
-                        : "",
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          if (_showTacticalPitch)
-            TacticalPitch(
-              teamSize: widget.totalPlayers,
-              teamRed: teamRed,
-              teamWhite: teamWhite,
-              gkRed: activeGkRed,
-              gkWhite: activeGkWhite,
-              allStats: allStats,
-              motmPlayerId: motmPlayerId,
-              onPlayerTap: (player, isRed) {
-                if (isMatchRunning) {
-                  _showInGameOptions(player, isRed);
-                } else {
-                  _showRemovePopup(player);
-                }
-              },
-              onGkRedTap: () {
-                if (activeGkRed == null) {
-                  _showGoalkeeperSelectionDialog(true, (player) {
-                    setState(() {
-                      activeGkRed = player;
-                      firstGkRed ??= player;
-                    });
-                    _saveMatchState();
-                  });
-                } else {
-                  _showInGameOptions(activeGkRed!, true, isGk: true);
-                }
-              },
-              onGkWhiteTap: () {
-                if (activeGkWhite == null) {
-                  _showGoalkeeperSelectionDialog(false, (player) {
-                    setState(() {
-                      activeGkWhite = player;
-                      firstGkWhite ??= player;
-                    });
-                    _saveMatchState();
-                  });
-                } else {
-                  _showInGameOptions(activeGkWhite!, false, isGk: true);
-                }
-              },
-              eventIconsOf: _buildEventIconsList,
-              highlightedPlayerId: _highlightedPlayer,
-              availableHeight: box.maxHeight - MatchEventsPanel.peekHeight - 90,
-              useChips: _pitchUseChips,
-              isHorizontal: _pitchHorizontal,
-            )
-          else ...[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Container(
-                    decoration: const BoxDecoration(
-                      border: Border(
-                        right: BorderSide(color: Colors.white10, width: 1),
-                      ),
-                    ),
-                    child: Column(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(top: 12.0, bottom: 8.0),
-                          child: Text(
-                            "Linha ${_ls.shortLabel}",
-                            style: TextStyle(
-                              color: _ls.accent,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                        ...teamRed.map(
-                          (p) => MatchPlayerTile(
-                            player: p,
-                            isRed: true,
-                            matchStats: allStats[_pid(p)]!,
-                            onTap: () {
-                              if (isMatchRunning) {
-                                _showInGameOptions(p, true);
-                              } else {
-                                _showRemovePopup(p);
-                              }
-                            },
-                            eventIcons: _buildEventIconsList(allStats[_pid(p)]!),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: Column(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(top: 12.0, bottom: 8.0),
-                        child: Text(
-                          "Linha ${_rs.shortLabel}",
-                          style: TextStyle(
-                            color: _rs.accent,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                      ...teamWhite.map(
-                        (p) => MatchPlayerTile(
-                          player: p,
-                          isRed: false,
-                          matchStats: allStats[_pid(p)]!,
-                          onTap: () {
-                            if (isMatchRunning) {
-                              _showInGameOptions(p, false);
-                            } else {
-                              _showRemovePopup(p);
-                            }
-                          },
-                          eventIcons: _buildEventIconsList(allStats[_pid(p)]!),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 16.0),
-              child: Row(
-                children: [
-                  _buildGkTile(true),
-                  const SizedBox(width: 12),
-                  _buildGkTile(false),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-            ),
-          ),
-          Positioned.fill(
-            child: MatchEventsPanel(
-              events: matchEvents,
-              onEventTap: _highlightEventPlayer,
-            ),
-          ),
-        ],
-      ),
+  Widget _buildMatchTab() {
+    return MatchTab(
+      totalPlayersPerTeam: widget.totalPlayers,
+      teamRed: teamRed,
+      teamWhite: teamWhite,
+      activeGkRed: activeGkRed,
+      activeGkWhite: activeGkWhite,
+      redWinStreak: redWinStreak,
+      whiteWinStreak: whiteWinStreak,
+      winLimit: winLimit,
+      showTacticalPitch: _showTacticalPitch,
+      pitchUseChips: _pitchUseChips,
+      pitchHorizontal: _pitchHorizontal,
+      matchEvents: matchEvents,
+      highlightedPlayerId: _highlightedPlayer,
+      leftStyle: _ls,
+      rightStyle: _rs,
+      pidOf: _pid,
+      getPlayerMatchStats: _getPlayerMatchStats,
+      buildEventIconsList: _buildEventIconsList,
+      onSetShowTacticalPitch: _setShowTacticalPitch,
+      onPlayerTap: (player, isRed) {
+        if (isMatchRunning) {
+          _showInGameOptions(player, isRed);
+        } else {
+          _showRemovePopup(player);
+        }
+      },
+      onGkTap: _handleGkTap,
+      onEventTap: _highlightEventPlayer,
     );
   }
 
@@ -2414,79 +1333,6 @@ class _MatchScreenState extends State<MatchScreen>
     Future.delayed(const Duration(seconds: 2), () {
       if (_highlightedPlayer.value == id) _highlightedPlayer.value = null;
     });
-  }
-
-  Widget _buildPitchListToggle() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-      child: Row(
-        children: [
-          Expanded(
-            child: _viewModeChip(
-              selected: _showTacticalPitch,
-              icon: Icons.sports_soccer,
-              label: 'Campo tático',
-              onTap: () => _setShowTacticalPitch(true),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _viewModeChip(
-              selected: !_showTacticalPitch,
-              icon: Icons.view_list,
-              label: 'Lista',
-              onTap: () => _setShowTacticalPitch(false),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _viewModeChip({
-    required bool selected,
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-  }) {
-    return Material(
-      color: selected
-          ? AppColors.accentBlue
-          : AppColors.surfaceSubtle,
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: selected ? AppColors.accentBlue : AppColors.borderSubtle,
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 16,
-                color: selected ? AppColors.textWhite : AppColors.textMuted,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  color: selected ? AppColors.textWhite : AppColors.textMuted,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 12,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   Future<void> _setShowTacticalPitch(bool value) async {
@@ -2500,62 +1346,6 @@ class _MatchScreenState extends State<MatchScreen>
   // Por dentro, esquerda = 'Vermelho'/red e direita = 'Branco'/white.
   TeamStyle get _ls => TeamStyleManager.instance.left;
   TeamStyle get _rs => TeamStyleManager.instance.right;
-
-  Widget _buildGkTile(bool isRed) {
-    final gk = isRed ? activeGkRed : activeGkWhite;
-    final sideStyle = isRed ? _ls : _rs;
-    final teamColor = sideStyle.accent;
-    final borderColor = isRed ? sideStyle.accent.withValues(alpha: 0.4) : AppColors.borderSubtle;
-
-    return Expanded(
-      child: GestureDetector(
-        onTap: () {
-          if (gk == null) {
-            _showGoalkeeperSelectionDialog(isRed, (player) {
-              setState(() {
-                if (isRed) {
-                  activeGkRed = player;
-                  if (firstGkRed == null) firstGkRed = player;
-                } else {
-                  activeGkWhite = player;
-                  if (firstGkWhite == null) firstGkWhite = player;
-                }
-              });
-              _saveMatchState();
-            });
-          } else {
-            _showInGameOptions(gk, isRed, isGk: true);
-          }
-        },
-        child: Container(
-          height: 42,
-          decoration: BoxDecoration(
-            color: AppColors.headerBlue,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: borderColor),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.sports_handball, color: teamColor, size: 16),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  gk != null ? gk['name'] : "Goleiro",
-                  style: TextStyle(
-                    color: gk != null ? AppColors.textWhite : AppColors.textMuted,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 
   /// Texto do card da fila para quem está no gol agora (null = não é goleiro).
   String? _goalkeeperNote(Map<String, dynamic> player) {
@@ -2573,17 +1363,13 @@ class _MatchScreenState extends State<MatchScreen>
     // O goleiro ativo continua na fila (só fica marcado): no fim da partida
     // ele concorre às vagas na posição em que está.
     final waiting = waitingPlayers(presentPlayers, teamRed, teamWhite, _pid);
-    if (waiting.isEmpty)
-      return const Center(
-        child: Text(
-          "Todos os jogadores estão jogando!",
-          style: TextStyle(color: Colors.white38),
-        ),
-      );
-    final int teamSize = widget.totalPlayers;
-    return ReorderableListView(
-      padding: const EdgeInsets.all(16),
-      buildDefaultDragHandles: false,
+    return NextTeamsTab(
+      waitingPlayers: waiting,
+      teamSize: widget.totalPlayers,
+      finishedMatches: _finishedMatches,
+      sessionStartTime: _sessionStartTime,
+      pidOf: _pid,
+      goalkeeperNoteOf: _goalkeeperNote,
       onReorder: (oldIndex, newIndex) {
         setState(() {
           if (newIndex > oldIndex) newIndex -= 1;
@@ -2595,167 +1381,33 @@ class _MatchScreenState extends State<MatchScreen>
           } else {
             final playerAtTarget = waiting[newIndex];
             targetMainIndex = presentPlayers.indexOf(playerAtTarget);
+            // Arrastando para baixo, o jogador deve ficar DEPOIS do que
+            // estava na posição de destino (senão volta uma posição).
+            if (oldIndex < newIndex && targetMainIndex >= 0) {
+              targetMainIndex += 1;
+            }
           }
-          if (targetMainIndex > presentPlayers.length)
+          if (targetMainIndex > presentPlayers.length) {
             targetMainIndex = presentPlayers.length;
+          }
           presentPlayers.insert(targetMainIndex, playerMoving);
         });
         _saveMatchState();
       },
-      children: _buildIndividualPlayerCards(waiting, teamSize),
-    );
-  }
-
-  /// Selo com o Overall (0-99) do jogador, na cor da faixa (bronze/prata/ouro/elite).
-  Widget _overallBadge(Map<String, dynamic> player) {
-    final int ovr = playerOverallOf(player).round();
-    final Color c = overallColor(ovr);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: c.withOpacity(0.15),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: c.withOpacity(0.4)),
-      ),
-      child: Text(
-        '$ovr',
-        style: TextStyle(color: c, fontWeight: FontWeight.bold, fontSize: 12),
-      ),
-    );
-  }
-
-  List<Widget> _buildIndividualPlayerCards(
-    List<Map<String, dynamic>> waiting,
-    int teamSize,
-  ) {
-    final List<Widget> cards = [];
-    final int numCompleteTeams = waiting.length ~/ teamSize;
-    final int remainingPlayers = waiting.length % teamSize;
-    for (int teamIndex = 0; teamIndex < numCompleteTeams; teamIndex++) {
-      final int startIndex = teamIndex * teamSize;
-      for (int i = 0; i < teamSize; i++) {
-        final playerIndex = startIndex + i;
-        cards.add(
-          _buildIndividualPlayerCard(
-            player: waiting[playerIndex],
-            index: playerIndex,
-            isCompleteTeam: true,
-            isFirstPlayerInTeam: i == 0,
-            isLastPlayerInTeam: i == teamSize - 1,
-            teamBatch: teamIndex + 1,
-          ),
-        );
-      }
-    }
-    if (remainingPlayers > 0) {
-      final int startIndex = numCompleteTeams * teamSize;
-      for (int i = 0; i < remainingPlayers; i++) {
-        final playerIndex = startIndex + i;
-        cards.add(
-          _buildIndividualPlayerCard(
-            player: waiting[playerIndex],
-            index: playerIndex,
-            isCompleteTeam: false,
-            isFirstPlayerInTeam: true,
-            isLastPlayerInTeam: true,
-            teamBatch: 0,
-          ),
-        );
-      }
-    }
-    return cards;
-  }
-
-  Widget _buildIndividualPlayerCard({
-    required Map<String, dynamic> player,
-    required int index,
-    required bool isCompleteTeam,
-    required bool isFirstPlayerInTeam,
-    required bool isLastPlayerInTeam,
-    required int teamBatch,
-  }) {
-    const batchColors = [
-      AppColors.accentBlue,
-      AppColors.orangeStreak,
-      AppColors.goldAccent,
-      AppColors.success,
-    ];
-    final stats = BenchTimeCalculator.calculate(
-      playerId: _pid(player),
-      finishedMatches: _finishedMatches,
-      sessionStartTime: _sessionStartTime,
-    );
-    return WaitingPlayerCard(
-      key: ValueKey(_pid(player)),
-      player: player,
-      position: index + 1,
-      dragIndex: index,
-      benchStats: stats,
-      waitingSince: stats.waitingSince ?? DateTime.now(),
-      frame: resolvePlayerFrame(player),
-      batchColor:
-          isCompleteTeam ? batchColors[(teamBatch - 1) % batchColors.length] : null,
-      isFirstInBatch: isFirstPlayerInTeam,
-      isLastInBatch: isLastPlayerInTeam,
-      goalkeeperNote: _goalkeeperNote(player),
-      onTap: () => _showChegadaOptions(player),
+      onTapPlayer: _showChegadaOptions,
     );
   }
 
   void _showChegadaOptions(Map<String, dynamic> player) {
-    final bool desistiu = player['desistiu'] == true;
-    showModalBottomSheet(
+    showChegadaOptionsSheet(
       context: context,
-      backgroundColor: AppColors.deepBlue,
-      builder: (ctx) => Wrap(
-        children: desistiu
-            ? [
-                ListTile(
-                  leading: const Icon(Icons.undo, color: Colors.greenAccent),
-                  title: const Text(
-                    "Reativar (voltou a jogar)",
-                    style: TextStyle(color: Colors.greenAccent),
-                  ),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    _reactivatePlayer(player);
-                  },
-                ),
-              ]
-            : [
-                ListTile(
-                  leading: Icon(Icons.shield, color: _ls.accent),
-                  title: Text(
-                    "Add ${_ls.shortLabel}",
-                    style: TextStyle(color: AppColors.textWhite),
-                  ),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    _addToTeam(player, true);
-                  },
-                ),
-                ListTile(
-                  leading: Icon(Icons.shield, color: _rs.accent),
-                  title: Text(
-                    "Add ${_rs.shortLabel}",
-                    style: TextStyle(color: AppColors.textWhite),
-                  ),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    _addToTeam(player, false);
-                  },
-                ),
-                const Divider(color: Colors.white24),
-                ListTile(
-                  leading: const Icon(Icons.exit_to_app, color: Colors.red),
-                  title: const Text(
-                    "Desistiu (Remover)",
-                    style: TextStyle(color: Colors.red),
-                  ),
-                  onTap: () => _confirmGiveUp(player),
-                ),
-              ],
-      ),
+      player: player,
+      leftStyle: _ls,
+      rightStyle: _rs,
+      onReactivate: () => _reactivatePlayer(player),
+      onAddLeft: () => _addToTeam(player, true),
+      onAddRight: () => _addToTeam(player, false),
+      onGiveUp: () => _confirmGiveUp(player),
     );
   }
 
@@ -2821,75 +1473,17 @@ class _MatchScreenState extends State<MatchScreen>
   }
 
   void _showRemovePopup(Map<String, dynamic> player) {
-    showDialog(
+    showRemovePlayerDialog(
       context: context,
-      builder: (c) => AlertDialog(
-        backgroundColor: AppColors.headerBlue,
-        title: const Text(
-          "Remover?",
-          style: TextStyle(color: AppColors.textWhite),
-        ),
-        content: Text(
-          "Tirar ${player['name']} do time?",
-          style: const TextStyle(color: Colors.white70),
-        ),
-        actions: [
-          TextButton(
-            child: const Text(
-              "Cancelar",
-              style: TextStyle(color: Colors.white54),
-            ),
-            onPressed: () => Navigator.pop(c),
-          ),
-          TextButton(
-            child: const Text(
-              "Remover",
-              style: TextStyle(color: Colors.redAccent),
-            ),
-            onPressed: () {
-              _removePlayerFromMatch(player);
-              Navigator.pop(c);
-            },
-          ),
-        ],
-      ),
+      player: player,
+      onConfirmRemove: () => _removePlayerFromMatch(player),
     );
   }
 
   void _confirmGiveUp(Map<String, dynamic> player) {
-    showDialog(
+    showConfirmGiveUpDialog(
       context: context,
-      builder: (c) => AlertDialog(
-        backgroundColor: AppColors.headerBlue,
-        title: const Text(
-          "Desistência",
-          style: TextStyle(color: AppColors.textWhite),
-        ),
-        content: const Text(
-          "Ele sai dos times/fila, mas continua na lista (marcado como inativo). Confirmar?",
-          style: TextStyle(color: Colors.white70),
-        ),
-        actions: [
-          TextButton(
-            child: const Text(
-              "Cancelar",
-              style: TextStyle(color: Colors.white54),
-            ),
-            onPressed: () => Navigator.pop(c),
-          ),
-          TextButton(
-            child: const Text(
-              "Confirmar",
-              style: TextStyle(color: Colors.redAccent),
-            ),
-            onPressed: () {
-              _markAbsent(player);
-              Navigator.pop(c);
-              Navigator.pop(context);
-            },
-          ),
-        ],
-      ),
+      onConfirm: () => _markAbsent(player),
     );
   }
 
@@ -2954,204 +1548,28 @@ class _MatchScreenState extends State<MatchScreen>
     }
     if (allSavedPlayers.isEmpty) {
       if (!mounted) return;
-      showDialog(
-        context: context,
-        builder: (c) => AlertDialog(
-          backgroundColor: AppColors.headerBlue,
-          title: const Text(
-            "Nenhum Jogador Cadastrado",
-            style: TextStyle(color: Colors.redAccent),
-          ),
-          content: const Text(
-            "Você precisa cadastrar jogadores na tela 'Jogadores'.",
-            style: TextStyle(color: Colors.white70),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(c),
-              child: const Text("OK", style: TextStyle(color: Colors.white)),
-            ),
-          ],
-        ),
-      );
+      showNoRegisteredPlayersDialog(context);
       return;
     }
-    List<Map<String, dynamic>> tempSelected = [];
-    String searchQuery = '';
     if (!mounted) return;
 
-    showDialog(
+    showMultiSelectPlayersDialog(
       context: context,
-      builder: (c) => StatefulBuilder(
-        builder: (c, st) {
-          final available = allSavedPlayers
-              .where(
-                (p) =>
-                    !presentPlayers.any((present) => _pid(present) == _pid(p)),
-              )
-              .where(
-                (p) => p['name'].toString().toLowerCase().contains(
-                  searchQuery.toLowerCase(),
-                ),
-              )
-              .toList();
-          available.sort(
-            (a, b) => (a['name'] as String).toLowerCase().compareTo(
-              (b['name'] as String).toLowerCase(),
-            ),
-          );
-
-          return AlertDialog(
-            backgroundColor: AppColors.headerBlue,
-            title: const Text(
-              "Adicionar Jogadores",
-              style: TextStyle(color: AppColors.textWhite),
-            ),
-            contentPadding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            content: SizedBox(
-              width: double.maxFinite,
-              height: MediaQuery.of(context).size.height * 0.65,
-              child: Column(
-                children: [
-                  TextField(
-                    style: const TextStyle(color: Colors.white),
-                    decoration: InputDecoration(
-                      hintText: "Buscar nome...",
-                      hintStyle: const TextStyle(color: Colors.white30),
-                      prefixIcon: const Icon(
-                        Icons.search,
-                        color: Colors.white54,
-                      ),
-                      filled: true,
-                      fillColor: AppColors.deepBlue,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 0),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                    onChanged: (val) {
-                      st(() => searchQuery = val);
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  Expanded(
-                    child: available.isEmpty
-                        ? const Center(
-                            child: Text(
-                              "Nenhum jogador encontrado.",
-                              style: TextStyle(color: Colors.white54),
-                            ),
-                          )
-                        : ListView.builder(
-                            itemCount: available.length,
-                            itemBuilder: (c, i) => CheckboxListTile(
-                              activeColor: AppColors.accentBlue,
-                              checkColor: AppColors.textWhite,
-                              contentPadding: EdgeInsets.zero,
-                              title: Text(
-                                available[i]['name'],
-                                style: const TextStyle(
-                                  color: AppColors.textWhite,
-                                ),
-                              ),
-                              value: tempSelected.contains(available[i]),
-                              onChanged: (v) => st(
-                                () => v!
-                                    ? tempSelected.add(available[i])
-                                    : tempSelected.remove(available[i]),
-                              ),
-                            ),
-                          ),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(c),
-                child: const Text(
-                  "Cancelar",
-                  style: TextStyle(color: Colors.redAccent),
-                ),
-              ),
-              TextButton(
-                onPressed: () {
-                  _addPlayersToArrivalList(tempSelected);
-                  Navigator.pop(c);
-                },
-                child: const Text(
-                  "OK",
-                  style: TextStyle(
-                    color: AppColors.accentBlue,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
-      ),
+      allSavedPlayers: allSavedPlayers,
+      presentPlayers: presentPlayers,
+      pidOf: _pid,
+      onConfirm: _addPlayersToArrivalList,
     );
   }
 
   void _showActionSheet() {
-    showModalBottomSheet(
+    showMatchActionSheet(
       context: context,
-      backgroundColor: AppColors.headerBlue,
-      builder: (c) => Wrap(
-        children: [
-          ListTile(
-            leading: const Icon(Icons.person_add, color: Colors.greenAccent),
-            title: const Text(
-              'Adicionar',
-              style: TextStyle(color: AppColors.textWhite),
-            ),
-            onTap: () {
-              Navigator.pop(c);
-              _showMultiSelectDialog();
-            },
-          ),
-          if (!isDraftMode)
-            ListTile(
-              leading: const Icon(Icons.balance, color: Colors.orangeAccent),
-              title: const Text(
-                'Sorteio Nivelado',
-                style: TextStyle(color: AppColors.textWhite),
-              ),
-              onTap: () {
-                Navigator.pop(c);
-                _showSorteioOptionsDialog();
-              },
-            ),
-          if (isDraftMode)
-            ListTile(
-              leading: const Icon(
-                Icons.sports_soccer,
-                color: Colors.orangeAccent,
-              ),
-              title: const Text(
-                'Draft — Escolher Times',
-                style: TextStyle(color: AppColors.textWhite),
-              ),
-              onTap: () {
-                Navigator.pop(c);
-                _iniciarTimesDraft();
-              },
-            ),
-          ListTile(
-            leading: const Icon(Icons.delete_forever, color: Colors.redAccent),
-            title: const Text(
-              'Limpar Tudo',
-              style: TextStyle(color: AppColors.textWhite),
-            ),
-            onTap: () {
-              Navigator.pop(c);
-              _clearList();
-            },
-          ),
-        ],
-      ),
+      isDraftMode: isDraftMode,
+      onAddPlayers: _showMultiSelectDialog,
+      onSorteio: _showSorteioOptionsDialog,
+      onDraft: _iniciarTimesDraft,
+      onClearList: _clearList,
     );
   }
 
@@ -3162,62 +1580,17 @@ class _MatchScreenState extends State<MatchScreen>
     String? assist,
     String? assistId,
   }) {
-    String actionText = "";
-    if (type == 'goal') {
-      actionText =
-          "⚽ GOL: ${player['name']}\n" +
-          (assist != null ? "🤝 ASSIST: $assist" : "🏃‍♂️ (Jogada Individual)");
-    } else if (type == 'own_goal') {
-      actionText = "❌ GOL CONTRA: ${player['name']}";
-    } else if (type == 'yellow_card') {
-      actionText = "🟨 CARTÃO AMARELO: ${player['name']}";
-    } else if (type == 'red_card') {
-      actionText = "🟥 CARTÃO VERMELHO: ${player['name']}";
-    }
-
-    showDialog(
+    showConfirmEventDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.headerBlue,
-        title: const Text(
-          "Confirmar Evento?",
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-        content: Text(
-          actionText,
-          style: const TextStyle(color: Colors.white70, fontSize: 16),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text(
-              "Cancelar",
-              style: TextStyle(color: Colors.redAccent),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.accentBlue,
-            ),
-            onPressed: () {
-              Navigator.pop(ctx);
-              _registerEvent(
-                type,
-                player,
-                isRedTeam,
-                assist: assist,
-                assistId: assistId,
-              );
-            },
-            child: const Text(
-              "Lançar",
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-        ],
+      type: type,
+      player: player,
+      assist: assist,
+      onConfirm: () => _registerEvent(
+        type,
+        player,
+        isRedTeam,
+        assist: assist,
+        assistId: assistId,
       ),
     );
   }
@@ -3405,105 +1778,33 @@ class _MatchScreenState extends State<MatchScreen>
         teamRed.any((p) => _pid(p) == _pid(player)) ||
         teamWhite.any((p) => _pid(p) == _pid(player));
 
-    Widget chip(
-      IconData icon,
-      Color color,
-      String label,
-      VoidCallback onTap, {
-      required BuildContext ctx,
-    }) {
-      return ActionChip(
-        backgroundColor: AppColors.surfaceSubtle,
-        side: const BorderSide(color: AppColors.borderSubtle),
-        avatar: Icon(icon, color: color, size: 18),
-        label: Text(
-          label,
-          style: const TextStyle(color: AppColors.textPrimary, fontSize: 12),
-        ),
-        onPressed: () {
-          Navigator.pop(ctx);
-          onTap();
-        },
-      );
-    }
-
-    showModalBottomSheet(
+    showInGameOptionsSheet(
       context: context,
-      backgroundColor: AppColors.surfaceElevated,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                "${player['name']}",
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  chip(Icons.sports_soccer, AppColors.success, 'Gol',
-                      () => _handleGoal(player, isRedTeam), ctx: ctx),
-                  chip(Icons.error_outline, AppColors.danger, 'Gol contra',
-                      () => _confirmEventDialog("own_goal", player, isRedTeam),
-                      ctx: ctx),
-                  chip(Icons.style, AppColors.yellowWarning, 'Amarelo',
-                      () => _confirmEventDialog("yellow_card", player, isRedTeam),
-                      ctx: ctx),
-                  chip(Icons.style, AppColors.danger, 'Vermelho',
-                      () => _confirmEventDialog("red_card", player, isRedTeam),
-                      ctx: ctx),
-                  if (isGk)
-                    chip(Icons.swap_horiz_rounded, AppColors.orangeStreak,
-                        'Trocar goleiro', () {
-                      _showGoalkeeperSelectionDialog(isRedTeam, (selectedGk) {
-                        setState(() {
-                          if (isRedTeam) {
-                            activeGkRed = selectedGk;
-                          } else {
-                            activeGkWhite = selectedGk;
-                          }
-                        });
-                        _saveMatchState();
-                      });
-                    }, ctx: ctx),
-                  if (isLinePlayer)
-                    chip(Icons.sync_alt, AppColors.textMuted, 'Substituir',
-                        () => _showRemovePopup(player), ctx: ctx),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
+      player: player,
+      isGk: isGk,
+      isLinePlayer: isLinePlayer,
+      onGoal: () => _handleGoal(player, isRedTeam),
+      onOwnGoal: () => _confirmEventDialog("own_goal", player, isRedTeam),
+      onYellowCard: () => _confirmEventDialog("yellow_card", player, isRedTeam),
+      onRedCard: () => _confirmEventDialog("red_card", player, isRedTeam),
+      onSwapGoalkeeper: () {
+        _showGoalkeeperSelectionDialog(isRedTeam, (selectedGk) {
+          setState(() {
+            if (isRedTeam) {
+              activeGkRed = selectedGk;
+            } else {
+              activeGkWhite = selectedGk;
+            }
+          });
+          _saveMatchState();
+        });
+      },
+      onSubstitute: () => _showRemovePopup(player),
     );
   }
 
-  void _finishMatch() async {
-    if (AppServices.instance.features.isReadOnly) return;
-    _matchTimer?.cancel();
-    // Snapshot ANTES de zerar goleiros/estado: o código antigo montava as
-    // escalações do Supabase depois do setState que limpa firstGkRed/White,
-    // então o flag is_goalkeeper nunca era gravado.
-    final Map<String, dynamic>? gkRedSnap = firstGkRed;
-    final Map<String, dynamic>? gkWhiteSnap = firstGkWhite;
-    final List<Map<String, dynamic>> redSnap = List.from(teamRed);
-    final List<Map<String, dynamic>> whiteSnap = List.from(teamWhite);
-    final List<Map<String, dynamic>> eventsSnap = List.from(matchEvents);
-    final int redScoreSnap = scoreRed;
-    final int whiteScoreSnap = scoreWhite;
-    final int durationSnap = totalSecondsElapsed;
-    final DateTime startedAtSnap = _lastStartTime ??
-        DateTime.now().subtract(Duration(seconds: totalSecondsElapsed));
-    final Map<String, dynamic> matchRecord = {
+  Map<String, dynamic> _buildLocalMatchRecord() {
+    return {
       "match_id": DateTime.now().millisecondsSinceEpoch.toString(),
       "date": DateTime.now().toIso8601String(),
       "match_duration": _formatTime(totalSecondsElapsed),
@@ -3517,26 +1818,12 @@ class _MatchScreenState extends State<MatchScreen>
         "gk_white": firstGkWhite,
       },
     };
+  }
 
-    setState(() {
-      activeGkRed = null;
-      activeGkWhite = null;
-      firstGkRed = null;
-      firstGkWhite = null;
-    });
-    _saveMatchState();
-
-    // --- Persistência: nada aqui espera a rede ---------------------------
-    final String matchId = const Uuid().v4();
-
-    final List<Map<String, dynamic>> lineupMaps = buildMatchLineupMaps(
-      redPlayers: redSnap,
-      whitePlayers: whiteSnap,
-      gkRed: gkRedSnap,
-      gkWhite: gkWhiteSnap,
-    );
-
-    final List<Map<String, dynamic>> eventMaps = eventsSnap.map((ev) {
+  List<Map<String, dynamic>> _buildOutboxEventMaps(
+    List<Map<String, dynamic>> eventsSnap,
+  ) {
+    return eventsSnap.map((ev) {
       final pid = eventPlayerId(ev, 'player');
       final astId = eventPlayerId(ev, 'assist');
       // matchEvents guarda "Vermelho"/"Branco" pra exibição; o banco só
@@ -3552,6 +1839,28 @@ class _MatchScreenState extends State<MatchScreen>
         minute: ev['time']?.toString(),
       ).toMap(includeId: false)..remove('match_id');
     }).toList();
+  }
+
+  Future<void> _enqueueFinishedMatch({
+    required String matchId,
+    required List<Map<String, dynamic>> redSnap,
+    required List<Map<String, dynamic>> whiteSnap,
+    required Map<String, dynamic>? gkRedSnap,
+    required Map<String, dynamic>? gkWhiteSnap,
+    required List<Map<String, dynamic>> eventsSnap,
+    required int redScoreSnap,
+    required int whiteScoreSnap,
+    required int durationSnap,
+    required DateTime startedAtSnap,
+  }) async {
+    final List<Map<String, dynamic>> lineupMaps = buildMatchLineupMaps(
+      redPlayers: redSnap,
+      whitePlayers: whiteSnap,
+      gkRed: gkRedSnap,
+      gkWhite: gkWhiteSnap,
+    );
+    final List<Map<String, dynamic>> eventMaps =
+        _buildOutboxEventMaps(eventsSnap);
 
     // 1 escrita local rápida e o envio vai pra fila (retry automático).
     await AppServices.instance.outbox.enqueue({
@@ -3568,11 +1877,15 @@ class _MatchScreenState extends State<MatchScreen>
       'lineups': lineupMaps,
       'events': eventMaps,
     });
+  }
 
-    // Backup local do histórico: em segundo plano.
-    unawaited(_appendLocalHistory(matchRecord));
-
-    // Atualiza imediatamente a lista de partidas finalizadas para a fila de espera
+  void _recordFinishedMatchForBench({
+    required String matchId,
+    required List<Map<String, dynamic>> redSnap,
+    required List<Map<String, dynamic>> whiteSnap,
+    required Map<String, dynamic>? gkRedSnap,
+    required Map<String, dynamic>? gkWhiteSnap,
+  }) {
     final newFinishedInfo = FinishedMatchInfo(
       id: matchId,
       endTime: DateTime.now(),
@@ -3584,9 +1897,17 @@ class _MatchScreenState extends State<MatchScreen>
       }..removeWhere((id) => id.isEmpty),
     );
     _finishedMatches.add(newFinishedInfo);
+  }
 
-    bool isTie = scoreRed == scoreWhite;
-    bool redWon = scoreRed > scoreWhite;
+  ({
+    bool isTie,
+    bool redWon,
+    bool thresholdMet,
+    String popupTitle,
+    Color popupColor,
+  }) _computeFinishResult() {
+    final bool isTie = scoreRed == scoreWhite;
+    final bool redWon = scoreRed > scoreWhite;
     String popupTitle;
     Color popupColor;
 
@@ -3618,8 +1939,25 @@ class _MatchScreenState extends State<MatchScreen>
         ((redWon && redWinStreak >= winLimit) ||
             (!isTie && !redWon && whiteWinStreak >= winLimit));
 
-    _scheduleSiteSync();
+    return (
+      isTie: isTie,
+      redWon: redWon,
+      thresholdMet: thresholdMet,
+      popupTitle: popupTitle,
+      popupColor: popupColor,
+    );
+  }
 
+  ({
+    MatchExitAction defaultAction,
+    List<MatchExitAction> manualOptions,
+    List<Map<String, dynamic>> winners,
+    List<Map<String, dynamic>> losers,
+  }) _buildMatchExitOptions({
+    required bool isTie,
+    required bool redWon,
+    required bool thresholdMet,
+  }) {
     // Quem sai volta para o fim da fila alternando forte/fraco (em vez de
     // aleatório), para os próximos grupos saírem equilibrados. Ver QueueBalancer.
     List<Map<String, dynamic>> orderLeavers(List<Map<String, dynamic>> l) =>
@@ -3648,7 +1986,8 @@ class _MatchScreenState extends State<MatchScreen>
       badgeText: isTie
           ? "Ação Manual"
           : (redWon && !thresholdMet ? "Sugestão da Pelada" : "Ação Manual"),
-      description: "O ${_rs.fullLabel} sai de campo e dá lugar aos próximos da fila.",
+      description:
+          "O ${_rs.fullLabel} sai de campo e dá lugar aos próximos da fila.",
       leavingSummary: "${_rs.fullLabel} (${whiteLeavers.length} jogadores)",
       stayingSummary: "${_ls.fullLabel} continua em campo",
       leavers: whiteLeavers,
@@ -3663,7 +2002,8 @@ class _MatchScreenState extends State<MatchScreen>
       badgeText: isTie
           ? "Ação Manual"
           : (!redWon && !thresholdMet ? "Sugestão da Pelada" : "Ação Manual"),
-      description: "O ${_ls.fullLabel} sai de campo e dá lugar aos próximos da fila.",
+      description:
+          "O ${_ls.fullLabel} sai de campo e dá lugar aos próximos da fila.",
       leavingSummary: "${_ls.fullLabel} (${redLeavers.length} jogadores)",
       stayingSummary: "${_rs.fullLabel} continua em campo",
       leavers: redLeavers,
@@ -3680,7 +2020,8 @@ class _MatchScreenState extends State<MatchScreen>
           : (thresholdMet && streakAction == 'dual_exit'
               ? "Regra de Vitórias"
               : "Ação Manual"),
-      description: "Ambos os times saem de campo e 2 novos times da fila entram.",
+      description:
+          "Ambos os times saem de campo e 2 novos times da fila entram.",
       leavingSummary: "${_ls.fullLabel} e ${_rs.fullLabel}",
       stayingSummary: "Nenhum time continua em campo",
       leavers: bothLeavers,
@@ -3728,8 +2069,26 @@ class _MatchScreenState extends State<MatchScreen>
       defaultAction = redWon ? optWhite : optRed;
     }
 
-    final manualOptions = [optWhite, optRed, optBoth, optSplit];
+    return (
+      defaultAction: defaultAction,
+      manualOptions: [optWhite, optRed, optBoth, optSplit],
+      winners: winners,
+      losers: losers,
+    );
+  }
 
+  void _showFinishConfirmationDialog({
+    required int redScoreSnap,
+    required int whiteScoreSnap,
+    required bool isTie,
+    required bool thresholdMet,
+    required String popupTitle,
+    required Color popupColor,
+    required MatchExitAction defaultAction,
+    required List<MatchExitAction> manualOptions,
+    required List<Map<String, dynamic>> winners,
+    required List<Map<String, dynamic>> losers,
+  }) {
     void confirmExit(MatchExitAction action, bool mixAll) {
       if (action.type == MatchExitType.splitWinner) {
         if (isTie) {
@@ -3766,6 +2125,80 @@ class _MatchScreenState extends State<MatchScreen>
         // Depois de uma vitória só, quem ganhou fica como está.
         onConfirmMix: (isTie || thresholdMet) ? confirmExit : null,
       ),
+    );
+  }
+
+  void _finishMatch() async {
+    if (AppServices.instance.features.isReadOnly) return;
+    _matchTimer?.cancel();
+    // Snapshot ANTES de zerar goleiros/estado: o código antigo montava as
+    // escalações do Supabase depois do setState que limpa firstGkRed/White,
+    // então o flag is_goalkeeper nunca era gravado.
+    final Map<String, dynamic>? gkRedSnap = firstGkRed;
+    final Map<String, dynamic>? gkWhiteSnap = firstGkWhite;
+    final List<Map<String, dynamic>> redSnap = List.from(teamRed);
+    final List<Map<String, dynamic>> whiteSnap = List.from(teamWhite);
+    final List<Map<String, dynamic>> eventsSnap = List.from(matchEvents);
+    final int redScoreSnap = scoreRed;
+    final int whiteScoreSnap = scoreWhite;
+    final int durationSnap = totalSecondsElapsed;
+    final DateTime startedAtSnap = _lastStartTime ??
+        DateTime.now().subtract(Duration(seconds: totalSecondsElapsed));
+    final Map<String, dynamic> matchRecord = _buildLocalMatchRecord();
+
+    setState(() {
+      activeGkRed = null;
+      activeGkWhite = null;
+      firstGkRed = null;
+      firstGkWhite = null;
+    });
+    _saveMatchState();
+
+    // --- Persistência: nada aqui espera a rede ---------------------------
+    final String matchId = const Uuid().v4();
+    await _enqueueFinishedMatch(
+      matchId: matchId,
+      redSnap: redSnap,
+      whiteSnap: whiteSnap,
+      gkRedSnap: gkRedSnap,
+      gkWhiteSnap: gkWhiteSnap,
+      eventsSnap: eventsSnap,
+      redScoreSnap: redScoreSnap,
+      whiteScoreSnap: whiteScoreSnap,
+      durationSnap: durationSnap,
+      startedAtSnap: startedAtSnap,
+    );
+
+    // Backup local do histórico: em segundo plano.
+    unawaited(_appendLocalHistory(matchRecord));
+
+    // Atualiza imediatamente a lista de partidas finalizadas para a fila de espera
+    _recordFinishedMatchForBench(
+      matchId: matchId,
+      redSnap: redSnap,
+      whiteSnap: whiteSnap,
+      gkRedSnap: gkRedSnap,
+      gkWhiteSnap: gkWhiteSnap,
+    );
+
+    final result = _computeFinishResult();
+    final exitOptions = _buildMatchExitOptions(
+      isTie: result.isTie,
+      redWon: result.redWon,
+      thresholdMet: result.thresholdMet,
+    );
+
+    _showFinishConfirmationDialog(
+      redScoreSnap: redScoreSnap,
+      whiteScoreSnap: whiteScoreSnap,
+      isTie: result.isTie,
+      thresholdMet: result.thresholdMet,
+      popupTitle: result.popupTitle,
+      popupColor: result.popupColor,
+      defaultAction: exitOptions.defaultAction,
+      manualOptions: exitOptions.manualOptions,
+      winners: exitOptions.winners,
+      losers: exitOptions.losers,
     );
   }
 
@@ -3855,300 +2288,11 @@ class _MatchScreenState extends State<MatchScreen>
         .appendToSession(widget.tournamentId, matchRecord);
   }
 
-  /// Agenda o export pesado (site_data/backup) pra DEPOIS do jogo, em vez de
-  /// rodar a cada partida finalizada. Espera a fila de upload esvaziar e não
-  /// dispara enquanto uma partida está rolando.
-  void _scheduleSiteSync() {
-    if (!AppServices.instance.features.hasSiteSync) return;
-    if (AppServices.instance.siteSync == null) return;
-    _siteSyncTimer?.cancel();
-    _siteSyncTimer = Timer(const Duration(seconds: 90), () {
-      if (!mounted) return;
-      if (isMatchRunning || AppServices.instance.outbox.pending.value > 0) {
-        _scheduleSiteSync();
-        return;
-      }
-      _triggerBackgroundSync();
-    });
-  }
-
   void _showPendingSyncDialog() {
-    showDialog(
+    showPendingSyncDialog(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          backgroundColor: AppColors.headerBlue,
-          title: const Text("Sincronização",
-              style: TextStyle(color: AppColors.textWhite)),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: SingleChildScrollView(
-              child: ValueListenableBuilder<int>(
-                valueListenable: AppServices.instance.outbox.pending,
-                builder: (context, count, _) => ValueListenableBuilder<int>(
-                  valueListenable: AppServices.instance.outbox.failed,
-                  builder: (context, failedCount, _) =>
-                      ValueListenableBuilder<String?>(
-                    valueListenable: AppServices.instance.outbox.lastError,
-                    builder: (context, err, _) => Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (count == 0 && failedCount == 0)
-                          const Text(
-                            "Tudo sincronizado.",
-                            style: TextStyle(color: Colors.white70),
-                          )
-                        else if (count > 0)
-                          Text(
-                            "$count partida(s) aguardando envio ao servidor."
-                            "${err != null ? '\n\nÚltimo erro: $err' : ''}",
-                            style: const TextStyle(color: Colors.white70),
-                          )
-                        else
-                          const Text(
-                            "Nenhuma partida aguardando envio regular.",
-                            style: TextStyle(color: Colors.white70),
-                          ),
-                        if (failedCount > 0) ...[
-                          const SizedBox(height: 16),
-                          const Divider(color: AppColors.borderSubtle),
-                          const SizedBox(height: 8),
-                          const Row(
-                            children: [
-                              Icon(Icons.warning_amber_rounded,
-                                  color: AppColors.danger, size: 20),
-                              SizedBox(width: 8),
-                              Text(
-                                "Partidas com problema",
-                                style: TextStyle(
-                                  color: AppColors.textWhite,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 15,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          FutureBuilder<List<Map<String, dynamic>>>(
-                            future: AppServices.instance.outbox.failedJobs(),
-                            builder: (context, snapshot) {
-                              final failedList = snapshot.data ?? [];
-                              if (failedList.isEmpty) {
-                                return const SizedBox.shrink();
-                              }
-                              return Column(
-                                children: [
-                                  for (final job in failedList)
-                                    _buildFailedMatchCard(
-                                      ctx,
-                                      job,
-                                      () {
-                                        if (ctx.mounted) {
-                                          setDialogState(() {});
-                                        }
-                                      },
-                                    ),
-                                ],
-                              );
-                            },
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => AppServices.instance.outbox.flush(),
-              child: const Text("Tentar agora"),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text("Fechar"),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  String _formatFailedMatchScoreAndDate(Map<String, dynamic> job) {
-    final match = job['match'] as Map<String, dynamic>? ?? {};
-    final scoreRed = match['score_red'] ?? 0;
-    final scoreWhite = match['score_white'] ?? 0;
-    final playedAtStr = match['played_at']?.toString();
-    String dateFormatted = '';
-    if (playedAtStr != null) {
-      final dt = DateTime.tryParse(playedAtStr)?.toLocal();
-      if (dt != null) {
-        final day = dt.day.toString().padLeft(2, '0');
-        final month = dt.month.toString().padLeft(2, '0');
-        final hour = dt.hour.toString().padLeft(2, '0');
-        final minute = dt.minute.toString().padLeft(2, '0');
-        dateFormatted = '$day/$month às $hour:$minute - ';
-      }
-    }
-    return '$dateFormatted${_ls.shortLabel} $scoreRed x $scoreWhite ${_rs.shortLabel}';
-  }
-
-  String _formatOutboxErrorMessage(String? code, String? rawMsg) {
-    switch (code) {
-      case '23503':
-        return 'Um jogador desta partida não existe mais no grupo';
-      case '23502':
-        return 'Dados obrigatórios da partida estão ausentes no servidor';
-      case '23514':
-        return 'Os dados da partida violam uma restrição do banco de dados';
-      case '22P02':
-        return 'Formato de identificador ou dado inválido';
-      default:
-        if (rawMsg != null && rawMsg.trim().isNotEmpty) {
-          return rawMsg;
-        }
-        return 'Erro permanente ao processar a partida';
-    }
-  }
-
-  Widget _buildFailedMatchCard(
-    BuildContext ctx,
-    Map<String, dynamic> job,
-    VoidCallback onUpdated,
-  ) {
-    final matchId = job['match_id']?.toString() ?? '';
-    final scoreAndDate = _formatFailedMatchScoreAndDate(job);
-    final errorReason = _formatOutboxErrorMessage(
-      job['error_code']?.toString(),
-      job['error_message']?.toString(),
-    );
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceSubtle,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.borderSubtle),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            scoreAndDate,
-            style: const TextStyle(
-              color: AppColors.textWhite,
-              fontWeight: FontWeight.w600,
-              fontSize: 14,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            errorReason,
-            style: const TextStyle(
-              color: AppColors.danger,
-              fontSize: 12,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: [
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.textPrimary,
-                  side: const BorderSide(color: AppColors.borderSubtle),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  visualDensity: VisualDensity.compact,
-                ),
-                icon: const Icon(Icons.copy, size: 14),
-                label:
-                    const Text("Copiar dados", style: TextStyle(fontSize: 12)),
-                onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: jsonEncode(job)));
-                  if (ctx.mounted) {
-                    ScaffoldMessenger.of(ctx).showSnackBar(
-                      const SnackBar(
-                        content: Text("Dados da partida copiados com sucesso!"),
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                  }
-                },
-              ),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.highlightBlue,
-                  side: const BorderSide(color: AppColors.borderSubtle),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  visualDensity: VisualDensity.compact,
-                ),
-                icon: const Icon(Icons.refresh, size: 14),
-                label:
-                    const Text("Tentar de novo", style: TextStyle(fontSize: 12)),
-                onPressed: () async {
-                  await AppServices.instance.outbox.retryFailed(matchId);
-                  if (ctx.mounted) {
-                    onUpdated();
-                  }
-                },
-              ),
-              TextButton.icon(
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.danger,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  visualDensity: VisualDensity.compact,
-                ),
-                icon: const Icon(Icons.delete_outline, size: 14),
-                label:
-                    const Text("Descartar", style: TextStyle(fontSize: 12)),
-                onPressed: () async {
-                  final confirmed = await showDialog<bool>(
-                    context: ctx,
-                    builder: (confirmCtx) => AlertDialog(
-                      backgroundColor: AppColors.headerBlue,
-                      title: const Text(
-                        "Descartar partida?",
-                        style: TextStyle(color: AppColors.textWhite),
-                      ),
-                      content: const Text(
-                        "Esta partida será removida deste aparelho e não será enviada ao servidor. "
-                        "Você pode copiar os dados antes de descartar para não perder as informações.\n\n"
-                        "Deseja realmente descartar esta partida?",
-                        style: TextStyle(color: Colors.white70),
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(confirmCtx, false),
-                          child: const Text("Cancelar",
-                              style: TextStyle(color: Colors.white54)),
-                        ),
-                        TextButton(
-                          onPressed: () => Navigator.pop(confirmCtx, true),
-                          child: const Text("Descartar",
-                              style: TextStyle(color: AppColors.danger)),
-                        ),
-                      ],
-                    ),
-                  );
-                  if (confirmed == true) {
-                    await AppServices.instance.outbox.discardFailed(matchId);
-                    if (ctx.mounted) {
-                      onUpdated();
-                    }
-                  }
-                },
-              ),
-            ],
-          ),
-        ],
-      ),
+      leftStyle: _ls,
+      rightStyle: _rs,
     );
   }
 
@@ -4229,39 +2373,12 @@ class _MatchScreenState extends State<MatchScreen>
   }
 
   void _showChooseWinnerForSplitDialog() {
-    showDialog(
+    showChooseWinnerForSplitDialog(
       context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.headerBlue,
-        title: const Text(
-          "Dividir qual time?",
-          style: TextStyle(color: Colors.white),
-        ),
-        content: const Text(
-          "Empate: escolha o time que vai ser dividido.",
-          style: TextStyle(color: Colors.white70),
-        ),
-        actions: [
-          TextButton(
-            child: Text(
-              _ls.shortLabel,
-              style: TextStyle(color: _ls.accent),
-            ),
-            onPressed: () {
-              Navigator.pop(ctx);
-              _splitWinner(List.from(teamRed), List.from(teamWhite));
-            },
-          ),
-          TextButton(
-            child: Text(_rs.shortLabel, style: TextStyle(color: _rs.accent)),
-            onPressed: () {
-              Navigator.pop(ctx);
-              _splitWinner(List.from(teamWhite), List.from(teamRed));
-            },
-          ),
-        ],
-      ),
+      leftStyle: _ls,
+      rightStyle: _rs,
+      onChooseLeft: () => _splitWinner(List.from(teamRed), List.from(teamWhite)),
+      onChooseRight: () => _splitWinner(List.from(teamWhite), List.from(teamRed)),
     );
   }
 
@@ -4335,50 +2452,12 @@ class _MatchScreenState extends State<MatchScreen>
     List<Map<String, dynamic>> leavers,
     List<Map<String, dynamic>> entering,
   ) {
-    showDialog(
+    showLeaversPopupDialog(
       context: context,
-      barrierDismissible: false,
-      builder: (ctx) => PopScope(
-        canPop: false,
-        child: AlertDialog(
-          backgroundColor: AppColors.deepBlue,
-          title: const Text(
-            "Saindo de Campo",
-            style: TextStyle(color: Colors.redAccent),
-          ),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: ListView.builder(
-              shrinkWrap: true,
-              itemCount: leavers.length,
-              itemBuilder: (c, i) => ListTile(
-                dense: true,
-                leading: const Icon(
-                  Icons.arrow_downward,
-                  color: Colors.redAccent,
-                ),
-                title: Text(
-                  leavers[i]['name'],
-                  style: const TextStyle(color: Colors.redAccent, fontSize: 16),
-                ),
-              ),
-            ),
-          ),
-          actions: [
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.white24),
-              onPressed: () {
-                Navigator.pop(ctx);
-                if (entering.isNotEmpty) _showEnteringPlayersPopup(entering);
-              },
-              child: const Text(
-                "Ver Quem Entrou >>",
-                style: TextStyle(color: Colors.white),
-              ),
-            ),
-          ],
-        ),
-      ),
+      leavers: leavers,
+      onShowEntering: () {
+        if (entering.isNotEmpty) _showEnteringPlayersPopup(entering);
+      },
     );
   }
 
@@ -4401,83 +2480,11 @@ class _MatchScreenState extends State<MatchScreen>
   }
 
   void _showEnteringPlayersPopup(List<Map<String, dynamic>> entering) {
-    if (entering.isEmpty) return;
-    showDialog(
+    showEnteringPlayersPopupDialog(
       context: context,
-      barrierDismissible: false,
-      builder: (ctx) => PopScope(
-        canPop: false,
-        child: AlertDialog(
-          backgroundColor: AppColors.deepBlue,
-          title: const Text(
-            "Entrando em Campo",
-            style: TextStyle(color: Colors.greenAccent),
-          ),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: ListView.builder(
-              shrinkWrap: true,
-              itemCount: entering.length,
-              itemBuilder: (c, i) => ListTile(
-                dense: true,
-                leading: const Icon(
-                  Icons.arrow_upward,
-                  color: Colors.greenAccent,
-                ),
-                title: Text(
-                  entering[i]['name'],
-                  style: const TextStyle(
-                    color: Colors.greenAccent,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          actions: [
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
-              onPressed: () {
-                Navigator.pop(ctx);
-                _checkAndWarnTeamDisbalance();
-              },
-              child: const Text("OK", style: TextStyle(color: Colors.white)),
-            ),
-          ],
-        ),
-      ),
+      entering: entering,
+      onOk: _checkAndWarnTeamDisbalance,
     );
-  }
-
-  void _triggerBackgroundSync() async {
-    if (!AppServices.instance.features.hasSiteSync) return;
-    // Fire and forget
-    final siteSync = AppServices.instance.siteSync;
-    if (siteSync == null) return;
-    try {
-      final String code = await siteSync.getOrCreateSyncCode();
-      siteSync.exportDataToSupabase(code).then((_) async {
-        _recordSyncHistory(true);
-      }).catchError((e) {
-        _recordSyncHistory(false, e.toString());
-      });
-    } catch (e) {
-      _recordSyncHistory(false, e.toString());
-    }
-  }
-
-  void _recordSyncHistory(bool success, [String? error]) async {
-    final prefs = await SharedPreferences.getInstance();
-    List<String> history = prefs.getStringList('sync_history') ?? [];
-    final now = DateTime.now().toIso8601String();
-    String entry = "$now|$success";
-    if (error != null) {
-      entry += "|${error.replaceAll('|', ' ')}";
-    }
-    history.add(entry);
-    if (history.length > 50) history.removeAt(0);
-    await prefs.setStringList('sync_history', history);
   }
 }
 

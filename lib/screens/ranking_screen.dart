@@ -512,6 +512,39 @@ class _RankingScreenState extends State<RankingScreen> {
     });
   }
 
+  /// Valor e rótulo em destaque do goleiro, conforme o "Ordenar por".
+  (String, String, String) _gkMetric(Map<String, dynamic> p) {
+    switch (_gkSortColumn) {
+      case 'nota':
+        return ((p['nota'] as num).toStringAsFixed(1), 'Nota', 'Nota');
+      case 'games':
+        return ('${p['games']}', 'Jogos', 'Jgs');
+      case 'conceded':
+        return ('${p['conceded']}', 'Gols sofridos', 'GS');
+      case 'goals':
+        return ('${p['goals']}', 'Gols', 'Gols');
+      case 'assists':
+        return ('${p['assists']}', 'Assistências', 'Ast');
+      case 'clean_sheets':
+      default:
+        return ('${p['clean_sheets']}', 'Jogos sem sofrer gol', 'CS');
+    }
+  }
+
+  /// Linha de detalhes do goleiro: tudo que NÃO é o critério em destaque.
+  String _gkDetail(Map<String, dynamic> p) {
+    final parts = <String>[
+      if (_gkSortColumn != 'clean_sheets')
+        '${p['clean_sheets'] ?? 0} sem sofrer',
+      if (_gkSortColumn != 'conceded') '${p['conceded'] ?? 0} sofridos',
+      if (_gkSortColumn != 'goals') '⚽ ${p['goals'] ?? 0}',
+      if (_gkSortColumn != 'assists') '👟 ${p['assists'] ?? 0}',
+    ];
+    return parts.join(' · ');
+  }
+
+  static String _jogosLabel(int n) => '$n ${n == 1 ? 'jogo' : 'jogos'}';
+
   void _applyGkSorting(List<Map<String, dynamic>> list) {
     list.sort((a, b) {
       int cmp = 0;
@@ -1126,22 +1159,26 @@ class _RankingScreenState extends State<RankingScreen> {
                               Colors.greenAccent,
                               sort,
                             ),
-                            const SizedBox(width: 15),
+                            const SizedBox(width: 8),
                             _gkSortHeader(
                               'CS',
                               'clean_sheets',
                               Colors.blueAccent,
                               sort,
                             ),
-                            const SizedBox(width: 15),
+                            const SizedBox(width: 8),
                             _gkSortHeader(
                               'GS',
                               'conceded',
                               Colors.redAccent,
                               sort,
                             ),
-                            const SizedBox(width: 15),
+                            const SizedBox(width: 8),
                             _gkSortHeader('Jgs', 'games', Colors.white54, sort),
+                            const SizedBox(width: 8),
+                            _gkSortHeader('G', 'goals', Colors.white54, sort),
+                            const SizedBox(width: 8),
+                            _gkSortHeader('A', 'assists', Colors.white54, sort),
                           ],
                         ),
                       ),
@@ -1184,45 +1221,31 @@ class _RankingScreenState extends State<RankingScreen> {
                                 children: [
                                   // Nota
                                   SizedBox(width: 48, child: Center(child: RatingPill(rating: player['nota'] as double, fontSize: 12))),
-                                  const SizedBox(width: 15),
-                                  // CS
-                                  SizedBox(
-                                    width: 25,
-                                    child: Text(
-                                      '${player['clean_sheets']}',
-                                      style: const TextStyle(
-                                        color: Colors.blueAccent,
-                                        fontSize: 11,
+                                  for (final col in const [
+                                    ['clean_sheets', Colors.blueAccent],
+                                    ['conceded', Colors.redAccent],
+                                    ['games', Colors.white38],
+                                    ['goals', Colors.white38],
+                                    ['assists', Colors.white38],
+                                  ]) ...[
+                                    const SizedBox(width: 8),
+                                    SizedBox(
+                                      width: 25,
+                                      child: Text(
+                                        '${player[col[0] as String] ?? 0}',
+                                        style: TextStyle(
+                                          color: _gkSortColumn == col[0]
+                                              ? Colors.white
+                                              : col[1] as Color,
+                                          fontWeight: _gkSortColumn == col[0]
+                                              ? FontWeight.bold
+                                              : FontWeight.normal,
+                                          fontSize: 11,
+                                        ),
+                                        textAlign: TextAlign.center,
                                       ),
-                                      textAlign: TextAlign.center,
                                     ),
-                                  ),
-                                  const SizedBox(width: 15),
-                                  // GS
-                                  SizedBox(
-                                    width: 25,
-                                    child: Text(
-                                      '${player['conceded']}',
-                                      style: const TextStyle(
-                                        color: Colors.redAccent,
-                                        fontSize: 11,
-                                      ),
-                                      textAlign: TextAlign.center,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 15),
-                                  // Jogos
-                                  SizedBox(
-                                    width: 25,
-                                    child: Text(
-                                      '${player['games']}',
-                                      style: const TextStyle(
-                                        color: Colors.white38,
-                                        fontSize: 11,
-                                      ),
-                                      textAlign: TextAlign.center,
-                                    ),
-                                  ),
+                                  ],
                                 ],
                               ),
                             );
@@ -1324,9 +1347,9 @@ class _RankingScreenState extends State<RankingScreen> {
     final double nota = player['nota'] as double;
     final cosmetic = cosmeticOfMap(player);
     final String metric = isGk
-        ? '${player['clean_sheets'] ?? 0}'
+        ? _gkMetric(player).$1
         : '${(player['goals'] as int) + (player['assists'] as int)}';
-    final String metricLabel = isGk ? 'Jogos sem sofrer gol' : 'G+A';
+    final String metricLabel = isGk ? _gkMetric(player).$2 : 'G+A';
 
     return GestureDetector(
       onTap: () => _openPlayer(player),
@@ -1362,12 +1385,19 @@ class _RankingScreenState extends State<RankingScreen> {
               goals: player['goals'] as int,
               assists: player['assists'] as int,
             ),
+          ] else ...[
+            const SizedBox(height: 4),
+            Text(
+              _gkDetail(player),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.textMuted, fontSize: 10),
+            ),
           ],
           const SizedBox(height: 6),
           RatingPill(rating: nota, fontSize: first ? 15 : 13),
           const SizedBox(height: 6),
           Text(
-            '${player['games']} jogos',
+            _jogosLabel(player['games'] as int),
             style: const TextStyle(color: AppColors.textMuted, fontSize: 10),
           ),
           WdlText(
@@ -1406,9 +1436,9 @@ class _RankingScreenState extends State<RankingScreen> {
         final player = items[i];
         final int games = player['games'] as int;
         final String metric = isGk
-            ? '${player['clean_sheets'] ?? 0}'
+            ? _gkMetric(player).$1
             : '${(player['goals'] as int) + (player['assists'] as int)}';
-        final String metricLabel = isGk ? 'CS' : 'G+A';
+        final String metricLabel = isGk ? _gkMetric(player).$3 : 'G+A';
 
         return GestureDetector(
           onTap: () => _openPlayer(player),
@@ -1446,6 +1476,14 @@ class _RankingScreenState extends State<RankingScreen> {
                           if (!isGk)
                             Text(
                               '⚽ ${player['goals']} · 👟 ${player['assists']} · ',
+                              style: const TextStyle(
+                                color: AppColors.textMuted,
+                                fontSize: 12,
+                              ),
+                            )
+                          else
+                            Text(
+                              '${_gkDetail(player)} · ',
                               style: const TextStyle(
                                 color: AppColors.textMuted,
                                 fontSize: 12,
@@ -2274,7 +2312,7 @@ class _RankingScreenState extends State<RankingScreen> {
               ),
               const SizedBox(height: 8),
               if (gkLeaderboard.length > 3) _buildTop4To8(top4to8, isGk: true),
-              if (gkLeaderboard.length > 8) ...[
+              if (gkLeaderboard.length > 3) ...[
                 const SizedBox(height: 12),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),

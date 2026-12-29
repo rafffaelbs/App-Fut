@@ -86,3 +86,31 @@ Vale para os dois apps.
 - [ ] Abrir o app pessoal **com internet**: conferir grupos, painel inicial, ranking e uma partida; confirmar abertura mais rápida (~4,4 s medido no `DashboardStore`, ante 21,7 s).
 - [ ] Fechar por completo, ligar **modo avião** e abrir de novo: conferir que grupos, painel e peladas abrem rápido pelo cache (sem esperar ~7 s em cada etapa).
 - [ ] Finalizar uma partida em modo avião, conferir selo de pendentes, religar a rede e confirmar envio **uma só vez** (sem duplicar).
+
+## 13. Fechamento CleanSheet — Onda 1 + Onda 2 (`integracao/cleansheet`, versão `1.2.0+8`)
+
+> Tudo abaixo foi integrado em `integracao/cleansheet` (581/581 testes passando, 0 erros no `flutter analyze`, isolamento do Supabase limpo) e **ainda não foi testado nos celulares**. Não marcar nenhum item como feito sem confirmação do Enzo.
+
+### S1-gs — Remoção de `android/app/google-services.json` (`chore/remove-google-services`, merge `6709129`)
+- [ ] Instalar os APKs `personal` e `public` `1.2.0+8` por cima da versão anterior e confirmar que ambos abrem normalmente sem erro de configuração Android.
+
+### T7b — Remoção do envio ao site antigo (`chore/remove-old-site`, merge `5ea6beb`)
+- [ ] Abrir **Painel de Debug do Admin** (`admin_debug_screen`): confirmar que o Sync Code antigo não aparece mais e que o **teste de conexão com o Supabase** funciona (agora consulta `groups.select('id').limit(1)`).
+- [ ] Jogar e finalizar uma partida (com internet e em **modo avião**): confirmar que não há erro ao sair da tela de partida nem referência a sincronização antiga.
+- [ ] *(Decisão posterior, após `1.2.0+8` nos celulares dos admins)* Decidir se apaga a tabela `sync_data` no Supabase e desliga o site antigo no Vercel.
+
+### T6c — Tela "Link do site" do admin (`feat/share-link-admin`, merge `1798c2d`)
+- [ ] Com usuário **admin** (online): abrir Configurações → confirmar que o item **"Link do site"** aparece; abrir a tela, ver/copiar o link, testar **girar** o token e **desativar**/gerar novamente (com cuidado se o link já estiver divulgado).
+- [ ] Com usuário **não admin**: confirmar que o item **"Link do site"** **não** aparece nas Configurações.
+- [ ] No app **public (Peladex)**: confirmar que o item **"Link do site"** **não** aparece nas Configurações.
+
+### TL1 (F4.5) — Divisão de `player_detail.dart` (`refactor/player-detail`, merge `620fbe5`)
+- [ ] Abrir a carta de um jogador e testar: gráfico de evolução, gráfico radar, seção de overall, insígnias (adicionar/remover), diálogo de renomear, comparar jogador, escolher áudio de gol (no `personal`) e avaliação da comunidade.
+
+### TL1 (F4.1–F4.4) — Divisão de `match_screen.dart` (`refactor/match-f41` a `f44`, merges `da5013f`, `daf2df2`, `8c82b50`, `e054a45`)
+- [ ] Abrir uma pelada e conferir as 3 abas: **Ordem de Chegada**, **Partida** e **Próximos** (visual, arrastar jogadores, seleção de goleiro, diálogo de opções de sorteio, folha de opções em jogo, resumo e diálogos de saída).
+- [ ] **Modo avião obrigatório (ARCHITECTURE §8, item 9):**
+  1. Em modo avião, montar times, adicionar/remover jogador, marcar gols/assistências, pausar/retomar cronômetro, fechar o app por completo e reabrir: confirmar que todo o estado (`MatchStateStore`, 16 chaves) volta intacto.
+  2. Finalizar a partida (em modo avião) e conferir o selo de pendentes e o diálogo de pendências.
+  3. Desligar o modo avião, aguardar o envio (ou tocar em "Tentar agora") e conferir que a partida aparece no Supabase **uma só vez** (sem duplicar) e com o `match_record` completo no histórico.
+- [ ] Repetir fluxo básico de partida no app **public (Peladex)** (offline/SQLite).

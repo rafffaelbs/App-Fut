@@ -259,7 +259,7 @@ void main() {
         isA<ArgumentError>().having(
           (e) => e.message,
           'message',
-          'PAC deve estar entre 0 e 100.',
+          'RIT deve estar entre 0 e 100.',
         ),
       ),
     );

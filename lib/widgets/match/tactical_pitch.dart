@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../constants/app_colors.dart';
 import '../../services/team_style_manager.dart';
 import '../../utils/overall_calculator.dart';
@@ -89,6 +90,28 @@ class _TacticalPitchState extends State<TacticalPitch> {
   PitchFocus? _cachedFocus;
   PitchLayoutResult? _both;
   PitchLayoutResult? _focused;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPreferredFormation();
+  }
+
+  /// Aplica a formação padrão escolhida em Configurações > Formações
+  /// (chave `default_formation_N`, só leitura).
+  Future<void> _loadPreferredFormation() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    final preferred = FormationManager.getPreferredFormation(
+      widget.teamSize,
+      prefs,
+    );
+    final label = formationRowsLabel(preferred);
+    final index = _presets.indexWhere((p) => formationRowsLabel(p) == label);
+    if (index > 0 && index != _formationIndex) {
+      setState(() => _formationIndex = index);
+    }
+  }
 
   void _toggleFocus(PitchFocus tapped) {
     setState(() => _focus = _focus == tapped ? PitchFocus.both : tapped);

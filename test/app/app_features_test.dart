@@ -11,7 +11,6 @@ void main() {
       expect(features.hasCosmetics, isTrue);
       expect(features.hasGoalSounds, isTrue);
       expect(features.hasAuditLog, isTrue);
-      expect(features.hasSiteSync, isTrue);
       expect(features.hasCloudDraftSync, isTrue);
       expect(features.hasAdminDebug, isTrue);
       expect(features.hasDbExportImport, isFalse);
@@ -29,7 +28,6 @@ void main() {
       expect(features.hasCosmetics, isTrue);
       expect(features.hasGoalSounds, isFalse);
       expect(features.hasAuditLog, isFalse);
-      expect(features.hasSiteSync, isFalse);
       expect(features.hasCloudDraftSync, isFalse);
       expect(features.hasAdminDebug, isFalse);
       expect(features.hasDbExportImport, isFalse);
@@ -53,7 +51,6 @@ void main() {
       expect(features.hasCosmetics, isFalse);
       expect(features.hasGoalSounds, isFalse);
       expect(features.hasAuditLog, isFalse);
-      expect(features.hasSiteSync, isFalse);
       expect(features.hasCloudDraftSync, isFalse);
       expect(features.hasAdminDebug, isFalse);
       expect(features.hasDbExportImport, isTrue);
@@ -76,7 +73,6 @@ void main() {
         hasCosmetics: true,
         hasGoalSounds: true,
         hasAuditLog: true,
-        hasSiteSync: true,
         hasCloudDraftSync: true,
         hasAdminDebug: true,
         hasDbExportImport: false,
@@ -94,7 +90,6 @@ void main() {
         hasCosmetics: true,
         hasGoalSounds: true,
         hasAuditLog: true,
-        hasSiteSync: true,
         hasCloudDraftSync: true,
         hasAdminDebug: true,
         hasDbExportImport: false,
@@ -112,7 +107,6 @@ void main() {
         hasCosmetics: true,
         hasGoalSounds: false,
         hasAuditLog: false,
-        hasSiteSync: false,
         hasCloudDraftSync: false,
         hasAdminDebug: false,
         hasDbExportImport: false,
@@ -130,7 +124,6 @@ void main() {
         hasCosmetics: true,
         hasGoalSounds: false,
         hasAuditLog: false,
-        hasSiteSync: false,
         hasCloudDraftSync: false,
         hasAdminDebug: false,
         hasDbExportImport: false,

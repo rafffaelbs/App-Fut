@@ -8,7 +8,6 @@ class AppFeatures {
     required this.hasCosmetics,
     required this.hasGoalSounds,
     required this.hasAuditLog,
-    required this.hasSiteSync,
     required this.hasCloudDraftSync,
     required this.hasAdminDebug,
     required this.hasDbExportImport,
@@ -40,9 +39,6 @@ class AppFeatures {
   /// Gravação de log de auditoria de ações administrativas.
   final bool hasAuditLog;
 
-  /// Sincronização periódica do pacote completo de dados para o site (`sync_data`).
-  final bool hasSiteSync;
-
   /// Sincronização em tempo real do rascunho da partida no Supabase.
   final bool hasCloudDraftSync;
 
@@ -70,7 +66,6 @@ class _PersonalAppFeatures extends AppFeatures {
           hasCosmetics: true,
           hasGoalSounds: true,
           hasAuditLog: true,
-          hasSiteSync: true,
           hasCloudDraftSync: true,
           hasAdminDebug: true,
           hasDbExportImport: false,
@@ -87,7 +82,6 @@ class _WebReadonlyAppFeatures extends AppFeatures {
           hasCosmetics: true,
           hasGoalSounds: false,
           hasAuditLog: false,
-          hasSiteSync: false,
           hasCloudDraftSync: false,
           hasAdminDebug: false,
           hasDbExportImport: false,
@@ -104,7 +98,6 @@ class _PublicAppFeatures extends AppFeatures {
           hasCosmetics: false,
           hasGoalSounds: false,
           hasAuditLog: false,
-          hasSiteSync: false,
           hasCloudDraftSync: false,
           hasAdminDebug: false,
           hasDbExportImport: true,

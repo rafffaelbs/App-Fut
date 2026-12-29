@@ -12,6 +12,7 @@ import 'package:app_do_fut/domain/repositories/players_repository.dart';
 import 'package:app_do_fut/domain/repositories/seasons_repository.dart';
 import 'package:app_do_fut/domain/repositories/session_arrivals_repository.dart';
 import 'package:app_do_fut/domain/repositories/sessions_repository.dart';
+import 'package:app_do_fut/domain/repositories/share_link_repository.dart';
 import 'package:app_do_fut/domain/services/auth_service.dart';
 import 'package:app_do_fut/domain/services/match_outbox.dart';
 import 'package:app_do_fut/domain/services/permission_service.dart';
@@ -389,6 +390,7 @@ AppServices setupTestAppServices({
   AppFeatures? features,
   MatchOutbox? outbox,
   PlayerAccountRepository? playerAccounts,
+  ShareLinkRepository? shareLinks,
 }) {
   final services = AppServices(
     features: features ?? AppFeatures.personal(),
@@ -406,6 +408,7 @@ AppServices setupTestAppServices({
     outbox: outbox ?? StubMatchOutbox(),
     matchHistory: StubMatchHistoryStore(),
     customBadges: StubCustomBadgesRepository(),
+    shareLinks: shareLinks,
   );
   AppServices.instance = services;
   return services;

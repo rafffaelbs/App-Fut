@@ -38,7 +38,7 @@ class SupabaseDiagnosticsService implements DiagnosticsService {
   Future<Map<String, dynamic>> testSupabaseConnection() async {
     final stopwatch = Stopwatch()..start();
     try {
-      await _supabase.from('sync_data').select('sync_code').limit(1);
+      await _supabase.from('groups').select('id').limit(1);
       stopwatch.stop();
       return {
         'connected': true,

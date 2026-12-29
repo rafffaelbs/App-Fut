@@ -1,7 +1,7 @@
-# TASKS.md — Índice e fonte única do estado das tarefas (v9, atualizado em 26/12/2026)
+# TASKS.md — Índice e fonte única do estado das tarefas (v10, atualizado em 27/12/2026)
 
 > Este arquivo é o **índice** e a **única tabela de estado** de todas as tarefas (para importar no Obsidian). Os prompts, branches e prompts de revisão ficam em um arquivo por fase. O agente (AG ou Claude Code) lê `docs/ARCHITECTURE.md` e **apenas o arquivo da fase atual**.
-> **Suíte de testes: 533 passando** (rodada em 26/12/2026 antes do merge da Fase 3 na `main`; 0 erros no analyze, apenas os 5 warnings já conhecidos). Números antigos (217, 222, 308, 320, 350, 515) nos arquivos de fase são históricos.
+> **Suíte de testes: 581 passando** (rodada em 27/12/2026 na branch `integracao/cleansheet`, versão `1.2.0+8`; 0 erros no analyze, isolamento do Supabase limpo; aguardando teste final nos celulares). Números antigos (217, 222, 308, 320, 350, 515, 533) nos arquivos de fase são históricos.
 > **Alinhado ao Obsidian em 24/12/2026** (nota `Project CleanSheet`): F2-t1, F2-t3, F2-t5, C6 e os testes TST1 (C1, S1b, TL2) constam como feitos lá; F2-t2 foi cancelada. Itens marcados "segundo o Obsidian" não foram conferidos no código. **S1a confirmada no banco em 24/12.**
 
 ## Arquivos
@@ -52,7 +52,7 @@ Status: ✅ feito · 🔄 em andamento · ⏳ pendente · ⏸️ adiada · ❌ c
 | T6 | Tabela de token + funções SQL (`group_share_tokens`) | 2 | ✅ | Claude (SQL) + Enzo | nenhuma | sem branch | 2026-11-04 |
 | T6b | Repositórios via token e `bootstrap_web` | 2 | ✅ | AG (revisão Claude) | T5, T6 | `feat/web-token-repos` | 2026-11-14 |
 | T7 | Build e deploy no Cloudflare Pages | 2 | ✅ (teste no iPhone F2-t1 feito, segundo o Obsidian) | AG + Enzo | T6b | `feat/web-deploy` | 2026-11-14 |
-| T6c | Tela do admin no app: ver, copiar, girar e desativar o link | 2 | ⏸️ adiada (backlog) | AG (revisão Claude) | F2-t4 (passo 5) | `feat/share-link-admin` | — |
+| T6c | Tela do admin no app: ver, copiar, girar e desativar o link (`ShareLinkRepository`, `SupabaseShareLinkRepository`, `share_link_screen.dart`, `kWebSiteBaseUrl` + 16 testes com fakes) | 2 | 🧪 pronta em `integracao/cleansheet` (merge `1798c2d`), aguardando teste final no celular | AG (revisão Claude) | F2-t4 (passo 5) | `feat/share-link-admin` | 2026-12-27 |
 | E1.0 | Levantamento e ideias do dashboard | 2 | ✅ | Claude Code | nenhuma | sem branch | 2026-11-15 |
 | E1a | Aba "Peladas" na carta do jogador | 2 | ✅ | AG | E1.0 | `feat/player-recent-sessions` | 2026-11-15 (commit `b2ea3fa`) |
 | E1b | Dashboard "Início" (site e app, DUVIDAS #44) | 2 | ✅ | AG | E1a | `feat/web-dashboard` | 2026-11-15 (commit `b2ea3fa`) |
@@ -64,7 +64,7 @@ Status: ✅ feito · 🔄 em andamento · ⏳ pendente · ⏸️ adiada · ❌ c
 | F2-t3 | Conferir que `_redirects` não expõe o token (`curl .../_redirects`) | 2 | ✅ (segundo o Obsidian, 24/12) | Enzo | T7 | — | — |
 | F2-t4 | Passo 5 (testes do admin das funções de token; roteiro removido em 27/12) | 2 | ✅ 26/12 | Enzo | T6 | — | — |
 | F2-t5 | Decidir se gira o token antes de divulgar o link (atualizar secret `FUT_TOKEN` e rodar o workflow) | 2 | ✅ (segundo o Obsidian, 24/12) | Enzo | T7 | — | — |
-| T7b | Aposentar o site antigo (envio `sync_data`, `my_sync_code`; lista em ARCHITECTURE §14) | 2 | ⏳ **liberada em 24/12/2026** (o Enzo não usa mais o site antigo; thread própria; exige teste de modo avião) | AG + Enzo | E1 e site novo em uso pelos amigos; revisão e teste de modo avião | `chore/remove-old-site` | — |
+| T7b | Aposentar o site antigo (envio `sync_data`, `my_sync_code`, `SiteSyncService`, `SiteDataGenerator`, `hasSiteSync`; lista em ARCHITECTURE §14) | 2 | 🧪 pronta em `integracao/cleansheet` (merge `5ea6beb`), aguardando teste final no celular (modo avião) e decisão posterior de apagar `sync_data` / desligar Vercel | AG + Enzo | E1 e site novo em uso pelos amigos; revisão e teste de modo avião | `chore/remove-old-site` | 2026-12-27 |
 | S1b | `createGhostPlayer` sem RETURNING e fim do plano B sem filtro | S1 | ✅ na `main` (commit `85cabd0`); checklist manual 1-4 e 9 feito em 13/12/2026 (grupo novo vazio não testado, DUVIDAS #54) | AG | nenhuma | `fix/ghost-player-insert` (já mesclada; branch removida) | 2026-12-13 |
 | S1a | SQL da policy `players_select` (`docs/S1_players_select_rls.sql`) | S1 | ✅ v3 aplicada em produção em 14/12/2026 e testada pelo Enzo no celular (criar/renomear jogador, abrir pelada, ranking, conta nova pedindo entrada e admin aprovando; site ok). A v2 tinha sido desfeita no mesmo dia por erro 42P17 (DUVIDAS #55). Backup em `~/backups-fut/` | Claude (SQL) + Enzo | backup | sem branch | 2026-12-14 |
 | C1 | Preview "Entra:" no fim de partida (cálculo em `lib/utils/entering_players_calculator.dart`) | C | ✅ na `main` (commit `c45bbc7`; teste de modo avião feito em 13/12, segundo o Obsidian). Depois a D1 passou a calcular o "Entra:" pela fila equilibrada | Claude Code | nenhuma | `fix/entering-preview` | 2026-12-05 (base de `test/apk-completo`) |
@@ -77,7 +77,8 @@ Status: ✅ feito · 🔄 em andamento · ⏳ pendente · ⏸️ adiada · ❌ c
 | C4 | Atualizar os docs (este conjunto de mudanças) | C | ✅ | Claude Code | C2 | `docs/atualizacao-2026-11-15` | 2026-11-15 |
 | C5 | Mover `F2_T6_share_link.sql` para `docs/sql/` (sem token) | C | ⏳ | Enzo fornece o arquivo | nenhuma | `docs/share-link-sql` | — |
 | TL2 | Limpar warnings do analyze (parcial: 18 → 5) | fora das fases | ✅ parcial na `main` (commit `78a0cb0`). Os 5 restantes ficam de propósito (`match_screen`, `rating_calculator`, `tool/legacy`) | Claude Code | nenhuma | `chore/analyze-warnings` | 2026-12-05 (merge `1efbd95`) |
-| TL1 | Fatiar `match_screen` e `player_detail` (arquivos muito grandes) | fora das fases | ⏳ refactor grande; exige teste de modo avião | a definir | C1 e S1b ✅ | não criada | — |
+| S1-gs | Remover `android/app/google-services.json` (sem uso no Gradle nem em `lib/`) | fechamento | 🧪 pronta em `integracao/cleansheet` (merge `6709129`), aguardando teste final no celular | AG (swarm) | nenhuma | `chore/remove-google-services` | 2026-12-27 |
+| TL1 | Fatiar `match_screen` (4438 → 2496 linhas; F4.1–F4.4) e `player_detail` (4392 → 2326 linhas; F4.5 + 19 testes) + `MatchStateStore` (16 chaves) + `_finishMatch` dividido | fora das fases | 🧪 pronta em `integracao/cleansheet` (merges `620fbe5`, `da5013f`, `daf2df2`, `8c82b50`, `e054a45`), aguardando teste final no celular (modo avião) | AG (swarm) | C1 e S1b ✅ | `refactor/player-detail`, `refactor/match-f41` a `f44` | 2026-12-27 |
 | D1 | Fila equilibrada no fim de partida (`QueueBalancer`; misturar times só após empate ou limite de vitórias; opção ligar/desligar em Configurações, chave `queue_balance_enabled`) | dezembro | ✅ na `main` (commits `4da0c54`, `a297ed7`, `3b3948b`); teste manual pendente | Claude Code | C1 | não consta | 2026-12-05 |
 | D2 | Novo histórico: tela de leitura, nova tela de edição de partida e assistência abaixo de cada artilheiro | dezembro | ✅ na `main` (commits `213c66e`, `ef8a285`, `a14d150`); teste manual pendente | Claude Code | nenhuma | `feat/history-redesign` | 2026-12-05 |
 | D3 | Uniformes: cor e tipo (camisa, colete, sem camisa) de cada lado, em Configurações (chaves `team_style_left` e `team_style_right`) | dezembro | ✅ na `main` (commit `51eaef0`); teste manual pendente | Claude Code | nenhuma | `feat/team-kits` | 2026-12-04 |
@@ -92,7 +93,7 @@ Status: ✅ feito · 🔄 em andamento · ⏳ pendente · ⏸️ adiada · ❌ c
 | T14 | `LocalCustomBadgesRepository`, `LocalMatchHistoryStore` e `clearImportedCaches()` | 3 | 🧪 | AG (swarm) | T8 | `feat/fase3-app-publico` | 2026-12-24 |
 | T15 | Build Android do Peladex (flavors `public`/`personal`, assinatura por flavor, `io.github.enzzodani.peladex`, sem Firebase/INTERNET, `key.properties`, `docs/BUILD_PUBLIC_ANDROID.md`) | 3 | 🧪 | AG (swarm) | T8–T14 | `feat/fase3-app-publico` | 2026-12-26 |
 
-**Ordem das frentes:** C2 ✅, C4 ✅, C3 ✅, C3b ✅, C3a ✅, C3c ✅, C1 ✅, C6 ✅, S1 ✅, TL2 ✅ (parcial), D1 a D5 ✅, Fase 3 ✅ (mesclada em 26/12); faltam a C5 e as pendências da Fase 2; **T7b por último**.
+**Ordem das frentes:** C2 ✅, C4 ✅, C3 ✅, C3b ✅, C3a ✅, C3c ✅, C1 ✅, C6 ✅, S1 (RLS) ✅, TL2 ✅ (parcial), D1 a D5 ✅, Fase 3 ✅ (mesclada em 26/12); fechamento do CleanSheet em `integracao/cleansheet` (versão `1.2.0+8`): S1-gs, T7b, T6c e TL1 (F4.1–F4.5) 🧪 aguardando teste final nos celulares; falta C5.
 
 ## Como usar
 
@@ -104,7 +105,7 @@ Status: ✅ feito · 🔄 em andamento · ⏳ pendente · ⏸️ adiada · ❌ c
 
 ## Decisões já tomadas (resumo; o detalhe de cada fase está no arquivo dela)
 
-- **Site antigo (React/Vercel)** não é mais usado e será removido na **T7b** (última tarefa da Fase 2, só depois de o site novo estar em uso), junto do envio do pacote do site, `my_sync_code` e a tabela `sync_data` (que fica por último).
+- **Site antigo (React/Vercel):** envio pelo app removido na **T7b** (merge `5ea6beb` em `integracao/cleansheet`); a tabela `sync_data` e o projeto no Vercel ficam pendentes de decisão do Enzo após a `1.2.0+8` ir para o celular dos admins.
 - **Web somente leitura:** link secreto sem login (token por grupo + funções `SECURITY DEFINER`). Login pode ser acrescentado depois sem refazer a arquitetura. Hospedagem: Cloudflare Pages com build no GitHub Actions (projeto `app-fut-site`; link curto `/fut` gerado no deploy a partir do secret `FUT_TOKEN`).
 - **Web sem `match_screen`.** Partida ao vivo e notificações de eventos ficam exclusivas do app.
 - `data_migration_service` e `fix_event_times_service`: movidos para `tool/legacy/` (T0b).

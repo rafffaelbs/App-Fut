@@ -113,7 +113,6 @@ Future<AppDatabase> bootstrapPublic({
     outbox: outbox,
     matchHistory: matchHistory,
     customBadges: customBadges,
-    siteSync: null,
     diagnostics: null,
     backup: backup,
   );

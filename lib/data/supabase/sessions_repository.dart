@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'supabase_config.dart';
 import 'cache_store.dart';
+import 'supabase_setup_outbox.dart';
 import '../../models/session_model.dart';
 import '../../domain/repositories/sessions_repository.dart';
 import '../../services/offline_cooldown.dart';
@@ -12,9 +13,41 @@ class SupabaseSessionsRepository implements SessionsRepository {
   final SupabaseClient _client;
   final CacheStore _cache;
 
-  SupabaseSessionsRepository({SupabaseClient? client, CacheStore? cache})
-      : _client = client ?? supabase,
+  final SupabaseSetupOutbox? _setupOutbox;
+
+  SupabaseSessionsRepository({
+    SupabaseClient? client,
+    CacheStore? cache,
+    SupabaseSetupOutbox? setupOutbox,
+  })  : _setupOutbox = setupOutbox,
+        _client = client ?? supabase,
         _cache = cache ?? CacheStore();
+
+  /// Peladas criadas offline do grupo que ainda não subiram (linhas cruas).
+  Future<List<Map<String, dynamic>>> _pendingSessionRows(
+      {String? groupId, String? sessionId}) async {
+    if (_setupOutbox == null) return [];
+    try {
+      final jobs = await SupabaseSetupOutbox.readAll();
+      return jobs
+          .where((j) => j['kind'] == setupKindCreateSession)
+          .map((j) => Map<String, dynamic>.from(j['payload'] as Map))
+          .where((r) =>
+              (groupId == null || r['group_id']?.toString() == groupId) &&
+              (sessionId == null || r['id']?.toString() == sessionId))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  List<Map<String, dynamic>> _mergePending(
+      List<Map<String, dynamic>> rows, List<Map<String, dynamic>> pending) {
+    if (pending.isEmpty) return rows;
+    final ids = rows.map((r) => r['id']?.toString()).toSet();
+    final extra = pending.where((r) => !ids.contains(r['id']?.toString()));
+    return [...extra, ...rows];
+  }
 
   static const Duration _netTimeout = Duration(seconds: 8);
   static const Duration _groupMemoryTtl = Duration(seconds: 20);
@@ -54,7 +87,12 @@ class SupabaseSessionsRepository implements SessionsRepository {
           .maybeSingle()
           .timeout(_netTimeout);
 
-      if (response == null) return null;
+      if (response == null) {
+        // Pelada criada offline que ainda não subiu: o servidor não a conhece.
+        final pending = await _pendingSessionRows(sessionId: sessionId);
+        if (pending.isNotEmpty) return SessionModel.fromMap(pending.first);
+        return null;
+      }
       final row = Map<String, dynamic>.from(response);
       await _cacheRow(row);
       return SessionModel.fromMap(row);
@@ -121,10 +159,13 @@ class SupabaseSessionsRepository implements SessionsRepository {
           .timeout(_netTimeout);
 
       OfflineCooldown.markOnline();
-      final rows = (response as List)
-          .whereType<Map>()
-          .map((item) => Map<String, dynamic>.from(item))
-          .toList();
+      final rows = _mergePending(
+        (response as List)
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList(),
+        await _pendingSessionRows(groupId: groupId),
+      );
 
       if (generation == _groupSessionsGeneration) {
         _groupSessionsMemory[groupId] = (at: DateTime.now(), raw: rows);
@@ -155,16 +196,54 @@ class SupabaseSessionsRepository implements SessionsRepository {
   }
 
   /// Creates a new session linked to a season.
+  ///
+  /// Sem internet, guarda a pelada na fila (`pending_setup_v1`), já a coloca no
+  /// cache local e devolve normalmente: ela aparece na lista e abre como
+  /// qualquer outra. Sobe sozinha quando a internet voltar.
+  @override
   Future<SessionModel> createSession(SessionModel session) async {
     _invalidateGroupSessions();
-    final response = await _client
-        .from('sessions')
-        .insert(session.toMap(includeId: true))
-        .select()
-        .single();
+    final setup = _setupOutbox;
+    if (setup != null && OfflineCooldown.isOffline) {
+      return _createSessionOffline(setup, session);
+    }
+    try {
+      final response = await _client
+          .from('sessions')
+          .insert(session.toMap(includeId: true))
+          .select()
+          .single()
+          .timeout(const Duration(seconds: 15));
 
-    final row = Map<String, dynamic>.from(response);
+      final row = Map<String, dynamic>.from(response);
+      await _cacheRow(row);
+      _invalidateGroupSessions();
+      return SessionModel.fromMap(row);
+    } catch (e) {
+      if (setup != null && OfflineCooldown.isNetworkError(e)) {
+        OfflineCooldown.recordError(e);
+        return _createSessionOffline(setup, session);
+      }
+      rethrow;
+    }
+  }
+
+  Future<SessionModel> _createSessionOffline(
+      SupabaseSetupOutbox setup, SessionModel session) async {
+    final row = session.toMap(includeId: true);
+    await setup.enqueue(
+      kind: setupKindCreateSession,
+      groupId: session.groupId,
+      payload: row,
+    );
     await _cacheRow(row);
+    final listKey = 'sessions:group:${session.groupId}';
+    final cached = await _cache.read(listKey);
+    final rows = cached?.asMapList() ?? <Map<String, dynamic>>[];
+    if (!rows.any((r) => r['id']?.toString() == row['id']?.toString())) {
+      rows.insert(0, row);
+      await _cache.write(listKey, rows);
+    }
     _invalidateGroupSessions();
     return SessionModel.fromMap(row);
   }

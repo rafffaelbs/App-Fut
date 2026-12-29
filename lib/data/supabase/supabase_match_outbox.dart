@@ -48,6 +48,11 @@ class SupabaseMatchOutbox implements MatchOutbox {
   @override
   final ValueNotifier<String?> lastError = ValueNotifier<String?>(null);
 
+  /// Quem deve ser chamado nos reenvios automáticos. Quando a fila de
+  /// preparação (peladas/jogadores offline) existe, ela coloca aqui o `flush`
+  /// combinado, para as partidas nunca subirem antes da pelada e dos jogadores.
+  Future<void> Function()? flushHook;
+
   bool _flushing = false;
   Timer? _retryTimer;
   int _retryDelaySeconds = 5;
@@ -102,7 +107,7 @@ class SupabaseMatchOutbox implements MatchOutbox {
     // Espera um instante antes de subir: primeiro a súmula é guardada e os
     // próximos times aparecem; só depois a rede entra em ação.
     _retryTimer?.cancel();
-    _retryTimer = Timer(const Duration(seconds: 2), flush);
+    _retryTimer = Timer(const Duration(seconds: 2), () => (flushHook ?? flush)());
   }
 
   /// Tenta enviar tudo que está pendente, na ordem. Seguro chamar várias vezes.
@@ -250,7 +255,7 @@ class SupabaseMatchOutbox implements MatchOutbox {
           _scheduleRetry();
         }
       } else {
-        await flush();
+        await (flushHook ?? flush)();
       }
     }
   }
@@ -269,7 +274,8 @@ class SupabaseMatchOutbox implements MatchOutbox {
 
   void _scheduleRetry() {
     _retryTimer?.cancel();
-    _retryTimer = Timer(Duration(seconds: _retryDelaySeconds), flush);
+    _retryTimer =
+        Timer(Duration(seconds: _retryDelaySeconds), () => (flushHook ?? flush)());
     // Backoff até 60s pra não martelar a rede.
     _retryDelaySeconds = (_retryDelaySeconds * 2).clamp(5, 60);
   }

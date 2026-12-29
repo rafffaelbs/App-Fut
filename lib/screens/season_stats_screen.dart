@@ -1119,6 +1119,13 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
           if (!isGk) ...[
             const SizedBox(height: 4),
             GoalsAssistsText(goals: s.goals, assists: s.assists),
+          ] else ...[
+            const SizedBox(height: 4),
+            Text(
+              '${s.gkCleanSheets} sem sofrer · ${s.gkGoalsConceded} sofridos',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: _Vs.textMuted, fontSize: 10),
+            ),
           ],
           if (s.cards > 0 || s.hatTricks > 0) ...[
             const SizedBox(height: 4),
@@ -1139,7 +1146,11 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
           RatingPill(rating: nota, fontSize: first ? 13 : 11),
           const SizedBox(height: 6),
           Text(
-            '${isGk ? s.gkGames : s.matches} ${isGk ? 'jogos' : 'partidas'}',
+            () {
+              final n = isGk ? s.gkGames : s.matches;
+              final one = n == 1;
+              return '$n ${isGk ? (one ? 'jogo' : 'jogos') : (one ? 'partida' : 'partidas')}';
+            }(),
             style: const TextStyle(color: _Vs.textMuted, fontSize: 10),
           ),
           WdlText(
@@ -1220,6 +1231,14 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
                           if (!isGk)
                             Text(
                               '⚽ ${s.goals} · 👟 ${s.assists} · ',
+                              style: const TextStyle(
+                                color: _Vs.textMuted,
+                                fontSize: 11,
+                              ),
+                            ),
+                          if (isGk)
+                            Text(
+                              '${s.gkCleanSheets} sem sofrer · ${s.gkGoalsConceded} sofridos · ',
                               style: const TextStyle(
                                 color: _Vs.textMuted,
                                 fontSize: 11,
