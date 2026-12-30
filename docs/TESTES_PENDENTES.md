@@ -1,6 +1,6 @@
 # TESTES_PENDENTES.md — o que já está na main e ainda falta testar no aparelho
 
-> Atualizado em 20/12/2026. Tudo abaixo **já está mesclado na `main`** (último commit `3b3948b`, de 05/12), via a branch `test/apk-completo`. Antes (03/12) este arquivo dizia "nada foi mesclado"; isso mudou. O que falta é só o **teste manual no aparelho** de cada item. Última contagem de testes automáticos registrada: 360 (03/12); rode `flutter test` e `flutter analyze` para o número atual.
+> Atualizado em 30/12/2026 (`integracao/final`, versão `1.2.0+15`). **Suíte de testes: 613/613 passando**, 0 erros no `flutter analyze`, isolamento do Supabase limpo. Tudo até a `1.2.0+14` já está na `main` (`6d3928c`); a `SH10` (cache primeiro em ranking e histórico, `36e28cd`) está em `integracao/final`. O que falta é o **teste manual no aparelho** (checklist da `1.2.0+15` e **testes reais nas peladas até 31/01**). Nenhum teste manual abaixo é marcado como feito sem confirmação do Enzo.
 
 ## 1. C1 — preview "Entra:" · na main (commit `c45bbc7`)
 - **O que mudou:** cálculo de quem entra em `lib/utils/entering_players_calculator.dart` (função pura). `_processMatchExit`, fila offline e estado da partida não foram alterados. Corrigido também o "Dividir o time vencedor".
@@ -36,18 +36,13 @@
 - **D4:** "Jogos" conta só jogos de linha; jogos de goleiro ficam à parte (`gk_*`); gols e assistências contam em qualquer posição. Conferir os números de um goleiro na carta do jogador, no ranking e nas conquistas.
 - **D5:** consultas de grupos e admin em paralelo; histórico de partidas baixado uma vez e guardado 20 s em memória (limpo a cada escrita de partida). Conferir: abrir o app com rede e sem rede (modo avião), e que uma partida recém-salva aparece logo no histórico.
 
-## 8. Tarefas que NÃO dá para adiantar (e por quê)
-| Tarefa | Motivo |
+## 8. Pendências reais em aberto (fora os testes manuais abaixo)
+| Item | Motivo / condição |
 |---|---|
-| C5 | O arquivo `F2_T6_share_link.sql` só existe na sua máquina (não achei em disco). Precisa de você fornecer; tem que estar sem token. |
-| F2-t1, t2, t3, t4, t5 | Testes no iPhone/site publicado/SQL admin e decisão sobre o token: só você. |
-| T6c | Depende do F2-t4 (concluído em 26/12). |
-| S1a | SQL a ser rodado por você, depois da S1b instalada nos admins e do backup. |
-| T-B5b | Candidata, não criada; mexe na fila offline/partida parcial no servidor (exige decisão e modo avião). |
-| TL1 | Fatiar `match_screen`/`player_detail` (4.300 linhas cada): refactor grande, C1 e S1b já estão na main; falta só testá-las no aparelho antes de começar. |
-| T8 a T15 (Fase 3) | Banco local (drift) não está no `pubspec.yaml`; não adiciono pacote sem estar na tarefa, e é um bloco grande que merece prompt/revisão próprios. |
-| T7b | Por último, só com o site novo em uso e teste de modo avião. |
-| Tarefas soltas do Obsidian (Sanitizar credenciais, testes reais, publicar na Play Store) | Dependem de você (credenciais/chaves, uso real, conta da loja). |
+| `C5` | Mover `F2_T6_share_link.sql` para `docs/sql/` sem token (o arquivo só existe na máquina do Enzo). |
+| `T-B5b` | Candidata, não criada: apagar partida parcial no servidor ao descartar na outbox (`DUVIDAS.md` #30). |
+| Apagar `sync_data` e desligar a Vercel | Decisão do Enzo depois que os admins atualizarem o app (T7b já removeu o envio do código). |
+| Testes reais nas peladas até 31/01 (e checklist final da `1.2.0+15` no celular) | Validação em uso real pelo Enzo nos celulares (`personal` e `Peladex`), incluindo modo avião. |
 
 ## 9. R3 / R4 — padrões desligados e ajuda nas Configurações · branch `fix/defaults-and-config-help`
 - **O que mudou:** `kDefaultRequireGk = false` e `kDefaultQueueBalanceEnabled = false` em `lib/utils/constants.dart`; `SettingsScreen` usa essas constantes como padrão (sem mudar chaves do `SharedPreferences`), exibe subtítulos claros em português para cada opção e adiciona um ícone de ajuda (`?`) no topo que abre um painel com o resumo das opções principais (e backup quando `hasDbExportImport` está ligado).
@@ -87,9 +82,9 @@ Vale para os dois apps.
 - [ ] Fechar por completo, ligar **modo avião** e abrir de novo: conferir que grupos, painel e peladas abrem rápido pelo cache (sem esperar ~7 s em cada etapa).
 - [ ] Finalizar uma partida em modo avião, conferir selo de pendentes, religar a rede e confirmar envio **uma só vez** (sem duplicar).
 
-## 13. Fechamento CleanSheet — Onda 1 + Onda 2 (`integracao/cleansheet`, versão `1.2.0+8`)
+## 13. Fechamento CleanSheet — Onda 1 + Onda 2 (na `main`, a partir da `1.2.0+8`)
 
-> Tudo abaixo foi integrado em `integracao/cleansheet` (581/581 testes passando, 0 erros no `flutter analyze`, isolamento do Supabase limpo) e **ainda não foi testado nos celulares**. Não marcar nenhum item como feito sem confirmação do Enzo.
+> Tudo abaixo já foi mesclado na `main` e **ainda não foi confirmado pelo Enzo no celular** (testar junto com a `1.2.0+15`). Não marcar nenhum item como feito sem confirmação do Enzo.
 
 ### S1-gs — Remoção de `android/app/google-services.json` (`chore/remove-google-services`, merge `6709129`)
 - [ ] Instalar os APKs `personal` e `public` `1.2.0+8` por cima da versão anterior e confirmar que ambos abrem normalmente sem erro de configuração Android.
@@ -97,7 +92,7 @@ Vale para os dois apps.
 ### T7b — Remoção do envio ao site antigo (`chore/remove-old-site`, merge `5ea6beb`)
 - [ ] Abrir **Painel de Debug do Admin** (`admin_debug_screen`): confirmar que o Sync Code antigo não aparece mais e que o **teste de conexão com o Supabase** funciona (agora consulta `groups.select('id').limit(1)`).
 - [ ] Jogar e finalizar uma partida (com internet e em **modo avião**): confirmar que não há erro ao sair da tela de partida nem referência a sincronização antiga.
-- [ ] *(Decisão posterior, após `1.2.0+8` nos celulares dos admins)* Decidir se apaga a tabela `sync_data` no Supabase e desliga o site antigo no Vercel.
+- [ ] *(Decisão posterior, depois que os admins atualizarem)* Decidir se apaga a tabela `sync_data` no Supabase e desliga o site antigo no Vercel.
 
 ### T6c — Tela "Link do site" do admin (`feat/share-link-admin`, merge `1798c2d`)
 - [ ] Com usuário **admin** (online): abrir Configurações → confirmar que o item **"Link do site"** aparece; abrir a tela, ver/copiar o link, testar **girar** o token e **desativar**/gerar novamente (com cuidado se o link já estiver divulgado).
@@ -114,3 +109,24 @@ Vale para os dois apps.
   2. Finalizar a partida (em modo avião) e conferir o selo de pendentes e o diálogo de pendências.
   3. Desligar o modo avião, aguardar o envio (ou tocar em "Tentar agora") e conferir que a partida aparece no Supabase **uma só vez** (sem duplicar) e com o `match_record` completo no histórico.
 - [ ] Repetir fluxo básico de partida no app **public (Peladex)** (offline/SQLite).
+
+## 14. Onda `1.2.0+9` a `1.2.0+14` (na `main`, `6d3928c`) + SH10 (`integracao/final`, versão `1.2.0+15`)
+
+> Checklist detalhado da `1.2.0+14` em `docs/TESTE_1.2.0+14.md`. Abaixo está o resumo do que validar na `1.2.0+15` nos celulares e nas peladas reais até **31/01**. Nenhum item é marcado sem confirmação do Enzo.
+
+### Ajustes `1.2.0+9` a `1.2.0+14` (goleiros, fila Próximos, formação, siglas e aviso `/fut`)
+- [ ] Ranking da Pelada > Goleiros: número grande acompanha "Ordenar por" (Nota, Jogos, Clean Sheets, Gols Sofridos, Gols, Assistências), "1 jogo" no singular, "Ver todos" com colunas de gols e assistências e destaque no critério selecionado.
+- [ ] Estatísticas > Goleiros: exibe "sem sofrer" e "sofridos" nos dois apps.
+- [ ] Fila **Próximos** e formação padrão: arrastar para cima/baixo para onde soltou; aba Partida respeita a formação das Configurações.
+- [ ] Carta do jogador: siglas `RIT/FIN/PAS/DRI/DEF/FIS` também no app pessoal e explicação da nota dizendo "em todo o histórico de partidas".
+- [ ] Link do site: ao desativar, mostra o aviso do `/fut`.
+
+### SH5 — Pelada offline no app pessoal (`36af0b0`, fila `pending_setup_v1`)
+- [ ] Com admin e grupo já aberto antes com internet, ativar **modo avião**: criar pelada + 2 jogadores avulsos + sortear, jogar e finalizar partida; conferir selo com 4 itens na tela inicial; fechar e reabrir o app sem internet (tudo continua lá).
+- [ ] Religar a internet (ou "Tentar agora"): tudo sobe na ordem **jogadores → peladas → partidas**, uma só vez, sem erro nem duplicação, e o selo zera.
+- [ ] Conferir erro claro ao tentar criar offline como não admin ou em grupo nunca aberto online.
+
+### SH10 — Ranking e histórico com cache primeiro (`integracao/final`, merge `36e28cd`, versão `1.2.0+15`)
+- [ ] Abrir uma pelada já vista antes com internet; ativar **modo avião** (inclusive na primeira abertura logo após perder o sinal): **Ranking** e **Histórico** abrem imediatamente com os dados do cache, sem espera longa e sem apagar a lista quando a atualização em segundo plano falha.
+- [ ] Religar a internet e atualizar: ranking e histórico sincronizam normalmente com o servidor.
+- [ ] **Testes reais nas peladas até 31/01:** validar o fluxo completo (pessoal + Peladex) em uso real de pelada.

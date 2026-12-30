@@ -3,7 +3,7 @@
 > Documento de referência para quem executa as tarefas (Antigravity / Claude Code).
 > Base: `docs/INVENTARIO_SUPABASE.md`. Em caso de conflito entre este documento e o código, **pare e registre em `docs/DUVIDAS.md`** em vez de decidir sozinho.
 >
-> **Status (27/12/2026; `integracao/cleansheet` pronta para teste final no celular, versão `1.2.0+8`):** Fase 1, Fase 1b, Fase 2, S1 (RLS de `players`) e correções principais da Fase C (C1, C2, C3, C3a, C3b, C3c, C4, C6, TL2) estão concluídas (falta C5). A **Fase 3 (app público offline — Peladex, T8 a T15)** está mesclada na `main` (`3c9abb2`). No fechamento do CleanSheet (`integracao/cleansheet`): **S1** (remoção de `android/app/google-services.json`), **T7b** (remoção do envio ao site antigo), **T6c** (tela "Link do site" do admin) e **TL1** (F4.1–F4.5: divisão de `match_screen.dart` e `player_detail.dart` + `MatchStateStore` + `_finishMatch`) estão concluídas no código — **581 testes passando**, 0 erros no `flutter analyze` e isolamento do Supabase limpo — aguardando apenas teste final nos celulares.
+> **Status (30/12/2026; `integracao/final` pronta para teste final no celular, versão `1.2.0+15`):** Fase 1, Fase 1b, Fase 2, S1 (RLS de `players`), correções principais da Fase C (C1, C2, C3, C3a, C3b, C3c, C4, C6, TL2), Fase 3 (app público offline — Peladex, T8 a T15, merge `3c9abb2`), fechamento do CleanSheet (**S1-gs**, **T7b**, **T6c**, **TL1** / F4.1–F4.5) e a onda `1.2.0+9` a `1.2.0+14` (ajustes de goleiros/fila/siglas, **SH5** — pelada offline com fila `pending_setup_v1` — e parte 1 da **SH10**) já estão na `main` (`6d3928c`). Na `integracao/final` entrou a **SH10** completa (ranking e histórico com cache primeiro, merge `36e28cd`) — **613 testes passando**, 0 erros no `flutter analyze` e isolamento do Supabase limpo. Pendentes: `C5`, `T-B5b`, decisão de apagar `sync_data`/desligar a Vercel (depois que os admins atualizarem) e os testes reais nas peladas até 31/01 (e checklist final da `1.2.0+15`).
 
 ## 1. Objetivo
 
@@ -34,16 +34,16 @@ O app public terá botões **Exportar banco (.db)** e **Importar banco (.db)** c
 10. **Não renomear nem alterar chaves de `SharedPreferences`** (lista na seção 9). Uma chave alterada faz o app perder partidas pendentes ou o estado da partida em andamento de quem já tem o app instalado.
 11. **Não mexer na lógica de proteção contra queda de internet** (fila de envio, cache, estado local da partida; seção 9). Só é permitido movê-la de pasta/abstraí-la como descrito nas tarefas, preservando o comportamento.
 
-## 3. Estrutura de pastas (atualizada em 27/12/2026)
+## 3. Estrutura de pastas (atualizada em 30/12/2026)
 
 ```
 lib/
   constants/           # app_colors.dart, cosmetic_effects.dart, web_site_config.dart (kWebSiteBaseUrl — T6c)
   domain/
     repositories/      # interfaces (classes abstratas) — inclui ShareLinkRepository (T6c)
-    services/          # AuthService, PermissionService, MatchOutbox, DiagnosticsService, BackupService (SiteSyncService removido na T7b)
+    services/          # AuthService, PermissionService, MatchOutbox, DiagnosticsService, BackupService, SetupOutboxInfo (SH5; SiteSyncService removido na T7b)
   data/
-    supabase/          # implementações Supabase* (e supabase_config.dart, cache_store.dart, supabase_share_link_repository.dart — T6c; site_data_generator.dart e supabase_site_sync_service.dart removidos na T7b)
+    supabase/          # implementações Supabase* (e supabase_config.dart, cache_store.dart, supabase_share_link_repository.dart — T6c; supabase_setup_outbox.dart e combined_outbox.dart — SH5; site_data_generator.dart e supabase_site_sync_service.dart removidos na T7b)
       readonly/        # web somente leitura por token (9 arquivos): snapshot_source.dart (chama a RPC get_group_snapshot), readonly_services.dart e token_*_repository.dart (groups, matches, membership, players, seasons, session_arrivals, sessions)
     prefs/             # implementações em SharedPreferences (histórico local de partidas, insígnias personalizadas) — T3e
     local/             # drift/SQLite (Fase 3): app_database.dart/.g.dart, tables.dart, local_*_repository.dart, local_match_outbox.dart, local_match_history_store.dart, local_backup_service.dart, imported_cache_cleaner.dart
@@ -85,12 +85,12 @@ docs/
 | `GroupsRepository` | `groups_repository.dart` | `getMyGroups`, `createGroup`, `updateGroup`, `deleteGroup` + getter `lastLoadFromCache`. No public: um grupo único criado no primeiro uso. |
 | `SeasonsRepository` | `seasons_repository.dart` | Todos os 5 métodos, assinaturas iguais. |
 | `SessionsRepository` | `sessions_repository.dart` | 7 métodos (`getCachedSession`, `getSessionById`, `getSessionsByGroup`, `createSession`, `updateSession`, `updateRuntimeState`, `deleteSession`) **+ novo** `getRuntimeState(String sessionId)` (ver 4.4). Fora: `getSessionsBySeason`, `finalizeSession` (0 chamadores). |
-| `MatchesRepository` | `matches_repository.dart` | **Só estes (5):** `getMatchesBySession`, `getMatchesByGroup`, `savePendingMatch`, `updatePartialMatch`, `deleteMatch`. Fora: `saveFullMatch` e `updateFullMatch` (0 chamadores). `savePendingMatch` fica (fila offline do personal); no public pode gravar direto. |
+| `MatchesRepository` | `matches_repository.dart` | **Só estes (6 + getter):** `lastLoadFromCache`, `getCachedMatchesBySession` (SH10), `getMatchesBySession`, `getMatchesByGroup`, `savePendingMatch`, `updatePartialMatch`, `deleteMatch`. Fora: `saveFullMatch` e `updateFullMatch` (0 chamadores). `savePendingMatch` fica (fila offline do personal); no public pode gravar direto. |
 | `RatingsRepository` | `ratings_repository.dart` | **Não terá interface:** os 4 métodos (`getPlayerHistoryBySeason`, `getFullPlayerHistory`, `getLatestRatingsBySeason`, `recordRatingsBatch`) têm 0 chamadores. **Hoje nada lê nem grava `rating_history`**: as notas são calculadas em memória a partir de partidas e eventos. |
 | `CustomBadgesRepository` (novo) | `manage_badges_screen`, `player_detail` | `getCustomBadges(groupId)`, `saveCustomBadges(groupId, badges)` e `hasCustomBadges(groupId)` (a chave já foi gravada alguma vez, mesmo com lista vazia; preserva o `containsKey` original). Hoje vive só em `SharedPreferences` (`custom_badges_<grupo>`); não existe no Supabase. Personal: `PrefsCustomBadgesRepository` em `lib/data/prefs/` (SharedPreferences, igual hoje). Public: tabela no SQLite. |
 | `MatchHistoryStore` (novo) | `match_screen`, ranking, `stats_calculator` | `readSession(sessionId)`, `appendToSession(sessionId, record)` e `hasSession(sessionId)` (a chave já foi gravada alguma vez; preserva o `containsKey` original; no SQLite significará "já salvou alguma vez"). JSON corrompido vira lista vazia e itens que não são `Map` são descartados. Hoje é `match_history_<sessão>` em `SharedPreferences`. Personal: igual hoje. Public: derivado das tabelas do SQLite. Quem usa é decidido na T3e. |
 | `SessionArrivalsRepository` | `session_arrivals_repository.dart` | `getArrivals`, `getPlayerIdsBySessions`, `replaceArrivals`. Fora: `clearArrivals` (0 chamadores). |
-| `PlayersRepository` | `players_repository.dart` | **Só estes (11):** `getPlayersByGroup`, `createGhostPlayer`, `updatePlayer`, `setPlayerIcon`, `setGoalSound`, `removePlayerFromGroup`, `getPlayerById`, `setNameEffect`, `setMonthlyHighlight`, `setCommunityAttributes`, `setAdvancedStat`. Fora: `setCosmetics` (0 chamadores). |
+| `PlayersRepository` | `players_repository.dart` | **Só estes (12):** `getCachedPlayersByGroup` (SH10), `getPlayersByGroup`, `createGhostPlayer`, `updatePlayer`, `setPlayerIcon`, `setGoalSound`, `removePlayerFromGroup`, `getPlayerById`, `setNameEffect`, `setMonthlyHighlight`, `setCommunityAttributes`, `setAdvancedStat`. Fora: `setCosmetics` (0 chamadores). |
 
 ### 4.2 Específicas de online / multiusuário
 
@@ -144,7 +144,7 @@ abstract class DiagnosticsService {     // hoje: cache_sync_manager (painel de d
 }
 ```
 
-- `MatchOutbox` — personal: `SupabaseMatchOutbox` (a antiga `PendingMatchQueue`, com suporte a contagem de falhas permanentes e recuperação). Public: `LocalMatchOutbox`, que grava direto no SQLite; `pending` fica sempre 0 e `flush` não faz nada. O selo de pendentes também aparece na HomePage.
+- `MatchOutbox` — personal: `CombinedOutbox` (SH5), que junta `SupabaseSetupOutbox` (`pending_setup_v1`: jogadores avulsos e peladas criados offline) e `SupabaseMatchOutbox` (`pending_matches_v1`: partidas finalizadas offline, com suporte a contagem de falhas permanentes e recuperação), garantindo a ordem de envio **jogadores → peladas → partidas**. Public: `LocalMatchOutbox`, que grava direto no SQLite; `pending` fica sempre 0 e `flush` não faz nada. O selo de pendentes também aparece na HomePage.
 - `SiteSyncService` foi removido na **T7b** (envio ao site antigo aposentado).
 - `DiagnosticsService` e `ShareLinkRepository` (`AppServices.shareLinks`, T6c) — só `personal`; no `public` e na `web` ficam `null` em `AppServices`.
 - `CacheStore` (cache de leitura usado só pelos repositórios Supabase) vai junto com eles para `lib/data/supabase/`.
@@ -162,7 +162,7 @@ abstract class DiagnosticsService {     // hoje: cache_sync_manager (painel de d
 
 ### 4.6 `AppServices` (18 campos hoje, `lib/app/app_services.dart`)
 
-`features` (AppFeatures), `groups`, `members`, `seasons`, `players`, `playerAccounts`, `sessions`, `matches`, `sessionArrivals`, `actionLogs`, `auth`, `permissions`, `outbox`, `matchHistory`, `customBadges`, e os opcionais `diagnostics`, `backup` e `shareLinks` (T6c; `siteSync` foi removido na T7b). `AppServices.instance` é definido uma vez no bootstrap de cada flavor (`bootstrap_personal.dart`, `bootstrap_public.dart`, `bootstrap_web.dart`). Pontos de entrada: `lib/main.dart` (só chama `mainPersonal()`) → `lib/main_personal.dart`. Isolamento do Supabase conferido em 27/12/2026: **16** arquivos importam `supabase_flutter`, todos dentro de `lib/data/supabase/`. A regra 2 continua válida (o grep da regra imprime nada).
+`features` (AppFeatures), `groups`, `members`, `seasons`, `players`, `playerAccounts`, `sessions`, `matches`, `sessionArrivals`, `actionLogs`, `auth`, `permissions`, `outbox`, `matchHistory`, `customBadges`, e os opcionais `diagnostics`, `backup` e `shareLinks` (T6c; `siteSync` foi removido na T7b). `AppServices.instance` é definido uma vez no bootstrap de cada flavor (`bootstrap_personal.dart`, `bootstrap_public.dart`, `bootstrap_web.dart`). Pontos de entrada: `lib/main.dart` (só chama `mainPersonal()`) → `lib/main_personal.dart`. Isolamento do Supabase conferido em 30/12/2026: **17** arquivos importam `supabase_flutter`, todos dentro de `lib/data/supabase/`. A regra 2 continua válida (o grep da regra imprime nada).
 
 ## 5. Feature flags (`AppFeatures`)
 
@@ -181,7 +181,7 @@ abstract class DiagnosticsService {     // hoje: cache_sync_manager (painel de d
 
 Regra: tela de admin/engrenagem/edição aparece se `AppFeatures` permitir **e** `PermissionService.isAdmin` for true (e `isReadOnly` for false). No código: `bool canAdminister(bool isAdmin) => !isReadOnly && isAdmin;` em `AppFeatures`, usado em 9 telas. Ações de escrita que **não** exigiam admin na versão original só ganharam `!isReadOnly` (lista completa em `docs/DUVIDAS.md` #19). O item **"Link do site"** nas Configurações (T6c) aparece apenas com `canAdminister` e `AppServices.shareLinks != null`.
 
-**Estado das flags (27/12/2026):** `personal()`, `webReadonly()` e `public()` implementadas. `hasSiteSync` foi removida na **T7b**. `hasAuth`, `hasMembershipManagement`, `hasCosmetics`, `hasGoalSounds`, `hasCloudDraftSync`, `hasAdminDebug`, `hasDbExportImport`, `isReadOnly` e `useLocalizedCardLabels` já são consultadas pelas telas. **Ainda sem uso:** `hasAuditLog`. Para o site (Fase 2): **decidido: `match_screen` não existe na web.**
+**Estado das flags (30/12/2026):** `personal()`, `webReadonly()` e `public()` implementadas. `hasSiteSync` foi removida na **T7b**. `hasAuth`, `hasMembershipManagement`, `hasCosmetics`, `hasGoalSounds`, `hasCloudDraftSync`, `hasAdminDebug`, `hasDbExportImport`, `isReadOnly` e `useLocalizedCardLabels` já são consultadas pelas telas (na `1.2.0+11`, commit `ddd35f9`, as siglas em português `RIT/FIN/PAS/DRI/DEF/FIS` passaram a ser exibidas também no app pessoal). **Ainda sem uso:** `hasAuditLog`. Para o site (Fase 2): **decidido: `match_screen` não existe na web.**
 
 ## 6. Dados locais e transações (Fase 3 — responsabilidade do Claude)
 
@@ -227,16 +227,16 @@ Fonte: `docs/INVENTARIO_OFFLINE.md`. São 4 camadas independentes; **nenhuma é 
 > **Cache do "sou admin" (C6, 13/12/2026):** `CachedPermissionService` (`lib/data/supabase/cached_permission_service.dart`) guarda `admin_cache_v1:<usuário>:<grupo>` (bool) a cada checagem online. Sem internet, **só as telas** (`AppServices.permissions`) usam o valor guardado para mostrar configurações etc. Sem valor guardado = não é admin. Os repositórios e o `requireAdmin` continuam com a checagem estrita no servidor, e o RLS do Supabase continua sendo quem manda de verdade. Chave nova (não altera nenhuma antiga).
 
 1. **Estado da partida em andamento** — `match_screen._saveMatchState()` grava a cada ação no `SharedPreferences` (placar, eventos, times, cronômetro, goleiros...). Se o app fecha, `_loadMatchState()` restaura e recalcula o cronômetro pela hora de início.
-2. **Fila de envio (outbox)** — `SupabaseMatchOutbox` (antes `PendingMatchQueue`): ao finalizar, a partida é gravada em `pending_matches_v1` e enviada em segundo plano. **Gatilhos reais de envio** (confirmados no código, `DUVIDAS.md` itens 14 e 29): 2 s depois de enfileirar; reenvio automático por timer (5s, 10s, 20s, 40s, 60s) enquanto o app está aberto; `initState` da `MatchScreen`; `_startMatch`; botão "Tentar agora" do diálogo de pendências; ao abrir o app após login reconhecido (`_ProfileCheckState.initState` via `triggerOutboxFlush()`); e ao voltar do segundo plano (`_AuthGateState.didChangeAppLifecycleState` com `AppLifecycleState.resumed`).
+2. **Fila de envio (outbox)** — `CombinedOutbox` envolve `SupabaseSetupOutbox` (SH5, `pending_setup_v1`, para jogadores avulsos e peladas criados sem internet; envia jogadores → peladas antes das partidas, com idempotência por UUID) e `SupabaseMatchOutbox` (antes `PendingMatchQueue`, `pending_matches_v1`): ao finalizar, a partida é gravada em `pending_matches_v1` e enviada em segundo plano. **Gatilhos reais de envio** (confirmados no código, `DUVIDAS.md` itens 14 e 29): 2 s depois de enfileirar; reenvio automático por timer (5s, 10s, 20s, 40s, 60s) enquanto o app está aberto; `initState` da `MatchScreen`; `_startMatch`; botão "Tentar agora" do diálogo de pendências; ao abrir o app após login reconhecido (`_ProfileCheckState.initState` via `triggerOutboxFlush()`); e ao voltar do segundo plano (`_AuthGateState.didChangeAppLifecycleState` com `AppLifecycleState.resumed`).
    - **Isolamento de partidas com problema:** 2 erros permanentes consecutivos entre `23503`, `23502`, `23514`, `22P02` (detectados via `isPermanentOutboxError`) marcam a partida com `status: 'failed'` (campos novos: `status`, `permanent_failures`, `error_code`, `error_message` e `failed_at` no mesmo `pending_matches_v1`). Partidas com erro permanente saem do topo da fila para não bloquear os envios seguintes e são excluídas das estatísticas (`readAll`). A UI oferece opções de "Copiar dados", "Tentar de novo" (`retryFailed`) e "Descartar" (`discardFailed`).
-3. **Cache de leitura** — `CacheStore` (chaves `cache:*`) usado pelos repositórios de partidas, sessões e jogadores como fallback quando a rede falha. Inclui também o cache da lista de grupos da conta (`groups:my:<userId>`), adicionado na T-B6b com o getter `lastLoadFromCache` e aviso na tela, permitindo que a `HomePage` abra e mostre os grupos salvos mesmo sem conexão (corrigindo a suposição antiga de que a HomePage "já usava cache").
+3. **Cache de leitura** — `CacheStore` (chaves `cache:*`) usado pelos repositórios de partidas, sessões e jogadores como fallback quando a rede falha (com `OfflineCooldown` para evitar esperas repetidas quando já se sabe que não há rede). Inclui também o cache da lista de grupos da conta (`groups:my:<userId>`), adicionado na T-B6b com o getter `lastLoadFromCache` e aviso na tela, permitindo que a `HomePage` abra e mostre os grupos salvos mesmo sem conexão. Na **SH10** (`integracao/final`, merge `36e28cd`), `MatchesRepository.getCachedMatchesBySession` e `PlayersRepository.getCachedPlayersByGroup` passaram a expor leitura imediata do cache para `RankingScreen` e `HistoryScreen` renderizarem o cache primeiro e preservarem a lista quando offline.
 4. **Snapshot do elenco** — `GroupBootstrap` (`players_<groupId>`, `ratings_snapshot_at_<groupId>`) permite sorteio/draft sem rede.
 
 Chaves de `SharedPreferences` que NÃO podem mudar (lista completa do que o código **grava**, conferida com grep em 15/11/2026; `<id>` = id da pelada):
 
 | Grupo | Chaves | Onde |
 |---|---|---|
-| Fila de envio | `pending_matches_v1` | `supabase_match_outbox.dart:37` |
+| Fila de envio | `pending_matches_v1`, `pending_setup_v1` (SH5: jogadores e peladas offline) | `supabase_match_outbox.dart:37`, `supabase_setup_outbox.dart:45` |
 | Cache de leitura | `cache:*` (inclui `cache:groups:my:<usuário>`, a lista de grupos da conta; prefixo em `cache_store.dart:18`) | repositórios Supabase |
 | Diagnóstico (painel de debug) | `cache_has_pending_cloud_sync`, `cache_last_cloud_sync_at`, `cache_last_cloud_fetch_at` | `supabase_diagnostics_service.dart:10-12` |
 | Snapshot e dados locais | `players_<grupo>`, `ratings_snapshot_at_<grupo>`, `match_history_<sessão>`, `custom_badges_<grupo>` | `group_bootstrap.dart`, `prefs_*`, telas |
@@ -300,12 +300,12 @@ A versão do app subiu para `1.2.0+3` (`pubspec.yaml`, só o número; nenhum pac
 ## 13. Banco: o que o app e o site usam de fato
 
 - **Site (web somente leitura):** uma única chamada, a RPC `get_group_snapshot(p_token)` (`lib/data/supabase/readonly/snapshot_source.dart:193`). Não lê tabelas direto e não escreve nada.
-- **App personal:** tabelas do inventário (`docs/INVENTARIO_SUPABASE.md`), as RPCs `approve_join_request`, `reject_join_request`, `claim_ghost_profile`, `find_group_by_invite_code`, e (T6c) as RPCs `get_/rotate_/revoke_group_share_token` via `ShareLinkRepository` / `SupabaseShareLinkRepository` (`lib/screens/share_link_screen.dart`). A tabela `sync_data` deixou de ser usada pelo app na **T7b** (teste de conexão agora consulta `groups.select('id').limit(1)`); apagar a tabela e desligar o site antigo no Vercel ficam pendentes de decisão do Enzo após a `1.2.0+8` ir para o celular dos admins.
+- **App personal:** tabelas do inventário (`docs/INVENTARIO_SUPABASE.md`), as RPCs `approve_join_request`, `reject_join_request`, `claim_ghost_profile`, `find_group_by_invite_code`, e (T6c) as RPCs `get_/rotate_/revoke_group_share_token` via `ShareLinkRepository` / `SupabaseShareLinkRepository` (`lib/screens/share_link_screen.dart`). A tabela `sync_data` deixou de ser usada pelo app na **T7b** (teste de conexão agora consulta `groups.select('id').limit(1)`); apagar a tabela e desligar o site antigo no Vercel ficam pendentes de decisão do Enzo depois que os admins atualizarem o app.
 - `F2_T6_share_link.sql` (cria `group_share_tokens` e as funções) **não está no repositório** (tarefa C5). `docs/S1_players_select_rls.sql` está (S1, v3 aplicada em 14/12/2026).
 
-## 14. T7b: remoção do envio ao site antigo (concluída no código em 27/12/2026)
+## 14. T7b: remoção do envio ao site antigo (concluída na `main`)
 
-Concluída na branch `chore/remove-old-site` (merge `5ea6beb` em `integracao/cleansheet`): removidos `SiteSyncService`, `SupabaseSiteSyncService` (`_normalizeUuidData`, `_normalizeSessionIds`), `SiteDataGenerator`, `hasSiteSync`, `AppServices.siteSync`, `sync_code` no `admin_debug_screen`, e os timers/chamadas em `match_screen.dart`. `testSupabaseConnection` agora consulta `groups.select('id').limit(1)`. As chaves `my_sync_code` e `sync_history` deixaram de ser usadas (sem apagar dos aparelhos). **Pendente:** teste manual (modo avião) na versão `1.2.0+8` e, depois que o app estiver no celular dos admins, decisão do Enzo sobre apagar a tabela `sync_data` no Supabase e desligar o site antigo no Vercel.
+Concluída na branch `chore/remove-old-site` (merge `5ea6beb`, na `main`): removidos `SiteSyncService`, `SupabaseSiteSyncService` (`_normalizeUuidData`, `_normalizeSessionIds`), `SiteDataGenerator`, `hasSiteSync`, `AppServices.siteSync`, `sync_code` no `admin_debug_screen`, e os timers/chamadas em `match_screen.dart`. `testSupabaseConnection` agora consulta `groups.select('id').limit(1)`. As chaves `my_sync_code` e `sync_history` deixaram de ser usadas (sem apagar dos aparelhos). **Pendente:** teste manual (modo avião) e, depois que o app atualizado estiver no celular dos admins, decisão do Enzo sobre apagar a tabela `sync_data` no Supabase e desligar o site antigo no Vercel.
 
 ## 15. Decisões novas da fase C (15/11/2026)
 
