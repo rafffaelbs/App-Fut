@@ -13,6 +13,8 @@ import '../theme/app_theme.dart';
 import '../widgets/shared/ranking_player_bits.dart';
 import '../widgets/shared/stars_badge.dart';
 import 'package:app_do_fut/app/app_services.dart';
+import '../models/match_model.dart';
+import '../models/player_model.dart';
 import '../utils/team_stats_calculator.dart';
 import '../utils/tactical_formation.dart';
 
@@ -38,6 +40,9 @@ class _RankingScreenState extends State<RankingScreen> {
   Map<String, String> _playerNames = {};
   Map<String, String?> _playerIcons = {};
   bool isLoading = true;
+  String? _errorMessage;
+  bool _showingCachedData = false;
+  int _loadGeneration = 0;
   bool _isSharingScreenshot = false;
 
   String _sortColumn = 'ga';
@@ -77,116 +82,296 @@ class _RankingScreenState extends State<RankingScreen> {
   // LÓGICA DE NEGÓCIO
   // ─────────────────────────────────────────────────────────────
 
+  void _ingestPlayers(
+    List<PlayerModel> groupPlayers,
+    Map<String, String?> iconMap,
+    Map<String, String> nameToIdMap,
+    Map<String, String> idToNameMap,
+    Map<String, Map<String, dynamic>> playerMetaMap,
+  ) {
+    for (final p in groupPlayers) {
+      iconMap[p.id] = p.avatarUrl;
+      playerMetaMap[p.id] = {
+        'name_effect': p.nameEffectFull ?? p.nameEffect,
+        'monthly_highlight': p.monthlyHighlight,
+        'manual_badges': p.manualBadges.map((b) => b.toMap()).toList(),
+        'advanced_stats': p.advancedStats,
+        'craque_mes_count': p.craqueDoMesCount,
+      };
+      if (p.name.isNotEmpty) {
+        nameToIdMap[p.name] = p.id;
+        idToNameMap[p.id] = p.name;
+      }
+    }
+  }
+
+  void _ingestSnapshotPlayers(
+    SharedPreferences prefs,
+    Map<String, String?> iconMap,
+    Map<String, String> nameToIdMap,
+    Map<String, String> idToNameMap,
+    Map<String, Map<String, dynamic>> playerMetaMap,
+  ) {
+    final String? dbData = prefs.getString('players_${widget.groupId}');
+    if (dbData == null) return;
+    final List<dynamic> dbPlayers = jsonDecode(dbData);
+    for (final p in dbPlayers) {
+      final String pid = playerIdFromObject(p as Map<String, dynamic>);
+      final String name = (p['name'] ?? '').toString();
+      if (pid.isNotEmpty) {
+        iconMap[pid] = p['icon'] as String?;
+        playerMetaMap.putIfAbsent(pid, () => {
+          'name_effect': p['name_effect'],
+          'monthly_highlight': p['monthly_highlight'] == true,
+          'manual_badges': p['manual_badges'] ?? [],
+          'advanced_stats': p['advanced_stats'] ?? {},
+          'craque_mes_count': p['craque_mes_count'] ?? 1,
+        });
+        if (name.isNotEmpty) {
+          nameToIdMap[name] = pid;
+          idToNameMap[pid] = name;
+        }
+      }
+    }
+  }
+
+  List<dynamic> _matchModelsToHistory(
+    List<MatchModel> matchList,
+    Map<String, String> idToNameMap,
+    Map<String, String?> iconMap,
+  ) {
+    return matchList.map((p) => {
+      'id': p.id,
+      'date': p.startTime?.toIso8601String() ?? p.timestamp.toIso8601String(),
+      'scoreRed': p.teamAScore,
+      'scoreWhite': p.teamBScore,
+      'players': {
+        'red': p.lineups.where((l) => l.isTeamA && !l.isGoalkeeper).map((l) => {
+          'id': l.playerId,
+          'name': l.player?.name ?? idToNameMap[l.playerId] ?? l.playerId,
+          'icon': l.player?.avatarUrl ?? iconMap[l.playerId],
+        }).toList(),
+        'white': p.lineups.where((l) => l.isTeamB && !l.isGoalkeeper).map((l) => {
+          'id': l.playerId,
+          'name': l.player?.name ?? idToNameMap[l.playerId] ?? l.playerId,
+          'icon': l.player?.avatarUrl ?? iconMap[l.playerId],
+        }).toList(),
+        'gk_red': p.lineups.where((l) => l.isTeamA && l.isGoalkeeper).map((l) => {
+          'id': l.playerId,
+          'name': l.player?.name ?? idToNameMap[l.playerId] ?? l.playerId,
+          'icon': l.player?.avatarUrl ?? iconMap[l.playerId],
+        }).firstOrNull,
+        'gk_white': p.lineups.where((l) => l.isTeamB && l.isGoalkeeper).map((l) => {
+          'id': l.playerId,
+          'name': l.player?.name ?? idToNameMap[l.playerId] ?? l.playerId,
+          'icon': l.player?.avatarUrl ?? iconMap[l.playerId],
+        }).firstOrNull,
+      },
+      'events': p.events.map((ev) => {
+        'player': ev.playerId,
+        'playerId': ev.playerId,
+        'assist': ev.assistPlayerId ?? '',
+        'assistId': ev.assistPlayerId ?? '',
+        'type': ev.eventType,
+        'team': ev.team ?? '',
+        'time': ev.minute ?? '',
+      }).toList(),
+    }).toList();
+  }
+
   Future<void> _calculateRankings() async {
-    setState(() => isLoading = true);
+    final generation = ++_loadGeneration;
+    final hadExistingData = leaderboard.isNotEmpty || gkLeaderboard.isNotEmpty;
+    if (!hadExistingData) {
+      setState(() {
+        isLoading = true;
+        _errorMessage = null;
+      });
+    }
 
     final Map<String, String?> iconMap = {};
     final Map<String, String> nameToIdMap = {};
     final Map<String, String> idToNameMap = {};
     final Map<String, Map<String, dynamic>> playerMetaMap = {};
+    final prefs = await SharedPreferences.getInstance();
+    if (generation != _loadGeneration || !mounted) return;
 
-    // 1. Load players from the group
+    bool hasCache = hadExistingData;
+
+    // 1. Fase cache-first: mostra imediatamente o que está em cache (sem rede).
     try {
       if (widget.groupId.isNotEmpty) {
-        final groupPlayers = await AppServices.instance.players.getPlayersByGroup(widget.groupId);
-        for (final p in groupPlayers) {
-          iconMap[p.id] = p.avatarUrl;
-          playerMetaMap[p.id] = {
-            'name_effect': p.nameEffectFull ?? p.nameEffect,
-            'monthly_highlight': p.monthlyHighlight,
-            'manual_badges': p.manualBadges.map((b) => b.toMap()).toList(),
-            'advanced_stats': p.advancedStats,
-            'craque_mes_count': p.craqueDoMesCount,
-          };
-          if (p.name.isNotEmpty) {
-            nameToIdMap[p.name] = p.id;
-            idToNameMap[p.id] = p.name;
-          }
+        final cachedPlayers = await AppServices.instance.players
+            .getCachedPlayersByGroup(widget.groupId);
+        if (cachedPlayers != null) {
+          _ingestPlayers(
+            cachedPlayers,
+            iconMap,
+            nameToIdMap,
+            idToNameMap,
+            playerMetaMap,
+          );
+        }
+      }
+      if (nameToIdMap.isEmpty) {
+        _ingestSnapshotPlayers(
+          prefs,
+          iconMap,
+          nameToIdMap,
+          idToNameMap,
+          playerMetaMap,
+        );
+      }
+
+      final cachedMatches = await AppServices.instance.matches
+          .getCachedMatchesBySession(widget.tournamentId);
+      if (generation != _loadGeneration || !mounted) return;
+
+      if (cachedMatches != null) {
+        hasCache = true;
+        final cachedHistory = cachedMatches.isNotEmpty
+            ? _matchModelsToHistory(cachedMatches, idToNameMap, iconMap)
+            : <dynamic>[];
+        if (cachedMatches.isNotEmpty) {
+          _bestTeam = TeamStatsCalculator.computeBestSessionTeam(cachedMatches);
+          _playerNames = Map<String, String>.from(idToNameMap);
+          _playerIcons = Map<String, String?>.from(iconMap);
+        }
+        _applyComputedRankings(
+          cachedHistory,
+          iconMap: iconMap,
+          nameToIdMap: nameToIdMap,
+          idToNameMap: idToNameMap,
+          playerMetaMap: playerMetaMap,
+          showingCachedData: false,
+        );
+      } else if (await AppServices.instance.matchHistory
+          .hasSession(widget.tournamentId)) {
+        final localHistory = await AppServices.instance.matchHistory
+            .readSession(widget.tournamentId);
+        if (generation != _loadGeneration || !mounted) return;
+        if (localHistory.isNotEmpty) {
+          hasCache = true;
+          _applyComputedRankings(
+            localHistory,
+            iconMap: iconMap,
+            nameToIdMap: nameToIdMap,
+            idToNameMap: idToNameMap,
+            playerMetaMap: playerMetaMap,
+            showingCachedData: false,
+          );
         }
       }
     } catch (_) {}
 
-    final prefs = await SharedPreferences.getInstance();
-    if (nameToIdMap.isEmpty) {
-      final String? dbData = prefs.getString('players_${widget.groupId}');
-      if (dbData != null) {
-        final List<dynamic> dbPlayers = jsonDecode(dbData);
-        for (final p in dbPlayers) {
-          final String pid = playerIdFromObject(p as Map<String, dynamic>);
-          final String name = (p['name'] ?? '').toString();
-          if (pid.isNotEmpty) {
-            iconMap[pid] = p['icon'] as String?;
-            playerMetaMap.putIfAbsent(pid, () => {
-              'name_effect': p['name_effect'],
-              'monthly_highlight': p['monthly_highlight'] == true,
-              'manual_badges': p['manual_badges'] ?? [],
-              'advanced_stats': p['advanced_stats'] ?? {},
-              'craque_mes_count': p['craque_mes_count'] ?? 1,
-            });
-            if (name.isNotEmpty) {
-              nameToIdMap[name] = pid;
-              idToNameMap[pid] = name;
-            }
-          }
-        }
+    // 2. Fase de atualização normal (rede / banco local / snapshot).
+    try {
+      if (widget.groupId.isNotEmpty) {
+        final groupPlayers = await AppServices.instance.players
+            .getPlayersByGroup(widget.groupId);
+        if (generation != _loadGeneration || !mounted) return;
+        _ingestPlayers(
+          groupPlayers,
+          iconMap,
+          nameToIdMap,
+          idToNameMap,
+          playerMetaMap,
+        );
       }
+    } catch (_) {}
+
+    if (nameToIdMap.isEmpty) {
+      _ingestSnapshotPlayers(
+        prefs,
+        iconMap,
+        nameToIdMap,
+        idToNameMap,
+        playerMetaMap,
+      );
     }
 
-    // 2. Load matches for the session
     List<dynamic> history = [];
+    bool fromCache = false;
     try {
-      final matchList = await AppServices.instance.matches.getMatchesBySession(widget.tournamentId);
+      final matchList = await AppServices.instance.matches
+          .getMatchesBySession(widget.tournamentId);
+      if (generation != _loadGeneration || !mounted) return;
+      fromCache = AppServices.instance.matches.lastLoadFromCache;
       if (matchList.isNotEmpty) {
         _bestTeam = TeamStatsCalculator.computeBestSessionTeam(matchList);
-        _playerNames = idToNameMap;
-        _playerIcons = iconMap;
-        history = matchList.map((p) => {
-          'id': p.id,
-          'date': p.startTime?.toIso8601String() ?? p.timestamp.toIso8601String(),
-          'scoreRed': p.teamAScore,
-          'scoreWhite': p.teamBScore,
-          'players': {
-            'red': p.lineups.where((l) => l.isTeamA && !l.isGoalkeeper).map((l) => {
-              'id': l.playerId,
-              'name': l.player?.name ?? idToNameMap[l.playerId] ?? l.playerId,
-              'icon': l.player?.avatarUrl ?? iconMap[l.playerId],
-            }).toList(),
-            'white': p.lineups.where((l) => l.isTeamB && !l.isGoalkeeper).map((l) => {
-              'id': l.playerId,
-              'name': l.player?.name ?? idToNameMap[l.playerId] ?? l.playerId,
-              'icon': l.player?.avatarUrl ?? iconMap[l.playerId],
-            }).toList(),
-            'gk_red': p.lineups.where((l) => l.isTeamA && l.isGoalkeeper).map((l) => {
-              'id': l.playerId,
-              'name': l.player?.name ?? idToNameMap[l.playerId] ?? l.playerId,
-              'icon': l.player?.avatarUrl ?? iconMap[l.playerId],
-            }).firstOrNull,
-            'gk_white': p.lineups.where((l) => l.isTeamB && l.isGoalkeeper).map((l) => {
-              'id': l.playerId,
-              'name': l.player?.name ?? idToNameMap[l.playerId] ?? l.playerId,
-              'icon': l.player?.avatarUrl ?? iconMap[l.playerId],
-            }).firstOrNull,
-          },
-          'events': p.events.map((ev) => {
-            'player': ev.playerId,
-            'playerId': ev.playerId,
-            'assist': ev.assistPlayerId ?? '',
-            'assistId': ev.assistPlayerId ?? '',
-            'type': ev.eventType,
-            'team': ev.team ?? '',
-            'time': ev.minute ?? '',
-          }).toList(),
-        }).toList();
+        _playerNames = Map<String, String>.from(idToNameMap);
+        _playerIcons = Map<String, String?>.from(iconMap);
+        history = _matchModelsToHistory(matchList, idToNameMap, iconMap);
+      } else {
+        _bestTeam = null;
       }
-    } catch (_) {}
+    } catch (_) {
+      if (generation != _loadGeneration || !mounted) return;
+      if (hasCache || leaderboard.isNotEmpty || gkLeaderboard.isNotEmpty) {
+        setState(() {
+          isLoading = false;
+          _errorMessage = null;
+          _showingCachedData = true;
+        });
+        return;
+      }
+      final localHistory = await AppServices.instance.matchHistory
+          .readSession(widget.tournamentId);
+      if (generation != _loadGeneration || !mounted) return;
+      if (localHistory.isNotEmpty) {
+        _applyComputedRankings(
+          localHistory,
+          iconMap: iconMap,
+          nameToIdMap: nameToIdMap,
+          idToNameMap: idToNameMap,
+          playerMetaMap: playerMetaMap,
+          showingCachedData: true,
+        );
+        return;
+      }
+      setState(() {
+        isLoading = false;
+        _showingCachedData = false;
+        _errorMessage =
+            'Não foi possível carregar o ranking. Verifique sua conexão.';
+      });
+      return;
+    }
 
     if (history.isEmpty) {
       history = await AppServices.instance.matchHistory
           .readSession(widget.tournamentId);
+      if (generation != _loadGeneration || !mounted) return;
     }
 
+    _applyComputedRankings(
+      history,
+      iconMap: iconMap,
+      nameToIdMap: nameToIdMap,
+      idToNameMap: idToNameMap,
+      playerMetaMap: playerMetaMap,
+      showingCachedData: fromCache,
+    );
+  }
+
+  void _applyComputedRankings(
+    List<dynamic> history, {
+    required Map<String, String?> iconMap,
+    required Map<String, String> nameToIdMap,
+    required Map<String, String> idToNameMap,
+    required Map<String, Map<String, dynamic>> playerMetaMap,
+    required bool showingCachedData,
+  }) {
     if (history.isEmpty) {
-      if (mounted) setState(() => isLoading = false);
+      if (mounted) {
+        setState(() {
+          leaderboard = [];
+          gkLeaderboard = [];
+          isLoading = false;
+          _errorMessage = null;
+          _showingCachedData = showingCachedData;
+        });
+      }
       return;
     }
     final Map<String, Map<String, dynamic>> stats = {};
@@ -505,11 +690,15 @@ class _RankingScreenState extends State<RankingScreen> {
     });
     _applyGkSorting(sortedGkList);
 
-    setState(() {
-      leaderboard = sortedList;
-      gkLeaderboard = sortedGkList;
-      isLoading = false;
-    });
+    if (mounted) {
+      setState(() {
+        leaderboard = sortedList;
+        gkLeaderboard = sortedGkList;
+        isLoading = false;
+        _errorMessage = null;
+        _showingCachedData = showingCachedData;
+      });
+    }
   }
 
   /// Valor e rótulo em destaque do goleiro, conforme o "Ordenar por".
@@ -1672,16 +1861,69 @@ class _RankingScreenState extends State<RankingScreen> {
               ],
             ),
           ),
+          if (_showingCachedData && !isLoading) _buildOfflineNotice(),
           Expanded(
             child: isLoading
                 ? const Center(child: CircularProgressIndicator())
-                : _selectedTab == 0
-                    ? _buildFieldRankingView()
-                    : _selectedTab == 1
-                        ? _buildGkRankingView()
-                        : _buildBestTeamView(),
+                : _errorMessage != null
+                    ? _buildErrorView()
+                    : _selectedTab == 0
+                        ? _buildFieldRankingView()
+                        : _selectedTab == 1
+                            ? _buildGkRankingView()
+                            : _buildBestTeamView(),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildOfflineNotice() {
+    return Container(
+      width: double.infinity,
+      color: AppColors.headerBlue.withValues(alpha: 0.7),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: const Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.cloud_off, color: Colors.white54, size: 14),
+          SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              'Sem conexão. Mostrando dados salvos.',
+              style: TextStyle(color: Colors.white60, fontSize: 12),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildErrorView() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.cloud_off, color: Colors.white38, size: 40),
+            const SizedBox(height: 12),
+            Text(
+              _errorMessage!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white54),
+            ),
+            const SizedBox(height: 16),
+            TextButton(
+              onPressed: _calculateRankings,
+              child: const Text(
+                'Tentar novamente',
+                style: TextStyle(color: AppColors.accentBlue),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
