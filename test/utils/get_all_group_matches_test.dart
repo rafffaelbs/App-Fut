@@ -33,6 +33,13 @@ class FakeMatchesRepository implements MatchesRepository {
   }
 
   @override
+  bool get lastLoadFromCache => false;
+
+  @override
+  Future<List<MatchModel>?> getCachedMatchesBySession(String sessionId) async =>
+      null;
+
+  @override
   Future<List<MatchModel>> getMatchesBySession(String sessionId) async => [];
 
   @override
@@ -66,6 +73,10 @@ class FakePlayersRepository implements PlayersRepository {
     this.players = const [],
     this.shouldThrow = false,
   });
+
+  @override
+  Future<List<PlayerModel>?> getCachedPlayersByGroup(String groupId) async =>
+      null;
 
   @override
   Future<List<PlayerModel>> getPlayersByGroup(String groupId) async {

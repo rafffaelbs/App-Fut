@@ -5,6 +5,10 @@ import '../../utils/overall_calculator.dart';
 abstract class PlayersRepository {
   static const List<String> validNameEffects = ['gold', 'silver', 'bronze'];
 
+  /// Lê imediatamente o cache local do elenco do grupo (sem rede), ou `null`
+  /// quando não há cache disponível.
+  Future<List<PlayerModel>?> getCachedPlayersByGroup(String groupId);
+
   Future<List<PlayerModel>> getPlayersByGroup(String groupId);
 
   Future<PlayerModel> createGhostPlayer({

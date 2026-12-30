@@ -78,7 +78,15 @@ class SupabaseSessionsRepository implements SessionsRepository {
   }
 
   /// Returns a specific session by its id, or null if it doesn't exist.
+  @override
   Future<SessionModel?> getSessionById(String sessionId) async {
+    if (OfflineCooldown.isOffline) {
+      final cached = await getCachedSession(sessionId);
+      if (cached != null) return cached;
+      final pending = await _pendingSessionRows(sessionId: sessionId);
+      if (pending.isNotEmpty) return SessionModel.fromMap(pending.first);
+      return null;
+    }
     try {
       final response = await _client
           .from('sessions')
@@ -87,6 +95,7 @@ class SupabaseSessionsRepository implements SessionsRepository {
           .maybeSingle()
           .timeout(_netTimeout);
 
+      OfflineCooldown.markOnline();
       if (response == null) {
         // Pelada criada offline que ainda não subiu: o servidor não a conhece.
         final pending = await _pendingSessionRows(sessionId: sessionId);
@@ -96,7 +105,8 @@ class SupabaseSessionsRepository implements SessionsRepository {
       final row = Map<String, dynamic>.from(response);
       await _cacheRow(row);
       return SessionModel.fromMap(row);
-    } catch (_) {
+    } catch (e) {
+      OfflineCooldown.recordError(e);
       // Sem rede / rede ruim: usa a última versão salva.
       return getCachedSession(sessionId);
     }
