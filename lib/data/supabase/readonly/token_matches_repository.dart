@@ -10,6 +10,13 @@ class TokenMatchesRepository implements MatchesRepository {
   TokenMatchesRepository(this._source);
 
   @override
+  bool get lastLoadFromCache => false;
+
+  @override
+  Future<List<MatchModel>?> getCachedMatchesBySession(String sessionId) async =>
+      null;
+
+  @override
   Future<List<MatchModel>> getMatchesBySession(String sessionId) async {
     final list = _source.cachedMatches
         .where((m) => m.sessionId == sessionId)

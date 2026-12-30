@@ -12,6 +12,10 @@ class TokenPlayersRepository implements PlayersRepository, PlayerAccountReposito
   TokenPlayersRepository(this._source);
 
   @override
+  Future<List<PlayerModel>?> getCachedPlayersByGroup(String groupId) async =>
+      null;
+
+  @override
   Future<List<PlayerModel>> getPlayersByGroup(String groupId) async {
     return _source.cachedPlayers;
   }

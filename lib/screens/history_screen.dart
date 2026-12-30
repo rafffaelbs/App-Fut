@@ -5,6 +5,7 @@ import 'package:app_do_fut/screens/edit_match_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:app_do_fut/app/app_services.dart';
 import '../services/admin_action_gate.dart';
+import '../models/match_model.dart';
 import '../models/player_model.dart';
 import '../utils/history_match_view.dart';
 import '../utils/share_helper.dart';
@@ -28,7 +29,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
   List<dynamic> history = [];
   bool isLoading = true;
   String? errorMessage;
+  bool _showingCachedData = false;
   bool _isAdmin = false;
+  int _loadGeneration = 0;
 
   bool get _canAdminister =>
       AppServices.instance.features.canAdminister(_isAdmin);
@@ -117,62 +120,138 @@ class _HistoryScreenState extends State<HistoryScreen> {
     };
   }
 
-  Future<void> _loadHistory() async {
-    setState(() {
-      isLoading = true;
-      errorMessage = null;
+  void _applyMatches(List<MatchModel> matchList, String defaultDuration) {
+    final List<dynamic> mapped = matchList.map(_toLegacyMatch).toList();
+
+    for (final match in mapped) {
+      if (match['match_duration'] == '—' || match['match_duration'] == null) {
+        match['match_duration'] = defaultDuration;
+      }
+    }
+
+    mapped.sort((a, b) {
+      final dateA = DateTime.parse(a['date'] ?? '1970-01-01');
+      final dateB = DateTime.parse(b['date'] ?? '1970-01-01');
+      return dateB.compareTo(dateA);
     });
+
+    final views = HistoryViewBuilder.build(
+      matchList,
+      _playersById,
+      defaultDuration: defaultDuration,
+    );
+
+    history = mapped;
+    _views = views;
+  }
+
+  Future<void> _loadHistory() async {
+    final generation = ++_loadGeneration;
+    final hadExistingData = history.isNotEmpty;
+    if (!hadExistingData) {
+      setState(() {
+        isLoading = true;
+        errorMessage = null;
+      });
+    }
+
+    String defaultDuration = '08:00';
+    bool hasCache = hadExistingData;
+
+    // 1. Mostra o cache local na hora (sem esperar a rede).
     try {
       if (widget.groupId.isNotEmpty) {
-        final groupPlayers = await AppServices.instance.players.getPlayersByGroup(widget.groupId);
-        for (final p in groupPlayers) {
-          _idToName[p.id] = p.displayName;
-          _playersById[p.id] = p;
+        final cachedPlayers = await AppServices.instance.players
+            .getCachedPlayersByGroup(widget.groupId);
+        if (cachedPlayers != null) {
+          for (final p in cachedPlayers) {
+            _idToName[p.id] = p.displayName;
+            _playersById[p.id] = p;
+          }
+        }
+      }
+
+      final cachedSession = await AppServices.instance.sessions
+          .getCachedSession(widget.tournamentId);
+      if (cachedSession?.durationMinutes != null) {
+        defaultDuration =
+            '${cachedSession!.durationMinutes.toString().padLeft(2, '0')}:00';
+      }
+
+      final cachedMatches = await AppServices.instance.matches
+          .getCachedMatchesBySession(widget.tournamentId);
+      if (generation != _loadGeneration || !mounted) return;
+
+      if (cachedMatches != null) {
+        hasCache = true;
+        setState(() {
+          _applyMatches(cachedMatches, defaultDuration);
+          isLoading = false;
+          errorMessage = null;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error loading cached history: $e');
+    }
+
+    // 2. Atualiza em segundo plano (rede / banco local / snapshot).
+    try {
+      if (widget.groupId.isNotEmpty) {
+        try {
+          final groupPlayers = await AppServices.instance.players
+              .getPlayersByGroup(widget.groupId);
+          if (generation != _loadGeneration || !mounted) return;
+          for (final p in groupPlayers) {
+            _idToName[p.id] = p.displayName;
+            _playersById[p.id] = p;
+          }
+        } catch (e) {
+          debugPrint('Error refreshing players for history: $e');
         }
       }
 
       // Default duration: comes from the session itself (duration_minutes), no longer
       // de uma chave solta em SharedPreferences.
-      String defaultDuration = '08:00';
-      final session = await AppServices.instance.sessions.getSessionById(widget.tournamentId);
-      if (session?.durationMinutes != null) {
-        defaultDuration = '${session!.durationMinutes.toString().padLeft(2, '0')}:00';
+      try {
+        final session = await AppServices.instance.sessions
+            .getSessionById(widget.tournamentId);
+        if (generation != _loadGeneration || !mounted) return;
+        if (session?.durationMinutes != null) {
+          defaultDuration =
+              '${session!.durationMinutes.toString().padLeft(2, '0')}:00';
+        }
+      } catch (e) {
+        debugPrint('Error refreshing session for history: $e');
       }
 
       final matchList = await AppServices.instance.matches
           .getMatchesBySession(widget.tournamentId);
+      if (generation != _loadGeneration || !mounted) return;
 
-      final List<dynamic> mapped = matchList.map(_toLegacyMatch).toList();
-
-      for (final match in mapped) {
-        if (match['match_duration'] == '—' || match['match_duration'] == null) {
-          match['match_duration'] = defaultDuration;
-        }
-      }
-
-      mapped.sort((a, b) {
-        final dateA = DateTime.parse(a['date'] ?? '1970-01-01');
-        final dateB = DateTime.parse(b['date'] ?? '1970-01-01');
-        return dateB.compareTo(dateA);
-      });
-
-      final views = HistoryViewBuilder.build(
-        matchList,
-        _playersById,
-        defaultDuration: defaultDuration,
-      );
-
+      final fromCache = AppServices.instance.matches.lastLoadFromCache;
       setState(() {
-        history = mapped;
-        _views = views;
+        _applyMatches(matchList, defaultDuration);
+        isLoading = false;
+        errorMessage = null;
+        _showingCachedData = fromCache;
       });
     } catch (e) {
       debugPrint('Error loading history: $e');
-      setState(() {
-        errorMessage = 'Não foi possível carregar o histórico. Verifique sua conexão.';
-      });
-    } finally {
-      if (mounted) setState(() => isLoading = false);
+      if (generation != _loadGeneration || !mounted) return;
+      if (hasCache) {
+        setState(() {
+          isLoading = false;
+          errorMessage = null;
+          _showingCachedData = true;
+        });
+      } else {
+        setState(() {
+          isLoading = false;
+          _showingCachedData = false;
+          errorMessage =
+              'Não foi possível carregar o histórico. Verifique sua conexão.';
+        });
+      }
     }
   }
 
@@ -308,9 +387,43 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 ),
               ),
             )
-          : history.isEmpty
-          ? const Center(child: Text("Sem partidas.", style: TextStyle(color: Colors.white38)))
-          : _buildList(),
+          : Column(
+              children: [
+                if (_showingCachedData) _buildOfflineNotice(),
+                Expanded(
+                  child: history.isEmpty
+                      ? const Center(
+                          child: Text(
+                            "Sem partidas.",
+                            style: TextStyle(color: Colors.white38),
+                          ),
+                        )
+                      : _buildList(),
+                ),
+              ],
+            ),
+    );
+  }
+
+  Widget _buildOfflineNotice() {
+    return Container(
+      width: double.infinity,
+      color: AppColors.headerBlue.withValues(alpha: 0.7),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: const Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.cloud_off, color: Colors.white54, size: 14),
+          SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              'Sem conexão. Mostrando dados salvos.',
+              style: TextStyle(color: Colors.white60, fontSize: 12),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
