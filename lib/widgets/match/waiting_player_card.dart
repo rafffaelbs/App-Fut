@@ -14,6 +14,29 @@ import '../shared/player_name_text.dart';
 /// destaque, carta em densidade M, nome, tempo no banco e alça de arraste.
 /// Quem é o próximo (#1) ganha moldura `accent`.
 class WaitingPlayerCard extends StatelessWidget {
+  /// Limite acima do qual o tempo no banco é ocultado (T1-17), evitando
+  /// exibições como "No banco há 257h16" em peladas retomadas em outro dia.
+  static const Duration maxDisplayBenchDuration = Duration(hours: 12);
+
+  /// Formata o texto de espera no banco respeitando o teto de 12h (T1-17),
+  /// delegando ao [BenchTimeCalculator] durante a pelada normal.
+  static String formatBenchText(
+    WaitingBenchStats stats, {
+    DateTime? now,
+  }) {
+    final current = now ?? DateTime.now();
+    final duration = stats.durationOnBench(current);
+    if (duration != null && duration > maxDisplayBenchDuration) {
+      final games = stats.completedMatchesSinceLastPlayed;
+      final gamesText = games == 1 ? '1 jogo' : '$games jogos';
+      if (!stats.hasPlayed) {
+        return games == 0 ? 'Ainda não jogou' : 'Ainda não jogou · $gamesText';
+      }
+      return games == 0 ? 'Aguardando' : gamesText;
+    }
+    return BenchTimeCalculator.formatDisplay(stats, now: current);
+  }
+
   final Map<String, dynamic> player;
 
   /// Posição na fila, a partir de 1.
@@ -233,7 +256,7 @@ class _WaitingClockState extends State<_WaitingClock> {
   Widget build(BuildContext context) {
     final tokens = context.appTokens;
     return Text(
-      BenchTimeCalculator.formatDisplay(widget.stats, now: DateTime.now()),
+      WaitingPlayerCard.formatBenchText(widget.stats, now: DateTime.now()),
       style: TextStyle(color: tokens.textMuted, fontSize: 12),
     );
   }

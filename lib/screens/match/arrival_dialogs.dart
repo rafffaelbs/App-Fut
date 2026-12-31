@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/team_style.dart';
 import '../../theme/app_theme_tokens.dart';
 import '../../widgets/shared/app_confirm_dialog.dart';
+import '../../widgets/shared/app_sheet_drag_handle.dart';
 
 void showChegadaOptionsSheet({
   required BuildContext context,
@@ -27,89 +28,92 @@ void showChegadaOptionsSheet({
     builder: (ctx) {
       final tokens = ctx.appTokens;
       return Wrap(
-        children: desistiu
-            ? [
-                ListTile(
-                  leading: Icon(Icons.undo, color: tokens.success),
-                  title: Text(
-                    "Reativar (voltou a jogar)",
-                    style: TextStyle(color: tokens.success),
-                  ),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    onReactivate();
-                  },
-                ),
-              ]
-            : [
-                ListTile(
-                  leading: Icon(Icons.shield, color: leftStyle.accent),
-                  title: Text(
-                    "Add ${leftStyle.shortLabel}",
-                    style: TextStyle(color: tokens.textPrimary),
-                  ),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    onAddLeft();
-                  },
-                ),
-                ListTile(
-                  leading: Icon(Icons.shield, color: rightStyle.accent),
-                  title: Text(
-                    "Add ${rightStyle.shortLabel}",
-                    style: TextStyle(color: tokens.textPrimary),
-                  ),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    onAddRight();
-                  },
-                ),
-                if (coringaEnabled && onToggleCoringa != null) ...[
-                  Divider(color: tokens.border),
+        children: [
+          const AppSheetDragHandle(),
+          ...(desistiu
+              ? [
                   ListTile(
-                    leading: Icon(
-                      Icons.auto_awesome,
-                      color: isCoringa
-                          ? tokens.textMuted
-                          : const Color(0xFFD97706),
-                    ),
+                    leading: Icon(Icons.undo, color: tokens.success),
                     title: Text(
-                      isCoringa ? "Desativar coringa" : "Ativar coringa",
+                      "Reativar (voltou a jogar)",
+                      style: TextStyle(color: tokens.success),
+                    ),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      onReactivate();
+                    },
+                  ),
+                ]
+              : [
+                  ListTile(
+                    leading: Icon(Icons.shield, color: leftStyle.accent),
+                    title: Text(
+                      "Add ${leftStyle.shortLabel}",
                       style: TextStyle(color: tokens.textPrimary),
                     ),
                     onTap: () {
                       Navigator.pop(ctx);
-                      onToggleCoringa();
+                      onAddLeft();
                     },
                   ),
-                  if (isCoringa && onToggleCoringaResting != null)
+                  ListTile(
+                    leading: Icon(Icons.shield, color: rightStyle.accent),
+                    title: Text(
+                      "Add ${rightStyle.shortLabel}",
+                      style: TextStyle(color: tokens.textPrimary),
+                    ),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      onAddRight();
+                    },
+                  ),
+                  if (coringaEnabled && onToggleCoringa != null) ...[
+                    Divider(color: tokens.border),
                     ListTile(
                       leading: Icon(
-                        isCoringaResting ? Icons.play_arrow : Icons.hotel,
-                        color: const Color(0xFFEA580C),
+                        Icons.auto_awesome,
+                        color: isCoringa
+                            ? tokens.textMuted
+                            : const Color(0xFFD97706),
                       ),
                       title: Text(
-                        isCoringaResting
-                            ? "Voltar do descanso"
-                            : "Descansar na próxima",
+                        isCoringa ? "Desativar coringa" : "Ativar coringa",
                         style: TextStyle(color: tokens.textPrimary),
                       ),
                       onTap: () {
                         Navigator.pop(ctx);
-                        onToggleCoringaResting();
+                        onToggleCoringa();
                       },
                     ),
-                ],
-                Divider(color: tokens.border),
-                ListTile(
-                  leading: Icon(Icons.exit_to_app, color: tokens.error),
-                  title: Text(
-                    "Desistiu (Remover)",
-                    style: TextStyle(color: tokens.error),
+                    if (isCoringa && onToggleCoringaResting != null)
+                      ListTile(
+                        leading: Icon(
+                          isCoringaResting ? Icons.play_arrow : Icons.hotel,
+                          color: const Color(0xFFEA580C),
+                        ),
+                        title: Text(
+                          isCoringaResting
+                              ? "Voltar do descanso"
+                              : "Descansar na próxima",
+                          style: TextStyle(color: tokens.textPrimary),
+                        ),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          onToggleCoringaResting();
+                        },
+                      ),
+                  ],
+                  Divider(color: tokens.border),
+                  ListTile(
+                    leading: Icon(Icons.exit_to_app, color: tokens.error),
+                    title: Text(
+                      "Desistiu (Remover)",
+                      style: TextStyle(color: tokens.error),
+                    ),
+                    onTap: onGiveUp,
                   ),
-                  onTap: onGiveUp,
-                ),
-              ],
+                ]),
+        ],
       );
     },
   );
@@ -164,8 +168,9 @@ void showSubstitutePlayerSheet({
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              const AppSheetDragHandle(),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                 child: Row(
                   children: [
                     Icon(

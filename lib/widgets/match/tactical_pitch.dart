@@ -176,7 +176,7 @@ class _TacticalPitchState extends State<TacticalPitch> {
     final rows = _rows;
     final effectiveN = _effectiveTeamSize;
     final avail =
-        widget.availableHeight > 0 ? widget.availableHeight - 36 : 0.0;
+        widget.availableHeight > 68 ? widget.availableHeight - 68 : 0.0;
 
     if (widget.isHorizontal) {
       final order = PitchLayout.candidates(effectiveN,
@@ -227,32 +227,86 @@ class _TacticalPitchState extends State<TacticalPitch> {
   Widget _formationPicker() {
     final presets = _presets;
     if (presets.length < 2) return const SizedBox.shrink();
-    return SizedBox(
-      height: 36,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        itemCount: presets.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 6),
-        itemBuilder: (context, i) {
-          final tokens = context.appTokens;
-          final selected = i == _formationIndex;
-          return ChoiceChip(
-            label: Text(formationRowsLabel(presets[i])),
-            labelStyle: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: selected ? tokens.onAccent : tokens.textMuted,
+    final tokens = context.appTokens;
+    final currentLabel = formationRowsLabel(_rows);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 4, 10, 0),
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: PopupMenuButton<int>(
+          tooltip: 'Escolher formação',
+          color: tokens.surface,
+          initialValue: _formationIndex,
+          onSelected: (i) => setState(() => _formationIndex = i),
+          itemBuilder: (context) => [
+            for (int i = 0; i < presets.length; i++)
+              PopupMenuItem<int>(
+                value: i,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 18,
+                      child: i == _formationIndex
+                          ? Icon(Icons.check, size: 16, color: tokens.accentText)
+                          : null,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      formationRowsLabel(presets[i]),
+                      style: TextStyle(
+                        color: tokens.textPrimary,
+                        fontWeight: i == _formationIndex
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: tokens.surface,
+              borderRadius: BorderRadius.circular(tokens.chipRadius),
+              border: Border.all(color: tokens.border),
             ),
-            selected: selected,
-            showCheckmark: false,
-            visualDensity: VisualDensity.compact,
-            selectedColor: tokens.accent,
-            backgroundColor: tokens.surface,
-            side: BorderSide(color: selected ? tokens.accent : tokens.border),
-            onSelected: (_) => setState(() => _formationIndex = i),
-          );
-        },
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Formação: $currentLabel',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: tokens.textPrimary,
+                  ),
+                ),
+                const SizedBox(width: 2),
+                Icon(
+                  Icons.arrow_drop_down,
+                  size: 18,
+                  color: tokens.textMuted,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _teamHeaderBar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Flexible(child: _teamBadge(isRed: true)),
+          const SizedBox(width: 8),
+          Flexible(child: _teamBadge(isRed: false)),
+        ],
       ),
     );
   }
@@ -265,7 +319,11 @@ class _TacticalPitchState extends State<TacticalPitch> {
         final height = _fitHeight(outer.maxWidth - 20);
         return Column(
           mainAxisSize: MainAxisSize.min,
-          children: [if (hasPicker) _formationPicker(), _pitch(height)],
+          children: [
+            if (hasPicker) _formationPicker(),
+            _teamHeaderBar(),
+            _pitch(height),
+          ],
         );
       },
     );
@@ -274,7 +332,7 @@ class _TacticalPitchState extends State<TacticalPitch> {
   Widget _pitch(double height) {
     final tokens = context.appTokens;
     return Container(
-      margin: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+      margin: const EdgeInsets.fromLTRB(10, 2, 10, 8),
       height: height,
       decoration: BoxDecoration(
         color: AppColors.pitchEdge,
@@ -302,8 +360,6 @@ class _TacticalPitchState extends State<TacticalPitch> {
                       ),
                     ),
                   ),
-                  _teamBand(size, isRed: true),
-                  _teamBand(size, isRed: false),
                   ..._cards(size),
                 ],
               ),
@@ -314,14 +370,16 @@ class _TacticalPitchState extends State<TacticalPitch> {
     );
   }
 
-  Widget _teamBand(Size size, {required bool isRed}) {
+  Widget _teamBadge({required bool isRed}) {
     final hidden = _focus == (isRed ? PitchFocus.white : PitchFocus.red);
     final style = TeamStyleManager.instance.bySide(isLeft: isRed);
     final color = style.color;
     final textColor = style.onColor;
     final focused = _focus == (isRed ? PitchFocus.red : PitchFocus.white);
+    final tokens = context.appTokens;
+    final isLight = color.computeLuminance() > 0.8;
 
-    final badge = AnimatedOpacity(
+    return AnimatedOpacity(
       duration: _anim,
       opacity: hidden ? 0.35 : 1,
       child: GestureDetector(
@@ -332,17 +390,22 @@ class _TacticalPitchState extends State<TacticalPitch> {
           decoration: BoxDecoration(
             color: color,
             borderRadius: BorderRadius.circular(12),
+            border: isLight ? Border.all(color: tokens.whiteTeamBorder) : null,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                style.fullLabel.toUpperCase(),
-                style: TextStyle(
-                  color: textColor,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.8,
+              Flexible(
+                child: Text(
+                  style.fullLabel.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: textColor,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.8,
+                  ),
                 ),
               ),
               const SizedBox(width: 4),
@@ -355,25 +418,6 @@ class _TacticalPitchState extends State<TacticalPitch> {
           ),
         ),
       ),
-    );
-
-    if (widget.isHorizontal) {
-      return Positioned(
-        top: 6,
-        left: isRed ? 8 : null,
-        right: isRed ? null : 8,
-        child: badge,
-      );
-    }
-
-    final top = isRed ? size.height * 0.012 : null;
-    final bottom = isRed ? null : size.height * 0.012;
-    return Positioned(
-      top: top,
-      bottom: bottom,
-      left: 0,
-      right: 0,
-      child: Center(child: badge),
     );
   }
 
@@ -628,9 +672,8 @@ class _PitchCardState extends State<_PitchCard> {
           children: [
             Positioned.fill(child: card),
             Positioned(
-              top: widget.density == CardDensity.small ? 0 : 1,
-              left: widget.density == CardDensity.small ? null : 1,
-              right: widget.density == CardDensity.small ? 0 : null,
+              top: widget.isMotm ? 10 : 1,
+              right: 1,
               child: widget.isGk
                   ? Container(
                       padding: const EdgeInsets.symmetric(horizontal: 3),

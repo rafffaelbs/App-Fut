@@ -50,6 +50,7 @@ class NextTeamsTab extends StatelessWidget {
     if (!coringaEnabled || coringaWaiting.isEmpty) {
       return ReorderableListView(
         padding: const EdgeInsets.all(16),
+        header: _buildDragHint(tokens),
         buildDefaultDragHandles: false,
         onReorder: onReorder,
         children: _buildIndividualPlayerCards(tokens),
@@ -96,12 +97,34 @@ class NextTeamsTab extends StatelessWidget {
                 )
               : ReorderableListView(
                   padding: const EdgeInsets.all(16),
+                  header: _buildDragHint(tokens),
                   buildDefaultDragHandles: false,
                   onReorder: onReorder,
                   children: _buildIndividualPlayerCards(tokens),
                 ),
         ),
       ],
+    );
+  }
+
+  Widget _buildDragHint(AppThemeTokens tokens) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        children: [
+          Icon(Icons.drag_indicator, size: 14, color: tokens.textMuted),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              'Segure e arraste para mudar a ordem',
+              style: TextStyle(
+                color: tokens.textMuted,
+                fontSize: 12,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

@@ -57,7 +57,7 @@ class OrderArrivalTab extends StatelessWidget {
     if (sobram > 0) resumoText += " | Restam $sobram";
 
     return ReorderableListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 84),
       header: AppCard(
         margin: const EdgeInsets.only(bottom: 16),
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
