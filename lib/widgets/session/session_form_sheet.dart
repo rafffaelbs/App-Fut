@@ -2,16 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../../constants/app_colors.dart';
 import '../../models/session_model.dart';
+import '../../services/coringa_config_store.dart';
 
 /// Opens the create/edit bottom sheet for a [SessionModel].
 ///
 /// Doesn't touch SharedPreferences -- it only builds/updates the [SessionModel] and hands it
 /// over via [onSubmit]. When [existing] is provided, it edits the session; otherwise,
 /// cria uma nova (mantendo `id`, `status` e demais chaves legadas).
+///
+/// A configuração local de coringa (SH11) é informada por [initialCoringaConfig] e
+/// devolvida por [onCoringaConfigSubmit] antes de [onSubmit] ser chamado.
 Future<void> showSessionFormSheet(
   BuildContext context, {
   SessionModel? existing,
   required ValueChanged<SessionModel> onSubmit,
+  CoringaConfig? initialCoringaConfig,
+  ValueChanged<CoringaConfig>? onCoringaConfigSubmit,
 }) async {
   final bool isEditing = existing != null;
 
@@ -33,6 +39,10 @@ Future<void> showSessionFormSheet(
   );
   bool isDraftMode = isEditing ? existing.draftMode : false;
   String streakAction = isEditing ? existing.streakAction : 'split';
+  bool coringaEnabled = initialCoringaConfig?.enabled ?? false;
+  final TextEditingController coringaMaxController = TextEditingController(
+    text: '${initialCoringaConfig?.maxPerTeam ?? 1}',
+  );
 
   DateTime selectedDate = existing?.dateTime ?? DateTime.now();
   final TextEditingController dateController = TextEditingController(
@@ -56,7 +66,8 @@ Future<void> showSessionFormSheet(
               right: 24,
               top: 24,
             ),
-            child: Column(
+            child: SingleChildScrollView(
+              child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -176,17 +187,32 @@ Future<void> showSessionFormSheet(
                   ),
                   const SizedBox(height: 16),
                 ],
-                const Text(
-                  "Modo de Formação de Times",
-                  style: TextStyle(color: Colors.white54, fontSize: 14),
-                ),
-                const SizedBox(height: 8),
-                _segmentedSelector(
-                  selectedValue: isDraftMode,
+                // SH11: modo draft fica desativado/escondido na UI sem apagar
+                // o código (_segmentedSelector permanece abaixo para uso futuro).
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  activeThumbColor: AppColors.accentBlue,
+                  title: const Text(
+                    "Coringa",
+                    style: TextStyle(color: AppColors.textWhite, fontSize: 15),
+                  ),
+                  subtitle: const Text(
+                    "Fila própria e jogador extra por time",
+                    style: TextStyle(color: Colors.white54, fontSize: 12),
+                  ),
+                  value: coringaEnabled,
                   onChanged: (bool value) {
-                    setModalState(() => isDraftMode = value);
+                    setModalState(() => coringaEnabled = value);
                   },
                 ),
+                if (coringaEnabled) ...[
+                  const SizedBox(height: 8),
+                  _formField(
+                    controller: coringaMaxController,
+                    label: "Máximo de coringas por time",
+                    keyboardType: TextInputType.number,
+                  ),
+                ],
                 const SizedBox(height: 32),
                 SizedBox(
                   width: double.infinity,
@@ -205,6 +231,14 @@ Future<void> showSessionFormSheet(
                         );
                         return;
                       }
+
+                      final int parsedMax =
+                          int.tryParse(coringaMaxController.text.trim()) ?? 1;
+                      final coringaConfig = CoringaConfig(
+                        enabled: coringaEnabled,
+                        maxPerTeam: parsedMax < 1 ? 1 : parsedMax,
+                      );
+                      onCoringaConfigSubmit?.call(coringaConfig);
 
                       onSubmit(_buildSession(
                         existing: existing,
@@ -233,6 +267,7 @@ Future<void> showSessionFormSheet(
                 ),
                 const SizedBox(height: 24),
               ],
+              ),
             ),
           );
         },
@@ -370,6 +405,7 @@ Widget _segmentedButton({
   );
 }
 
+// ignore: unused_element
 Widget _segmentedSelector({
   required bool selectedValue,
   required ValueChanged<bool> onChanged,
