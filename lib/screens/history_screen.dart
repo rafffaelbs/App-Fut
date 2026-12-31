@@ -4,7 +4,9 @@ import 'package:app_do_fut/screens/edit_match_screen.dart';
 import 'package:app_do_fut/theme/app_theme_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:app_do_fut/app/app_services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../services/admin_action_gate.dart';
+import '../services/troca_store.dart';
 import '../models/match_model.dart';
 import '../models/player_model.dart';
 import '../utils/history_match_view.dart';
@@ -62,6 +64,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   final Map<String, String> _idToName = {};
   final Map<String, PlayerModel> _playersById = {};
+  Map<String, List<TrocaRecord>> _trocasByMatch = {};
   List<HistoryMatch> _views = []; // cronológica: Jogo 1 primeiro
   bool _newestFirst = true;
 
@@ -123,7 +126,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
     };
   }
 
-  void _applyMatches(List<MatchModel> matchList, String defaultDuration) {
+  void _applyMatches(
+    List<MatchModel> matchList,
+    String defaultDuration, {
+    SharedPreferences? prefs,
+  }) {
     final List<dynamic> mapped = matchList.map(_toLegacyMatch).toList();
 
     for (final match in mapped) {
@@ -144,6 +151,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
       defaultDuration: defaultDuration,
     );
 
+    if (prefs != null) {
+      _trocasByMatch = TrocaStore.readAllForMatches(
+        prefs,
+        matchList.map((m) => m.id),
+      );
+    }
+
     history = mapped;
     _views = views;
   }
@@ -160,6 +174,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
     String defaultDuration = '08:00';
     bool hasCache = hadExistingData;
+    SharedPreferences? prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+    } catch (_) {}
 
     // 1. Mostra o cache local na hora (sem esperar a rede).
     try {
@@ -188,7 +206,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       if (cachedMatches != null) {
         hasCache = true;
         setState(() {
-          _applyMatches(cachedMatches, defaultDuration);
+          _applyMatches(cachedMatches, defaultDuration, prefs: prefs);
           isLoading = false;
           errorMessage = null;
         });
@@ -233,7 +251,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
       final fromCache = AppServices.instance.matches.lastLoadFromCache;
       setState(() {
-        _applyMatches(matchList, defaultDuration);
+        _applyMatches(matchList, defaultDuration, prefs: prefs);
         isLoading = false;
         errorMessage = null;
         _showingCachedData = fromCache;
@@ -287,6 +305,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       for (final match in history) {
         if (match['id'] != null) {
           await AppServices.instance.matches.deleteMatch(match['id']);
+          await TrocaStore.deleteForMatch(match['id'].toString());
         }
       }
       await _loadHistory();
@@ -460,6 +479,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
               final legacyIndex = history.indexWhere((m) => m['id'] == v.id);
               return HistoryMatchCard(
                 match: v,
+                substitutions: _trocasByMatch[v.id] ?? const [],
+                playersById: _playersById,
                 showAdminActions: _canAdminister,
                 onEdit: () => _promptPasswordForEdit(v),
                 onLongPress: !_canAdminister || legacyIndex < 0

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/team_style.dart';
+import '../../services/troca_store.dart';
 import '../../theme/app_theme_tokens.dart';
 import '../shared/app_segmented_tabs.dart';
 import 'match_events_panel.dart';
@@ -121,6 +122,7 @@ class MatchTab extends StatelessWidget {
   final bool pitchUseChips;
   final bool pitchHorizontal;
   final List<Map<String, dynamic>> matchEvents;
+  final List<TrocaRecord> substitutions;
   final ValueNotifier<String?> highlightedPlayerId;
   final TeamStyle leftStyle;
   final TeamStyle rightStyle;
@@ -147,6 +149,7 @@ class MatchTab extends StatelessWidget {
     required this.pitchUseChips,
     required this.pitchHorizontal,
     required this.matchEvents,
+    this.substitutions = const [],
     required this.highlightedPlayerId,
     required this.leftStyle,
     required this.rightStyle,
@@ -352,6 +355,7 @@ class MatchTab extends StatelessWidget {
           Positioned.fill(
             child: MatchEventsPanel(
               events: matchEvents,
+              substitutions: substitutions,
               onEventTap: onEventTap,
             ),
           ),
