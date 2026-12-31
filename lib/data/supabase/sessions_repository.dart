@@ -361,4 +361,27 @@ class SupabaseSessionsRepository implements SessionsRepository {
         .maybeSingle();
     return response != null ? Map<String, dynamic>.from(response) : null;
   }
+
+  @override
+  Future<void> updateLiveExtras(
+    String sessionId,
+    Map<String, dynamic> liveExtras,
+  ) async {
+    await _client
+        .from('sessions')
+        .update({'live_extras': liveExtras})
+        .eq('id', sessionId);
+  }
+
+  @override
+  Future<Map<String, dynamic>?> getLiveExtras(String sessionId) async {
+    final response = await _client
+        .from('sessions')
+        .select('live_extras')
+        .eq('id', sessionId)
+        .maybeSingle();
+    if (response == null) return null;
+    final raw = response['live_extras'];
+    return raw is Map ? Map<String, dynamic>.from(raw) : null;
+  }
 }

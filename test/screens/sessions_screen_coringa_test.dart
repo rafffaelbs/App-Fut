@@ -53,6 +53,15 @@ class _RecordingSessionsRepository implements SessionsRepository {
   Future<Map<String, dynamic>?> getRuntimeState(String sessionId) async => null;
 
   @override
+  Future<void> updateLiveExtras(
+    String sessionId,
+    Map<String, dynamic> liveExtras,
+  ) async {}
+
+  @override
+  Future<Map<String, dynamic>?> getLiveExtras(String sessionId) async => null;
+
+  @override
   Future<void> updateRuntimeState(
     String sessionId, {
     bool? isRunning,

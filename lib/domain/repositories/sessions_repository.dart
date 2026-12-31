@@ -31,4 +31,15 @@ abstract class SessionsRepository {
   Future<void> deleteSession(String sessionId);
 
   Future<Map<String, dynamic>?> getRuntimeState(String sessionId);
+
+  /// Grava o estado extra da pelada em andamento (`sessions.live_extras`)
+  /// em chamada separada de [updateRuntimeState], para que uma coluna ausente
+  /// nunca faça o estado principal falhar.
+  Future<void> updateLiveExtras(
+    String sessionId,
+    Map<String, dynamic> liveExtras,
+  );
+
+  /// Lê `sessions.live_extras` em consulta separada de [getRuntimeState].
+  Future<Map<String, dynamic>?> getLiveExtras(String sessionId);
 }

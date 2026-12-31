@@ -5,6 +5,7 @@ import 'app/app_services.dart';
 import 'data/supabase/readonly/readonly_services.dart';
 import 'data/supabase/readonly/snapshot_source.dart';
 import 'data/supabase/readonly/token_groups_repository.dart';
+import 'data/supabase/readonly/token_live_queue_service.dart';
 import 'data/supabase/readonly/token_matches_repository.dart';
 import 'data/supabase/readonly/token_membership_repository.dart';
 import 'data/supabase/readonly/token_players_repository.dart';
@@ -159,6 +160,10 @@ Future<BootstrapWebResult> bootstrapWeb({
       matchHistory: const EmptyMatchHistoryStore(),
       customBadges: const EmptyCustomBadgesRepository(),
       diagnostics: null,
+      liveQueue: TokenLiveQueueService(
+        client: source.client,
+        token: source.token,
+      ),
     );
 
     return BootstrapWebResult.success(

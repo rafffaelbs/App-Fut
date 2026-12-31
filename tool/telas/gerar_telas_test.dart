@@ -635,6 +635,13 @@ class _FakeSessionsRepo implements SessionsRepository {
   }) async {}
   @override
   Future<void> deleteSession(String sessionId) async {}
+  @override
+  Future<void> updateLiveExtras(
+    String sessionId,
+    Map<String, dynamic> liveExtras,
+  ) async {}
+  @override
+  Future<Map<String, dynamic>?> getLiveExtras(String sessionId) async => null;
 }
 
 class _FakePlayersRepo implements PlayersRepository {

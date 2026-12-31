@@ -15,26 +15,37 @@ Branch de trabalho: `feat/pacote-final`.
 - **1C (`@design`, merge `abc5a5e`):** `supabase/migrations/002_trocas_coringas_fila.sql` copiado (script já rodado pelo Enzo em produção em 31/12/2026).
 
 ### Onda 3 — Ajustes visuais e configurações aprovados (49 códigos)
-- **`@base` (merge `dbc7fd0`):** `COM-01`, `COM-03`, `COM-04`, `COM-05` (só cantos no Várzea), `COM-06`, `ES-01`, `ES-03`, `ES-04`.
-- **`@w1`:** `COM-02` (aba Chegada), `COM-06`, `T1-12`, `T1-13` (`shortLabel`), `T1-14`, `T1-16`, `T1-17`, `T1-18`, `T3-07`, `T3-10`, `T3-11`, `T3-13`, `ES-03`.
-- **`@w2`:** `T2-01`, `T2-04`, `COM-03`, `COM-04`, `COM-05` (só cantos no Várzea, sem mudar cor de nota), `T2-07`, `T2-10`, `T2-12`, `T2-14`, `T2-15` (só fazer o nome caber), `T3-01`, `T3-02`, `T3-03`, `T3-06`, `ES-03`.
-- **`@w3`:** `COM-01`, `COM-02`, `COM-03`, `T1-02`, `T1-05` (só o rótulo `+ Nova pelada`), `T1-08`, `T1-09`, `T1-11`, `C1`, `C2`, `T4-02`, `C5`, `C3`, `C4`, `C6`, `T4-04`, `T4-05`, `T4-06`, `T4-08`, `T4-09`, `T4-10`, `T4-11`, `ES-03`.
-- **Comparação visual:** 55 imagens geradas em `docs/design/telas/depois/` (não commitadas) e comparador antes/depois em `docs/design/telas/comparar.html`.
+- **`@base` (`dbc7fd0`), `@w1` (`fe603d2`), `@w2` (`0e5258f`), `@w3` (`14e813b`):** todos os 49 códigos aprovados aplicados, preservando cores com significado e os 4 ajustes do Enzo (`T1-05`, `T1-13`, `COM-05`, `T2-15`).
+- **Comparação visual:** 55 imagens em `docs/design/telas/antes/` e `depois/` (não commitadas) e `docs/design/telas/comparar.html`.
 
-### Acréscimo à Onda 3 — Correções da Onda 1 (`@correcao`, commit separado `a272c79`)
-- **R1 (GRAVE — fila com coringa ligado):** `_applyCoringaEndOfMatch` em `match_screen.dart` agora sempre recalcula `planCoringaEndOfMatch` sobre o `presentPlayers` já atualizado, preservando a ordem da fila normal e `fila_pulado` em "sai um time", "saem os dois" e "dividir" (com prévia "Entra:" coerente).
-- **R2 (cronômetro e goleiro):** `_performOneStepSubstitution` preserva o goleiro titular original (`prevFirstGk*`) em `_currentSubbedOut` após "Trocar goleiro" (A → B) + "Substituir" (B → C), mantendo o jogo de A na escalação gravada e exibindo `A → B → C` no histórico.
-- **R3 (histórico de quem volta):** `buildHistoryLineupRows` em `troca_store.dart` permite reinserir jogador da própria cadeia, exibindo `A → B → A` quando A sai para B e volta no lugar de B.
-- Todos os 3 itens validados com TDD (testes falhando antes da correção e passando depois).
+### Acréscimo à Onda 3 — Correções da Onda 1 (`@correcao`, `a272c79` / `260f9c5`)
+- **R1:** `_applyCoringaEndOfMatch` recalcula sobre `presentPlayers` já atualizado, preservando fila normal e `fila_pulado`.
+- **R2:** "Trocar goleiro" (A → B) + "Substituir" (B → C) mantém o jogo de A e exibe `A → B → C`.
+- **R3:** retorno de jogador no histórico exibe `A → B → A`.
 
-### Validação final (Onda 3 + Correções R1–R3)
-- Isolamento do Supabase: limpo (saída vazia).
-- `flutter analyze`: **0 erros** (apenas 167 infos/warnings pré-existentes no projeto).
-- `flutter test`: **759/759 passando**.
+### Onda 2 — Trocas, coringas e "Fila de agora" na nuvem + Peladex (drift v2)
+1. **Partida finalizada (`matches.extras`):**
+   - `lib/models/match_extras.dart` (`MatchExtras` e `LiveSessionExtras`) e `MatchModel.extras`.
+   - `match_screen.dart` monta `{"v":1,"subs":[...],"coringas":[...]}` (lido antes das regras de fim de partida; sem coringa pendente; omitido se vazio) e envia em `job['match']['extras']`.
+   - `SupabaseMatchesRepository.savePendingMatch` trata `PostgrestException` `PGRST204` citando `extras` reenviando sem `extras` (app não trava nem perde partida se a coluna não existir).
+   - `HistoryScreen` e `HistoryMatchCard` usam `TrocaStore` local com fallback para `match.extraSubstitutions`, e exibem selo `Coringa` na escalação.
+2. **Pelada em andamento (`sessions.live_extras`):**
+   - `SessionsRepository.updateLiveExtras` e `getLiveExtras` separados de `updateRuntimeState` / `getRuntimeState`.
+   - `_syncToCloud` envia `live_extras` em `try/catch` próprio; `_loadMatchState` (recuperação sem estado local) lê em `try/catch` separado e restaura coringas, descanso, pendentes, goleiros e `CoringaConfigStore`, ignorando IDs fora das chegadas.
+3. **"Fila de agora" (somente leitura, app pessoal e site; `null` no Peladex):**
+   - Interface opcional `LiveQueueService` em `AppServices.liveQueue`.
+   - `SupabaseLiveQueueService` (app pessoal) e `TokenLiveQueueService` (site, chama somente a RPC `get_group_live`).
+   - Tela `lib/screens/live_queue_screen.dart` e botão na `SessionsScreen` usando `AppCard`, `AppStateViews`, `RankAvatar` e `context.appTokens` (4 estilos, claro e escuro), com pull-to-refresh e mensagens amigáveis.
+4. **Peladex (SQLite/drift v2):**
+   - Coluna `extras` (TEXT JSON) em `Matches`, `AppDatabase.schemaVersion = 2` com `onUpgrade` (`from < 2 -> addColumn`), `app_database.g.dart` regenerado, leitura/escrita em `LocalMatchesRepository`.
+   - Migração 1 → 2 e importação de backup v1 verificadas por testes.
+5. **Validação:**
+   - Isolamento do Supabase: limpo (saída vazia).
+   - `flutter analyze`: **0 erros** (0 issues nos arquivos novos; 168 infos/warnings pré-existentes no repo).
+   - `flutter test`: **773/773 passando** (+14 novos testes da Onda 2).
 
 ## O que falta
-- **Onda 2 (nuvem): AINDA NÃO FOI FEITA.** Implementar trocas, coringas e "Fila de agora" seguindo `docs/nuvem/PROMPT-2-app.md` (agente único, sem swarm; o script SQL 002 já foi rodado pelo Enzo em produção).
-- **Onda 4 (revisão final):** `security-audit` sobre `git diff main...HEAD`, `validar-projeto`, `flutter clean`, `flutter pub get` e APKs `personal` e `public` com `--split-per-abi` (agente único, sem swarm).
+- **Onda 4 (revisão final):** `security-audit` sobre `git diff main...HEAD` (com atenção à função `get_group_live`), `validar-projeto`, `flutter clean`, `flutter pub get`, APKs `personal` e `public` com `--split-per-abi` (e build web) — agente único, sem swarm.
 
 ## Próxima onda
-- **Onda 2 (nuvem)** — agente único, sem swarm (a Onda 2 ainda não foi executada).
+- **Onda 4 (revisão final)** — agente único, sem swarm.

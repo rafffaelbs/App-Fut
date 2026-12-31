@@ -1,4 +1,6 @@
 import 'package:collection/collection.dart';
+import '../services/troca_store.dart';
+import 'match_extras.dart';
 import 'match_lineup_model.dart';
 import 'match_event_model.dart';
 import 'player_model.dart';
@@ -42,6 +44,9 @@ class MatchModel {
   // Custom or dynamic fields
   final MatchPlayers? customPlayers; // To keep legacy players if lineups are empty
 
+  /// Extras opcionais da partida (`matches.extras`: trocas e coringas).
+  final Map<String, dynamic>? extras;
+
   const MatchModel({
     required this.id,
     required this.sessionId,
@@ -54,7 +59,12 @@ class MatchModel {
     this.lineups = const [],
     this.events = const [],
     this.customPlayers,
+    this.extras,
   });
+
+  MatchExtras get parsedExtras => MatchExtras.fromDynamic(extras);
+  List<TrocaRecord> get extraSubstitutions => parsedExtras.subs;
+  Set<String> get extraCoringaIds => parsedExtras.coringaIds;
 
   // UI Backwards Compatibility Getters
   int get scoreRed => teamAScore;
@@ -136,6 +146,7 @@ class MatchModel {
               : 0),
       lineups: parsedLineups,
       events: parsedEvents,
+      extras: MatchExtras.decodeJsonMap(map['extras']),
     );
   }
 
@@ -147,6 +158,7 @@ class MatchModel {
       'team_a_score': teamAScore,
       'team_b_score': teamBScore,
       if (durationSeconds != null) 'duration_seconds': durationSeconds,
+      if (extras != null && extras!.isNotEmpty) 'extras': extras,
     };
     if (includeId && id.isNotEmpty) {
       data['id'] = id;
@@ -166,6 +178,7 @@ class MatchModel {
     List<MatchLineupModel>? lineups,
     List<MatchEventModel>? events,
     MatchPlayers? customPlayers,
+    Map<String, dynamic>? extras,
   }) {
     return MatchModel(
       id: id ?? this.id,
@@ -179,6 +192,7 @@ class MatchModel {
       lineups: lineups ?? this.lineups,
       events: events ?? this.events,
       customPlayers: customPlayers ?? this.customPlayers,
+      extras: extras ?? this.extras,
     );
   }
 

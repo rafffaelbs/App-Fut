@@ -218,6 +218,7 @@ class Matches extends Table {
   IntColumn get durationSeconds => integer().nullable()();
   IntColumn get scoreRed => integer().withDefault(const Constant(0))();
   IntColumn get scoreWhite => integer().withDefault(const Constant(0))();
+  TextColumn get extras => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};

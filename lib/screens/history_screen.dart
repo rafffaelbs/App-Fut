@@ -151,12 +151,22 @@ class _HistoryScreenState extends State<HistoryScreen> {
       defaultDuration: defaultDuration,
     );
 
-    if (prefs != null) {
-      _trocasByMatch = TrocaStore.readAllForMatches(
-        prefs,
-        matchList.map((m) => m.id),
-      );
+    final mergedTrocas = <String, List<TrocaRecord>>{};
+    final localByMatch = prefs != null
+        ? TrocaStore.readAllForMatches(prefs, matchList.map((m) => m.id))
+        : const <String, List<TrocaRecord>>{};
+    for (final m in matchList) {
+      final local = localByMatch[m.id];
+      if (local != null && local.isNotEmpty) {
+        mergedTrocas[m.id] = local;
+      } else {
+        final fromExtras = m.extraSubstitutions;
+        if (fromExtras.isNotEmpty) {
+          mergedTrocas[m.id] = fromExtras;
+        }
+      }
     }
+    _trocasByMatch = mergedTrocas;
 
     history = mapped;
     _views = views;

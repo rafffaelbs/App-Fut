@@ -102,6 +102,7 @@ class HistoryMatch {
   final List<HistoryPlayer> red;
   final List<HistoryPlayer> white;
   final List<HistoryEvent> events; // em ordem cronológica
+  final Set<String> coringaIds;
 
   const HistoryMatch({
     required this.id,
@@ -113,6 +114,7 @@ class HistoryMatch {
     required this.red,
     required this.white,
     required this.events,
+    this.coringaIds = const {},
   });
 
   /// 'red' | 'white' | null (empate)
@@ -293,6 +295,7 @@ class HistoryViewBuilder {
       red: red,
       white: white,
       events: [for (final o in ordered) o.$2],
+      coringaIds: m.extraCoringaIds,
     );
   }
 

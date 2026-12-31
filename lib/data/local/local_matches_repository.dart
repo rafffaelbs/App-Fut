@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../domain/repositories/matches_repository.dart';
 import '../../models/match_event_model.dart';
+import '../../models/match_extras.dart';
 import '../../models/match_lineup_model.dart';
 import '../../models/match_model.dart';
 import '../../models/player_badge_model.dart';
@@ -174,6 +175,7 @@ class LocalMatchesRepository implements MatchesRepository {
         durationSeconds: row.durationSeconds,
         lineups: lineupsByMatch[row.id] ?? const [],
         events: eventsByMatch[row.id] ?? const [],
+        extras: MatchExtras.decodeJsonMap(row.extras),
       );
     }).toList();
   }
@@ -222,6 +224,13 @@ class LocalMatchesRepository implements MatchesRepository {
     final durationSeconds = _asInt(match['duration_seconds']);
     final scoreRed = _asInt(match['score_red']) ?? 0;
     final scoreWhite = _asInt(match['score_white']) ?? 0;
+    final rawExtras = match['extras'];
+    String? encodedExtras;
+    if (rawExtras is Map && rawExtras.isNotEmpty) {
+      encodedExtras = jsonEncode(rawExtras);
+    } else if (rawExtras is String && rawExtras.trim().isNotEmpty) {
+      encodedExtras = rawExtras.trim();
+    }
 
     await _db.transaction(() async {
       // 1. Upsert da partida (ON CONFLICT DO UPDATE preserva integridade sem disparar CASCADE)
@@ -236,6 +245,9 @@ class LocalMatchesRepository implements MatchesRepository {
                   : const Value.absent(),
               scoreRed: Value(scoreRed),
               scoreWhite: Value(scoreWhite),
+              extras: encodedExtras != null
+                  ? Value(encodedExtras)
+                  : const Value.absent(),
             ),
           );
 

@@ -14,6 +14,7 @@ import 'package:app_do_fut/domain/repositories/session_arrivals_repository.dart'
 import 'package:app_do_fut/domain/repositories/sessions_repository.dart';
 import 'package:app_do_fut/domain/repositories/share_link_repository.dart';
 import 'package:app_do_fut/domain/services/auth_service.dart';
+import 'package:app_do_fut/domain/services/live_queue_service.dart';
 import 'package:app_do_fut/domain/services/match_outbox.dart';
 import 'package:app_do_fut/domain/services/permission_service.dart';
 import 'package:app_do_fut/models/group_member_model.dart';
@@ -345,6 +346,15 @@ class StubSessionsRepository implements SessionsRepository {
 
   @override
   Future<SessionModel> updateSession(SessionModel session) async => session;
+
+  @override
+  Future<void> updateLiveExtras(
+    String sessionId,
+    Map<String, dynamic> liveExtras,
+  ) async {}
+
+  @override
+  Future<Map<String, dynamic>?> getLiveExtras(String sessionId) async => null;
 }
 
 class StubMatchesRepository implements MatchesRepository {
@@ -422,6 +432,7 @@ AppServices setupTestAppServices({
   MatchOutbox? outbox,
   PlayerAccountRepository? playerAccounts,
   ShareLinkRepository? shareLinks,
+  LiveQueueService? liveQueue,
 }) {
   final services = AppServices(
     features: features ?? AppFeatures.personal(),
@@ -440,6 +451,7 @@ AppServices setupTestAppServices({
     matchHistory: StubMatchHistoryStore(),
     customBadges: StubCustomBadgesRepository(),
     shareLinks: shareLinks,
+    liveQueue: liveQueue,
   );
   AppServices.instance = services;
   return services;

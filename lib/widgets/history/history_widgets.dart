@@ -527,9 +527,9 @@ class _HistoryMatchCardState extends State<HistoryMatchCard> {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(child: _lineup(tokens, redRows)),
+            Expanded(child: _lineup(tokens, redRows, m.coringaIds)),
             const SizedBox(width: 12),
-            Expanded(child: _lineup(tokens, whiteRows)),
+            Expanded(child: _lineup(tokens, whiteRows, m.coringaIds)),
           ],
         ),
         const SizedBox(height: 14),
@@ -569,7 +569,11 @@ class _HistoryMatchCardState extends State<HistoryMatchCard> {
         ),
       );
 
-  Widget _lineup(AppThemeTokens tokens, List<HistoryLineupRow> rows) {
+  Widget _lineup(
+    AppThemeTokens tokens,
+    List<HistoryLineupRow> rows,
+    Set<String> coringaIds,
+  ) {
     if (rows.isEmpty) {
       return Text('—', style: TextStyle(color: tokens.textMuted));
     }
@@ -578,6 +582,27 @@ class _HistoryMatchCardState extends State<HistoryMatchCard> {
       color: tokens.textPrimary,
       fontSize: 12,
     );
+    Widget coringaChip() => Container(
+          margin: const EdgeInsets.only(left: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+          decoration: BoxDecoration(
+            color: tokens.warning.withValues(alpha: 0.16),
+            borderRadius: BorderRadius.circular(tokens.chipRadius),
+            border: Border.all(
+              color: tokens.warning.withValues(alpha: 0.5),
+              width: 1,
+            ),
+          ),
+          child: Text(
+            'Coringa',
+            style: TextStyle(
+              fontFamily: tokens.bodyFontFamily,
+              color: tokens.warning,
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        );
     return Column(
       children: [
         for (final row in rows)
@@ -615,16 +640,29 @@ class _HistoryMatchCardState extends State<HistoryMatchCard> {
                                     ),
                                   ),
                                 TextSpan(text: row.chain[i].name),
+                                if (coringaIds.contains(row.chain[i].id))
+                                  WidgetSpan(
+                                    alignment: PlaceholderAlignment.middle,
+                                    child: coringaChip(),
+                                  ),
                               ],
                             ],
                           ),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         )
-                      : Text(
-                          row.starter.name,
-                          overflow: TextOverflow.ellipsis,
-                          style: nameStyle,
+                      : Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                row.starter.name,
+                                overflow: TextOverflow.ellipsis,
+                                style: nameStyle,
+                              ),
+                            ),
+                            if (coringaIds.contains(row.starter.id))
+                              coringaChip(),
+                          ],
                         ),
                 ),
                 if (row.isGoalkeeper)

@@ -14,6 +14,7 @@ import '../domain/repositories/share_link_repository.dart';
 import '../domain/services/auth_service.dart';
 import '../domain/services/backup_service.dart';
 import '../domain/services/diagnostics_service.dart';
+import '../domain/services/live_queue_service.dart';
 import '../domain/services/match_outbox.dart';
 import '../domain/services/permission_service.dart';
 
@@ -39,6 +40,7 @@ class AppServices {
     this.diagnostics,
     this.backup,
     this.shareLinks,
+    this.liveQueue,
   });
 
   static AppServices? _instance;
@@ -75,4 +77,5 @@ class AppServices {
   final DiagnosticsService? diagnostics;
   final BackupService? backup;
   final ShareLinkRepository? shareLinks;
+  final LiveQueueService? liveQueue;
 }

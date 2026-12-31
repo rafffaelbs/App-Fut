@@ -180,4 +180,15 @@ class LocalSessionsRepository implements SessionsRepository {
       'started_at': row.startedAt,
     };
   }
+
+  @override
+  Future<void> updateLiveExtras(
+    String sessionId,
+    Map<String, dynamic> liveExtras,
+  ) async {
+    // Peladex offline não usa live_extras na nuvem.
+  }
+
+  @override
+  Future<Map<String, dynamic>?> getLiveExtras(String sessionId) async => null;
 }

@@ -34,11 +34,11 @@ void main() {
         );
   }
 
-  test('abre com PRAGMA user_version == 1 e PRAGMA foreign_keys == 1', () async {
+  test('abre com PRAGMA user_version == 2 e PRAGMA foreign_keys == 1', () async {
     final userVersionRow = await db.customSelect('PRAGMA user_version').getSingle();
     final foreignKeysRow = await db.customSelect('PRAGMA foreign_keys').getSingle();
 
-    expect(userVersionRow.read<int>('user_version'), 1);
+    expect(userVersionRow.read<int>('user_version'), 2);
     expect(foreignKeysRow.read<int>('foreign_keys'), 1);
   });
 

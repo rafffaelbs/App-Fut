@@ -27,6 +27,7 @@ import 'package:uuid/uuid.dart';
 import 'package:app_do_fut/app/app_services.dart';
 import '../models/session_model.dart';
 import '../models/match_event_model.dart';
+import '../models/match_extras.dart';
 
 import '../widgets/match/match_scoreboard.dart';
 import '../widgets/match/match_finish_confirmation_dialog.dart';
@@ -321,6 +322,35 @@ class _MatchScreenState extends State<MatchScreen>
         startedAt: _lastStartTime,
         status: SessionModel.statusInProgress,
       ).timeout(const Duration(seconds: 10));
+
+      try {
+        final liveExtras = LiveSessionExtras(
+          coringaEnabled: _coringaEnabled,
+          maxPerTeam: _coringaMaxPerTeam,
+          coringas: presentPlayers
+              .where((p) => p[kCoringaField] == true)
+              .map(_pid)
+              .where((id) => id.isNotEmpty)
+              .toList(),
+          resting: presentPlayers
+              .where((p) => p[kCoringaRestingField] == true)
+              .map(_pid)
+              .where((id) => id.isNotEmpty)
+              .toList(),
+          pending: presentPlayers
+              .where((p) => p[kCoringaPendingField] == true)
+              .map(_pid)
+              .where((id) => id.isNotEmpty)
+              .toList(),
+          gkRed: gkRedId,
+          gkWhite: gkWhiteId,
+        );
+        await AppServices.instance.sessions
+            .updateLiveExtras(widget.tournamentId, liveExtras.toJson())
+            .timeout(const Duration(seconds: 10));
+      } catch (e) {
+        debugPrint('Error syncing session live_extras to Supabase: $e');
+      }
     } catch (e) {
       debugPrint('Error syncing session draft to Supabase: $e');
     } finally {
@@ -409,11 +439,71 @@ class _MatchScreenState extends State<MatchScreen>
             debugPrint('Error recovering session runtime state: $e');
           }
 
+          Map<String, dynamic>? recoveredGkRed;
+          Map<String, dynamic>? recoveredGkWhite;
+          try {
+            final liveRaw =
+                await AppServices.instance.sessions.getLiveExtras(id);
+            final liveExtras = LiveSessionExtras.fromDynamic(liveRaw);
+            if (liveExtras != null) {
+              await CoringaConfigStore.save(
+                id,
+                CoringaConfig(
+                  enabled: liveExtras.coringaEnabled,
+                  maxPerTeam: liveExtras.maxPerTeam,
+                ),
+              );
+              final arrivalIds = recoveredPresent.map(_pid).toSet();
+              final coringaSet =
+                  liveExtras.coringas.where(arrivalIds.contains).toSet();
+              final restingSet =
+                  liveExtras.resting.where(arrivalIds.contains).toSet();
+              final pendingSet =
+                  liveExtras.pending.where(arrivalIds.contains).toSet();
+
+              void applyLiveFlags(List<Map<String, dynamic>> list) {
+                for (final p in list) {
+                  final pid = _pid(p);
+                  if (coringaSet.contains(pid)) p[kCoringaField] = true;
+                  if (restingSet.contains(pid)) p[kCoringaRestingField] = true;
+                  if (pendingSet.contains(pid)) p[kCoringaPendingField] = true;
+                }
+              }
+
+              applyLiveFlags(recoveredPresent);
+              applyLiveFlags(recoveredRed);
+              applyLiveFlags(recoveredWhite);
+
+              if (liveExtras.gkRed != null &&
+                  arrivalIds.contains(liveExtras.gkRed)) {
+                recoveredGkRed = Map<String, dynamic>.from(
+                  recoveredPresent.firstWhere(
+                    (p) => _pid(p) == liveExtras.gkRed,
+                  ),
+                );
+              }
+              if (liveExtras.gkWhite != null &&
+                  arrivalIds.contains(liveExtras.gkWhite)) {
+                recoveredGkWhite = Map<String, dynamic>.from(
+                  recoveredPresent.firstWhere(
+                    (p) => _pid(p) == liveExtras.gkWhite,
+                  ),
+                );
+              }
+            }
+          } catch (e) {
+            debugPrint('Error recovering session live_extras: $e');
+          }
+
           await _stateStore.writeRecoveredDraft(
             presentPlayers: recoveredPresent,
             teamRed: recoveredRed,
             teamWhite: recoveredWhite,
             runtimeRaw: raw,
+            activeGkRed: recoveredGkRed,
+            activeGkWhite: recoveredGkWhite,
+            firstGkRed: recoveredGkRed,
+            firstGkWhite: recoveredGkWhite,
           );
         }
       } catch (e) {
@@ -2542,6 +2632,8 @@ class _MatchScreenState extends State<MatchScreen>
     required int durationSnap,
     required DateTime startedAtSnap,
     List<SubbedOutEntry> subbedOutSnap = const [],
+    List<TrocaRecord> trocasSnap = const [],
+    Set<String> coringaIdsSnap = const {},
   }) async {
     final List<Map<String, dynamic>> lineupMaps = buildMatchLineupMaps(
       redPlayers: redSnap,
@@ -2559,6 +2651,10 @@ class _MatchScreenState extends State<MatchScreen>
     );
     final List<Map<String, dynamic>> eventMaps =
         _buildOutboxEventMaps(eventsSnap);
+    final Map<String, dynamic>? extrasMap = MatchExtras.buildMap(
+      subs: trocasSnap,
+      coringaIds: coringaIdsSnap,
+    );
 
     // 1 escrita local rápida e o envio vai pra fila (retry automático).
     await AppServices.instance.outbox.enqueue({
@@ -2571,6 +2667,7 @@ class _MatchScreenState extends State<MatchScreen>
         'score_white': whiteScoreSnap,
         'played_at': startedAtSnap.toIso8601String(),
         'duration_seconds': durationSnap,
+        if (extrasMap != null) 'extras': extrasMap,
       },
       'lineups': lineupMaps,
       'events': eventMaps,
@@ -3018,6 +3115,21 @@ class _MatchScreenState extends State<MatchScreen>
         DateTime.now().subtract(Duration(seconds: totalSecondsElapsed));
     final List<SubbedOutEntry> subbedOutSnap = List.from(_currentSubbedOut);
     final List<TrocaRecord> trocasSnap = List.from(_currentTrocas);
+    // Coringas que estiveram em campo COMO coringa nesta partida (inclui o
+    // trocado, lido ANTES de aplicar regras de fim de partida; coringa
+    // pendente não conta).
+    final Set<String> coringaIdsSnap = _coringaEnabled
+        ? <String>{
+            for (final p in redSnap)
+              if (p[kCoringaField] == true && _pid(p).isNotEmpty) _pid(p),
+            for (final p in whiteSnap)
+              if (p[kCoringaField] == true && _pid(p).isNotEmpty) _pid(p),
+            for (final entry in subbedOutSnap)
+              if (entry.player[kCoringaField] == true &&
+                  entry.playerId.isNotEmpty)
+                entry.playerId,
+          }
+        : const <String>{};
     final String matchId = const Uuid().v4();
     final Map<String, dynamic> matchRecord = _buildLocalMatchRecord(
       matchId: matchId,
@@ -3062,6 +3174,8 @@ class _MatchScreenState extends State<MatchScreen>
       durationSnap: durationSnap,
       startedAtSnap: startedAtSnap,
       subbedOutSnap: subbedOutSnap,
+      trocasSnap: trocasSnap,
+      coringaIdsSnap: coringaIdsSnap,
     );
 
     // Backup local do histórico: em segundo plano.

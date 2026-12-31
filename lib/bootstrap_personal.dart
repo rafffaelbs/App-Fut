@@ -21,6 +21,7 @@ import 'data/supabase/supabase_setup_outbox.dart';
 import 'data/supabase/cached_permission_service.dart';
 import 'data/supabase/supabase_permission_service.dart';
 import 'data/supabase/supabase_share_link_repository.dart';
+import 'data/supabase/supabase_live_queue_service.dart';
 
 /// Inicializa o Supabase e monta o [AppServices] com as implementações Supabase*.
 Future<void> bootstrapPersonal() async {
@@ -80,5 +81,6 @@ Future<void> bootstrapPersonal() async {
     customBadges: customBadges,
     diagnostics: diagnostics,
     shareLinks: shareLinks,
+    liveQueue: SupabaseLiveQueueService(client: client),
   );
 }

@@ -7,9 +7,11 @@ import '../utils/session_grouping.dart';
 import '../widgets/session/session_delete_dialog.dart';
 import '../widgets/session/session_form_sheet.dart';
 import '../widgets/session/session_list_tile.dart';
+import '../widgets/shared/app_card.dart';
 import '../widgets/shared/app_state_views.dart';
 import '../services/admin_action_gate.dart';
 import '../services/coringa_config_store.dart';
+import 'live_queue_screen.dart';
 import 'tournament_dashboard_screen.dart';
 
 class SessionsScreen extends StatefulWidget {
@@ -234,10 +236,86 @@ class _SessionsScreenState extends State<SessionsScreen> {
     );
   }
 
+  Widget _buildLiveQueueBanner(AppThemeTokens tokens) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: AppCard(
+        padding: EdgeInsets.zero,
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(tokens.cardRadius),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(tokens.cardRadius),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => LiveQueueScreen(groupId: widget.groupId),
+                ),
+              );
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: tokens.accentSoft,
+                      borderRadius: BorderRadius.circular(tokens.chipRadius),
+                    ),
+                    child: Icon(
+                      Icons.queue_outlined,
+                      color: tokens.accentText,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Fila de agora',
+                          style: TextStyle(
+                            fontFamily: tokens.bodyFontFamily,
+                            color: tokens.textPrimary,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Ver times em campo e ordem da fila ao vivo',
+                          style: TextStyle(
+                            fontFamily: tokens.bodyFontFamily,
+                            color: tokens.textMuted,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right,
+                    color: tokens.textMuted,
+                    size: 20,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = context.appTokens;
     final groups = groupSessionsByMonth(sessions);
+    final hasLiveQueue = AppServices.instance.liveQueue != null;
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: isLoading && sessions.isEmpty
@@ -249,11 +327,18 @@ class _SessionsScreenState extends State<SessionsScreen> {
               child: sessions.isEmpty
                   ? ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
-                      children: const [_EmptySessions()],
+                      children: [
+                        if (hasLiveQueue) _buildLiveQueueBanner(tokens),
+                        const _EmptySessions(),
+                      ],
                     )
                   : CustomScrollView(
                       physics: const AlwaysScrollableScrollPhysics(),
                       slivers: [
+                        if (hasLiveQueue)
+                          SliverToBoxAdapter(
+                            child: _buildLiveQueueBanner(tokens),
+                          ),
                         for (final group in groups)
                           SliverMainAxisGroup(
                             slivers: [

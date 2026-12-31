@@ -5341,6 +5341,15 @@ class $MatchesTable extends Matches with TableInfo<$MatchesTable, MatchRow> {
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _extrasMeta = const VerificationMeta('extras');
+  @override
+  late final GeneratedColumn<String> extras = GeneratedColumn<String>(
+    'extras',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -5350,6 +5359,7 @@ class $MatchesTable extends Matches with TableInfo<$MatchesTable, MatchRow> {
     durationSeconds,
     scoreRed,
     scoreWhite,
+    extras,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -5413,6 +5423,12 @@ class $MatchesTable extends Matches with TableInfo<$MatchesTable, MatchRow> {
         scoreWhite.isAcceptableOrUnknown(data['score_white']!, _scoreWhiteMeta),
       );
     }
+    if (data.containsKey('extras')) {
+      context.handle(
+        _extrasMeta,
+        extras.isAcceptableOrUnknown(data['extras']!, _extrasMeta),
+      );
+    }
     return context;
   }
 
@@ -5450,6 +5466,10 @@ class $MatchesTable extends Matches with TableInfo<$MatchesTable, MatchRow> {
         DriftSqlType.int,
         data['${effectivePrefix}score_white'],
       )!,
+      extras: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}extras'],
+      ),
     );
   }
 
@@ -5467,6 +5487,7 @@ class MatchRow extends DataClass implements Insertable<MatchRow> {
   final int? durationSeconds;
   final int scoreRed;
   final int scoreWhite;
+  final String? extras;
   const MatchRow({
     required this.id,
     required this.sessionId,
@@ -5475,6 +5496,7 @@ class MatchRow extends DataClass implements Insertable<MatchRow> {
     this.durationSeconds,
     required this.scoreRed,
     required this.scoreWhite,
+    this.extras,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -5488,6 +5510,9 @@ class MatchRow extends DataClass implements Insertable<MatchRow> {
     }
     map['score_red'] = Variable<int>(scoreRed);
     map['score_white'] = Variable<int>(scoreWhite);
+    if (!nullToAbsent || extras != null) {
+      map['extras'] = Variable<String>(extras);
+    }
     return map;
   }
 
@@ -5502,6 +5527,9 @@ class MatchRow extends DataClass implements Insertable<MatchRow> {
           : Value(durationSeconds),
       scoreRed: Value(scoreRed),
       scoreWhite: Value(scoreWhite),
+      extras: extras == null && nullToAbsent
+          ? const Value.absent()
+          : Value(extras),
     );
   }
 
@@ -5518,6 +5546,7 @@ class MatchRow extends DataClass implements Insertable<MatchRow> {
       durationSeconds: serializer.fromJson<int?>(json['durationSeconds']),
       scoreRed: serializer.fromJson<int>(json['scoreRed']),
       scoreWhite: serializer.fromJson<int>(json['scoreWhite']),
+      extras: serializer.fromJson<String?>(json['extras']),
     );
   }
   @override
@@ -5531,6 +5560,7 @@ class MatchRow extends DataClass implements Insertable<MatchRow> {
       'durationSeconds': serializer.toJson<int?>(durationSeconds),
       'scoreRed': serializer.toJson<int>(scoreRed),
       'scoreWhite': serializer.toJson<int>(scoreWhite),
+      'extras': serializer.toJson<String?>(extras),
     };
   }
 
@@ -5542,6 +5572,7 @@ class MatchRow extends DataClass implements Insertable<MatchRow> {
     Value<int?> durationSeconds = const Value.absent(),
     int? scoreRed,
     int? scoreWhite,
+    Value<String?> extras = const Value.absent(),
   }) => MatchRow(
     id: id ?? this.id,
     sessionId: sessionId ?? this.sessionId,
@@ -5552,6 +5583,7 @@ class MatchRow extends DataClass implements Insertable<MatchRow> {
         : this.durationSeconds,
     scoreRed: scoreRed ?? this.scoreRed,
     scoreWhite: scoreWhite ?? this.scoreWhite,
+    extras: extras.present ? extras.value : this.extras,
   );
   MatchRow copyWithCompanion(MatchesCompanion data) {
     return MatchRow(
@@ -5566,6 +5598,7 @@ class MatchRow extends DataClass implements Insertable<MatchRow> {
       scoreWhite: data.scoreWhite.present
           ? data.scoreWhite.value
           : this.scoreWhite,
+      extras: data.extras.present ? data.extras.value : this.extras,
     );
   }
 
@@ -5578,7 +5611,8 @@ class MatchRow extends DataClass implements Insertable<MatchRow> {
           ..write('playedAt: $playedAt, ')
           ..write('durationSeconds: $durationSeconds, ')
           ..write('scoreRed: $scoreRed, ')
-          ..write('scoreWhite: $scoreWhite')
+          ..write('scoreWhite: $scoreWhite, ')
+          ..write('extras: $extras')
           ..write(')'))
         .toString();
   }
@@ -5592,6 +5626,7 @@ class MatchRow extends DataClass implements Insertable<MatchRow> {
     durationSeconds,
     scoreRed,
     scoreWhite,
+    extras,
   );
   @override
   bool operator ==(Object other) =>
@@ -5603,7 +5638,8 @@ class MatchRow extends DataClass implements Insertable<MatchRow> {
           other.playedAt == this.playedAt &&
           other.durationSeconds == this.durationSeconds &&
           other.scoreRed == this.scoreRed &&
-          other.scoreWhite == this.scoreWhite);
+          other.scoreWhite == this.scoreWhite &&
+          other.extras == this.extras);
 }
 
 class MatchesCompanion extends UpdateCompanion<MatchRow> {
@@ -5614,6 +5650,7 @@ class MatchesCompanion extends UpdateCompanion<MatchRow> {
   final Value<int?> durationSeconds;
   final Value<int> scoreRed;
   final Value<int> scoreWhite;
+  final Value<String?> extras;
   final Value<int> rowid;
   const MatchesCompanion({
     this.id = const Value.absent(),
@@ -5623,6 +5660,7 @@ class MatchesCompanion extends UpdateCompanion<MatchRow> {
     this.durationSeconds = const Value.absent(),
     this.scoreRed = const Value.absent(),
     this.scoreWhite = const Value.absent(),
+    this.extras = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   MatchesCompanion.insert({
@@ -5633,6 +5671,7 @@ class MatchesCompanion extends UpdateCompanion<MatchRow> {
     this.durationSeconds = const Value.absent(),
     this.scoreRed = const Value.absent(),
     this.scoreWhite = const Value.absent(),
+    this.extras = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        sessionId = Value(sessionId),
@@ -5646,6 +5685,7 @@ class MatchesCompanion extends UpdateCompanion<MatchRow> {
     Expression<int>? durationSeconds,
     Expression<int>? scoreRed,
     Expression<int>? scoreWhite,
+    Expression<String>? extras,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -5656,6 +5696,7 @@ class MatchesCompanion extends UpdateCompanion<MatchRow> {
       if (durationSeconds != null) 'duration_seconds': durationSeconds,
       if (scoreRed != null) 'score_red': scoreRed,
       if (scoreWhite != null) 'score_white': scoreWhite,
+      if (extras != null) 'extras': extras,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -5668,6 +5709,7 @@ class MatchesCompanion extends UpdateCompanion<MatchRow> {
     Value<int?>? durationSeconds,
     Value<int>? scoreRed,
     Value<int>? scoreWhite,
+    Value<String?>? extras,
     Value<int>? rowid,
   }) {
     return MatchesCompanion(
@@ -5678,6 +5720,7 @@ class MatchesCompanion extends UpdateCompanion<MatchRow> {
       durationSeconds: durationSeconds ?? this.durationSeconds,
       scoreRed: scoreRed ?? this.scoreRed,
       scoreWhite: scoreWhite ?? this.scoreWhite,
+      extras: extras ?? this.extras,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -5706,6 +5749,9 @@ class MatchesCompanion extends UpdateCompanion<MatchRow> {
     if (scoreWhite.present) {
       map['score_white'] = Variable<int>(scoreWhite.value);
     }
+    if (extras.present) {
+      map['extras'] = Variable<String>(extras.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -5722,6 +5768,7 @@ class MatchesCompanion extends UpdateCompanion<MatchRow> {
           ..write('durationSeconds: $durationSeconds, ')
           ..write('scoreRed: $scoreRed, ')
           ..write('scoreWhite: $scoreWhite, ')
+          ..write('extras: $extras, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -11555,6 +11602,7 @@ typedef $$MatchesTableCreateCompanionBuilder =
       Value<int?> durationSeconds,
       Value<int> scoreRed,
       Value<int> scoreWhite,
+      Value<String?> extras,
       Value<int> rowid,
     });
 typedef $$MatchesTableUpdateCompanionBuilder =
@@ -11566,6 +11614,7 @@ typedef $$MatchesTableUpdateCompanionBuilder =
       Value<int?> durationSeconds,
       Value<int> scoreRed,
       Value<int> scoreWhite,
+      Value<String?> extras,
       Value<int> rowid,
     });
 
@@ -11675,6 +11724,11 @@ class $$MatchesTableFilterComposer
 
   ColumnFilters<int> get scoreWhite => $composableBuilder(
     column: $table.scoreWhite,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get extras => $composableBuilder(
+    column: $table.extras,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -11809,6 +11863,11 @@ class $$MatchesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get extras => $composableBuilder(
+    column: $table.extras,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$SessionsTableOrderingComposer get sessionId {
     final $$SessionsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -11883,6 +11942,9 @@ class $$MatchesTableAnnotationComposer
     column: $table.scoreWhite,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get extras =>
+      $composableBuilder(column: $table.extras, builder: (column) => column);
 
   $$SessionsTableAnnotationComposer get sessionId {
     final $$SessionsTableAnnotationComposer composer = $composerBuilder(
@@ -12021,6 +12083,7 @@ class $$MatchesTableTableManager
                 Value<int?> durationSeconds = const Value.absent(),
                 Value<int> scoreRed = const Value.absent(),
                 Value<int> scoreWhite = const Value.absent(),
+                Value<String?> extras = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MatchesCompanion(
                 id: id,
@@ -12030,6 +12093,7 @@ class $$MatchesTableTableManager
                 durationSeconds: durationSeconds,
                 scoreRed: scoreRed,
                 scoreWhite: scoreWhite,
+                extras: extras,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -12041,6 +12105,7 @@ class $$MatchesTableTableManager
                 Value<int?> durationSeconds = const Value.absent(),
                 Value<int> scoreRed = const Value.absent(),
                 Value<int> scoreWhite = const Value.absent(),
+                Value<String?> extras = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MatchesCompanion.insert(
                 id: id,
@@ -12050,6 +12115,7 @@ class $$MatchesTableTableManager
                 durationSeconds: durationSeconds,
                 scoreRed: scoreRed,
                 scoreWhite: scoreWhite,
+                extras: extras,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

@@ -90,4 +90,22 @@ class TokenSessionsRepository implements SessionsRepository {
   Future<void> deleteSession(String sessionId) {
     throw UnsupportedError('Site somente leitura');
   }
+
+  @override
+  Future<void> updateLiveExtras(
+    String sessionId,
+    Map<String, dynamic> liveExtras,
+  ) {
+    throw UnsupportedError('Site somente leitura');
+  }
+
+  @override
+  Future<Map<String, dynamic>?> getLiveExtras(String sessionId) async {
+    final list = _source.sessions;
+    final raw = list.whereType<Map>().firstWhereOrNull(
+          (m) => m['id']?.toString() == sessionId,
+        );
+    final extras = raw?['live_extras'];
+    return extras is Map ? Map<String, dynamic>.from(extras) : null;
+  }
 }

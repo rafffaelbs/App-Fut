@@ -296,6 +296,10 @@ class MatchStateStore {
     required List<Map<String, dynamic>> teamRed,
     required List<Map<String, dynamic>> teamWhite,
     Map<String, dynamic>? runtimeRaw,
+    Map<String, dynamic>? activeGkRed,
+    Map<String, dynamic>? activeGkWhite,
+    Map<String, dynamic>? firstGkRed,
+    Map<String, dynamic>? firstGkWhite,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     final String id = sessionId;
@@ -303,6 +307,19 @@ class MatchStateStore {
     await prefs.setString('present_players_$id', jsonEncode(presentPlayers));
     await prefs.setString('team_red_$id', jsonEncode(teamRed));
     await prefs.setString('team_white_$id', jsonEncode(teamWhite));
+
+    if (activeGkRed != null) {
+      await prefs.setString('active_gk_red_$id', jsonEncode(activeGkRed));
+    }
+    if (activeGkWhite != null) {
+      await prefs.setString('active_gk_white_$id', jsonEncode(activeGkWhite));
+    }
+    if (firstGkRed != null) {
+      await prefs.setString('first_gk_red_$id', jsonEncode(firstGkRed));
+    }
+    if (firstGkWhite != null) {
+      await prefs.setString('first_gk_white_$id', jsonEncode(firstGkWhite));
+    }
 
     if (runtimeRaw != null) {
       await prefs.setInt(

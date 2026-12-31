@@ -324,6 +324,31 @@ class SupabaseMatchesRepository implements MatchesRepository {
             isRetry: isRetry,
           ));
 
+  /// Envia o registro da partida via [upsertMatch]; se o servidor responder
+  /// `PostgrestException` `PGRST204` citando `extras` (script 002 ainda não
+  /// rodado), reenvia imediatamente sem a chave `extras`.
+  static Future<void> upsertMatchWithExtrasFallback(
+    Map<String, dynamic> matchPayload,
+    Future<void> Function(Map<String, dynamic> payload) upsertMatch,
+  ) async {
+    try {
+      await upsertMatch(matchPayload);
+    } on PostgrestException catch (e) {
+      final citesExtras =
+          e.message.toLowerCase().contains('extras') ||
+          (e.details?.toString().toLowerCase().contains('extras') ?? false);
+      if (matchPayload.containsKey('extras') &&
+          e.code == 'PGRST204' &&
+          citesExtras) {
+        final fallback = Map<String, dynamic>.from(matchPayload)
+          ..remove('extras');
+        await upsertMatch(fallback);
+        return;
+      }
+      rethrow;
+    }
+  }
+
   Future<void> _savePendingMatchImpl({
     required String matchId,
     required Map<String, dynamic> match,
@@ -331,7 +356,10 @@ class SupabaseMatchesRepository implements MatchesRepository {
     required List<Map<String, dynamic>> events,
     bool isRetry = false,
   }) async {
-    await _client.from("matches").upsert({...match, "id": matchId});
+    await upsertMatchWithExtrasFallback(
+      <String, dynamic>{...match, "id": matchId},
+      (payload) => _client.from("matches").upsert(payload),
+    );
 
     if (isRetry) {
       await Future.wait([
