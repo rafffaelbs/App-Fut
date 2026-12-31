@@ -5,6 +5,7 @@ import 'bootstrap_web.dart';
 import 'constants/app_colors.dart';
 import 'screens/group_dashboard_screen.dart';
 import 'theme/app_theme.dart';
+import 'theme/app_theme_tokens.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -83,7 +84,7 @@ class _AppWebState extends State<AppWeb> {
       return MaterialApp(
         debugShowCheckedModeBanner: false,
         title: group.name,
-        theme: AppTheme.dark,
+        theme: AppTheme.build(AppThemeSelection.webFixed),
         initialRoute: routeName,
         onGenerateInitialRoutes: (initialRoute) {
           return [
@@ -117,7 +118,7 @@ class _AppWebState extends State<AppWeb> {
       return MaterialApp(
         debugShowCheckedModeBanner: false,
         title: 'Pelada Manager',
-        theme: AppTheme.dark,
+        theme: AppTheme.build(AppThemeSelection.webFixed),
         initialRoute: routeName,
         onGenerateInitialRoutes: (initialRoute) {
           return [
@@ -148,7 +149,7 @@ class _AppWebState extends State<AppWeb> {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Pelada Manager',
-      theme: AppTheme.dark,
+      theme: AppTheme.build(AppThemeSelection.webFixed),
       initialRoute: '/',
       onGenerateInitialRoutes: (initialRoute) {
         return [

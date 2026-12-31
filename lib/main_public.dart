@@ -5,6 +5,9 @@ import 'bootstrap_public.dart';
 import 'models/group_model.dart';
 import 'screens/group_dashboard_screen.dart';
 import 'services/group_bootstrap.dart';
+import 'services/theme_manager.dart';
+import 'theme/app_theme.dart';
+import 'theme/app_theme_tokens.dart';
 import 'theme/neutral_theme.dart';
 
 Future<void> main() async {
@@ -14,6 +17,9 @@ Future<void> main() async {
 /// Ponto de entrada do app público offline ("Peladex").
 Future<void> mainPublic() async {
   await bootstrapPublic();
+  await ThemeManager.instance.init(
+    defaultSelection: AppThemeSelection.publicDefault,
+  );
   runApp(const PeladaRaizApp());
 }
 
@@ -26,13 +32,18 @@ class PeladaRaizApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: NeutralTheme.appName,
-      theme: NeutralTheme.dark,
-      initialRoute: rootRoute,
-      routes: <String, WidgetBuilder>{
-        rootRoute: (_) => const PublicEntryGate(),
+    return ValueListenableBuilder<AppThemeSelection>(
+      valueListenable: ThemeManager.instance.listenable,
+      builder: (context, selection, _) {
+        return MaterialApp(
+          debugShowCheckedModeBanner: false,
+          title: NeutralTheme.appName,
+          theme: AppTheme.build(selection),
+          initialRoute: rootRoute,
+          routes: <String, WidgetBuilder>{
+            rootRoute: (_) => const PublicEntryGate(),
+          },
+        );
       },
     );
   }

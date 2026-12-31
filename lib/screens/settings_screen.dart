@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../constants/app_colors.dart';
+import '../services/theme_manager.dart';
+import '../theme/app_theme_tokens.dart';
 import '../utils/constants.dart';
 import 'package:app_do_fut/app/app_services.dart';
 import '../services/avatar_style_manager.dart';
@@ -90,17 +91,252 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _buildSectionHeader(String title) {
+    final tokens = context.appTokens;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
       child: Text(
         title.toUpperCase(),
-        style: const TextStyle(
-          color: AppColors.accentBlue,
+        style: TextStyle(
+          color: tokens.accentText,
           fontSize: 12,
           fontWeight: FontWeight.bold,
           letterSpacing: 1.1,
         ),
       ),
+    );
+  }
+
+  Widget _buildAppearanceSection() {
+    final tokens = context.appTokens;
+    return ValueListenableBuilder<AppThemeSelection>(
+      valueListenable: ThemeManager.instance.listenable,
+      builder: (context, selection, _) {
+        return Container(
+          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: tokens.surface,
+            borderRadius: BorderRadius.circular(tokens.cardRadius),
+            border: Border.all(
+              color: tokens.border,
+              width: tokens.borderWidth,
+            ),
+            boxShadow: tokens.cardShadow,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: tokens.accentSoft,
+                      borderRadius: BorderRadius.circular(tokens.controlRadius),
+                    ),
+                    child: Icon(
+                      Icons.color_lens_outlined,
+                      color: tokens.accentText,
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Estilo, Cor e Modo',
+                          style: TextStyle(
+                            color: tokens.textPrimary,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 15,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'As alterações valem na hora e ficam salvas neste aparelho.',
+                          style: TextStyle(
+                            color: tokens.textMuted,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Divider(color: tokens.border, height: 1),
+              const SizedBox(height: 12),
+              Text(
+                'Modo',
+                style: TextStyle(
+                  color: tokens.textPrimary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<ThemeMode>(
+                  segments: const [
+                    ButtonSegment(
+                      value: ThemeMode.dark,
+                      label: Text('Escuro'),
+                      icon: Icon(Icons.dark_mode_outlined, size: 16),
+                    ),
+                    ButtonSegment(
+                      value: ThemeMode.light,
+                      label: Text('Claro'),
+                      icon: Icon(Icons.light_mode_outlined, size: 16),
+                    ),
+                  ],
+                  selected: {
+                    selection.isDark ? ThemeMode.dark : ThemeMode.light,
+                  },
+                  onSelectionChanged: (set) {
+                    if (set.isNotEmpty) {
+                      ThemeManager.instance.setMode(set.first);
+                    }
+                  },
+                  style: ButtonStyle(
+                    visualDensity: VisualDensity.compact,
+                    shape: WidgetStateProperty.all(
+                      RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(tokens.controlRadius),
+                      ),
+                    ),
+                    backgroundColor: WidgetStateProperty.resolveWith((states) {
+                      if (states.contains(WidgetState.selected)) {
+                        return tokens.accent;
+                      }
+                      return tokens.surfaceAlt;
+                    }),
+                    foregroundColor: WidgetStateProperty.resolveWith((states) {
+                      if (states.contains(WidgetState.selected)) {
+                        return tokens.onAccent;
+                      }
+                      return tokens.textMuted;
+                    }),
+                    side: WidgetStateProperty.all(
+                      BorderSide(color: tokens.border),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Cor',
+                style: TextStyle(
+                  color: tokens.textPrimary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final c in AppThemeColor.values)
+                    ChoiceChip(
+                      key: ValueKey('theme_color_${c.id}'),
+                      label: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 12,
+                            height: 12,
+                            decoration: BoxDecoration(
+                              color: c.palette.main,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.7),
+                                width: 1,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(c.label, style: const TextStyle(fontSize: 12)),
+                        ],
+                      ),
+                      selected: selection.color == c,
+                      selectedColor: tokens.accentSoft,
+                      backgroundColor: tokens.surfaceAlt,
+                      side: BorderSide(
+                        color: selection.color == c
+                            ? tokens.accent
+                            : tokens.border,
+                        width: selection.color == c ? 1.5 : 1,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(tokens.chipRadius),
+                      ),
+                      labelStyle: TextStyle(
+                        color: selection.color == c
+                            ? tokens.accentText
+                            : tokens.textPrimary,
+                        fontWeight: selection.color == c
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                      onSelected: (_) => ThemeManager.instance.setColor(c),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Estilo',
+                style: TextStyle(
+                  color: tokens.textPrimary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final s in AppStyle.values)
+                    ChoiceChip(
+                      key: ValueKey('theme_style_${s.id}'),
+                      label: Text(s.label, style: const TextStyle(fontSize: 12)),
+                      selected: selection.style == s,
+                      selectedColor: tokens.accentSoft,
+                      backgroundColor: tokens.surfaceAlt,
+                      side: BorderSide(
+                        color: selection.style == s
+                            ? tokens.accent
+                            : tokens.border,
+                        width: selection.style == s ? 1.5 : 1,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(tokens.chipRadius),
+                      ),
+                      labelStyle: TextStyle(
+                        color: selection.style == s
+                            ? tokens.accentText
+                            : tokens.textPrimary,
+                        fontWeight: selection.style == s
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                      onSelected: (_) => ThemeManager.instance.setStyle(s),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                selection.style.description,
+                style: TextStyle(color: tokens.textMuted, fontSize: 12),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -111,12 +347,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     required String subtitle,
     required VoidCallback onTap,
   }) {
+    final tokens = context.appTokens;
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       decoration: BoxDecoration(
-        color: AppColors.headerBlue,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.borderSubtle),
+        color: tokens.surface,
+        borderRadius: BorderRadius.circular(tokens.cardRadius),
+        border: Border.all(color: tokens.border, width: tokens.borderWidth),
+        boxShadow: tokens.cardShadow,
       ),
       child: Material(
         color: Colors.transparent,
@@ -125,23 +363,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
               color: iconColor.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(tokens.controlRadius),
             ),
             child: Icon(icon, color: iconColor, size: 22),
           ),
           title: Text(
             title,
-            style: const TextStyle(
-              color: AppColors.textWhite,
+            style: TextStyle(
+              color: tokens.textPrimary,
               fontWeight: FontWeight.w600,
               fontSize: 15,
             ),
           ),
           subtitle: Text(
             subtitle,
-            style: const TextStyle(color: AppColors.textDim, fontSize: 12),
+            style: TextStyle(color: tokens.textMuted, fontSize: 12),
           ),
-          trailing: const Icon(Icons.chevron_right, color: AppColors.textDim),
+          trailing: Icon(Icons.chevron_right, color: tokens.textMuted),
           onTap: onTap,
         ),
       ),
@@ -155,29 +393,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
     required IconData icon,
     required ValueChanged<bool> onChanged,
   }) {
+    final tokens = context.appTokens;
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       decoration: BoxDecoration(
-        color: AppColors.headerBlue,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.borderSubtle),
+        color: tokens.surface,
+        borderRadius: BorderRadius.circular(tokens.cardRadius),
+        border: Border.all(color: tokens.border, width: tokens.borderWidth),
+        boxShadow: tokens.cardShadow,
       ),
       child: Material(
         color: Colors.transparent,
         child: SwitchListTile(
-          activeThumbColor: AppColors.accentBlue,
-          secondary: Icon(icon, color: AppColors.accentBlue, size: 22),
+          activeThumbColor: tokens.accent,
+          secondary: Icon(icon, color: tokens.accentText, size: 22),
           title: Text(
             title,
-            style: const TextStyle(
-              color: AppColors.textWhite,
+            style: TextStyle(
+              color: tokens.textPrimary,
               fontWeight: FontWeight.w600,
               fontSize: 14,
             ),
           ),
           subtitle: Text(
             subtitle,
-            style: const TextStyle(color: AppColors.textDim, fontSize: 12),
+            style: TextStyle(color: tokens.textMuted, fontSize: 12),
           ),
           value: value,
           onChanged: onChanged,
@@ -191,6 +431,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     AvatarRatingStyle current,
     ValueChanged<AvatarRatingStyle> onChanged,
   ) {
+    final tokens = context.appTokens;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
@@ -198,8 +439,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(
-                color: AppColors.textWhite,
+              style: TextStyle(
+                color: tokens.textPrimary,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
               ),
@@ -227,18 +468,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
             style: ButtonStyle(
               visualDensity: VisualDensity.compact,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              shape: WidgetStateProperty.all(
+                RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(tokens.controlRadius),
+                ),
+              ),
               backgroundColor: WidgetStateProperty.resolveWith((states) {
                 if (states.contains(WidgetState.selected)) {
-                  return AppColors.accentBlue;
+                  return tokens.accent;
                 }
-                return AppColors.deepBlue;
+                return tokens.surfaceAlt;
               }),
               foregroundColor: WidgetStateProperty.resolveWith((states) {
                 if (states.contains(WidgetState.selected)) {
-                  return Colors.white;
+                  return tokens.onAccent;
                 }
-                return AppColors.textDim;
+                return tokens.textMuted;
               }),
+              side: WidgetStateProperty.all(BorderSide(color: tokens.border)),
             ),
           ),
         ],
@@ -247,13 +494,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _buildAvatarStyleSection() {
+    final tokens = context.appTokens;
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.headerBlue,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.borderSubtle),
+        color: tokens.surface,
+        borderRadius: BorderRadius.circular(tokens.cardRadius),
+        border: Border.all(color: tokens.border, width: tokens.borderWidth),
+        boxShadow: tokens.cardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -263,28 +512,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: AppColors.accentBlue.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(8),
+                  color: tokens.accentSoft,
+                  borderRadius: BorderRadius.circular(tokens.controlRadius),
                 ),
-                child: const Icon(Icons.palette_outlined, color: AppColors.accentBlue, size: 22),
+                child: Icon(
+                  Icons.palette_outlined,
+                  color: tokens.accentText,
+                  size: 22,
+                ),
               ),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Destaque de Rating nos Ícones',
                       style: TextStyle(
-                        color: AppColors.textWhite,
+                        color: tokens.textPrimary,
                         fontWeight: FontWeight.w600,
                         fontSize: 15,
                       ),
                     ),
-                    SizedBox(height: 2),
+                    const SizedBox(height: 2),
                     Text(
                       'Escolha se os avatares usam auréola externa, fundo colorido pelo rating ou sem destaque.',
-                      style: TextStyle(color: AppColors.textDim, fontSize: 12),
+                      style: TextStyle(color: tokens.textMuted, fontSize: 12),
                     ),
                   ],
                 ),
@@ -292,7 +545,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
           const SizedBox(height: 14),
-          const Divider(color: AppColors.borderSubtle, height: 1),
+          Divider(color: tokens.border, height: 1),
           const SizedBox(height: 10),
           _buildAvatarStyleSelector(
             'Ranking & Elenco',
@@ -327,9 +580,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             },
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'Atalhos rápidos:',
-            style: TextStyle(color: AppColors.textDim, fontSize: 11, fontWeight: FontWeight.bold),
+            style: TextStyle(
+              color: tokens.textMuted,
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+            ),
           ),
           const SizedBox(height: 6),
           Wrap(
@@ -337,9 +594,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             runSpacing: 6,
             children: [
               ActionChip(
-                label: const Text('Fundo no Ranking, Auréola na Partida', style: TextStyle(fontSize: 11)),
-                backgroundColor: AppColors.deepBlue,
-                side: const BorderSide(color: AppColors.borderSubtle),
+                label: Text(
+                  'Fundo no Ranking, Auréola na Partida',
+                  style: TextStyle(fontSize: 11, color: tokens.textPrimary),
+                ),
+                backgroundColor: tokens.surfaceAlt,
+                side: BorderSide(color: tokens.border),
                 onPressed: () async {
                   await AvatarStyleManager.instance.applyPreset(
                     ranking: AvatarRatingStyle.background,
@@ -356,9 +616,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 },
               ),
               ActionChip(
-                label: const Text('Tudo Fundo', style: TextStyle(fontSize: 11)),
-                backgroundColor: AppColors.deepBlue,
-                side: const BorderSide(color: AppColors.borderSubtle),
+                label: Text(
+                  'Tudo Fundo',
+                  style: TextStyle(fontSize: 11, color: tokens.textPrimary),
+                ),
+                backgroundColor: tokens.surfaceAlt,
+                side: BorderSide(color: tokens.border),
                 onPressed: () async {
                   await AvatarStyleManager.instance.applyPreset(
                     ranking: AvatarRatingStyle.background,
@@ -375,9 +638,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 },
               ),
               ActionChip(
-                label: const Text('Tudo Auréola', style: TextStyle(fontSize: 11)),
-                backgroundColor: AppColors.deepBlue,
-                side: const BorderSide(color: AppColors.borderSubtle),
+                label: Text(
+                  'Tudo Auréola',
+                  style: TextStyle(fontSize: 11, color: tokens.textPrimary),
+                ),
+                backgroundColor: tokens.surfaceAlt,
+                side: BorderSide(color: tokens.border),
                 onPressed: () async {
                   await AvatarStyleManager.instance.applyPreset(
                     ranking: AvatarRatingStyle.halo,
@@ -394,9 +660,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 },
               ),
               ActionChip(
-                label: const Text('Desligar Tudo', style: TextStyle(fontSize: 11)),
-                backgroundColor: AppColors.deepBlue,
-                side: const BorderSide(color: AppColors.borderSubtle),
+                label: Text(
+                  'Desligar Tudo',
+                  style: TextStyle(fontSize: 11, color: tokens.textPrimary),
+                ),
+                backgroundColor: tokens.surfaceAlt,
+                side: BorderSide(color: tokens.border),
                 onPressed: () async {
                   await AvatarStyleManager.instance.applyPreset(
                     ranking: AvatarRatingStyle.off,
@@ -420,15 +689,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _buildAdminSecuritySection() {
+    final tokens = context.appTokens;
     final isDevice = _adminGateMode == AdminGatePrefs.modeDevice;
     final isPassword = _adminGateMode == AdminGatePrefs.modePassword;
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       decoration: BoxDecoration(
-        color: AppColors.headerBlue,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.borderSubtle),
+        color: tokens.surface,
+        borderRadius: BorderRadius.circular(tokens.cardRadius),
+        border: Border.all(color: tokens.border, width: tokens.borderWidth),
+        boxShadow: tokens.cardShadow,
       ),
       child: Material(
         color: Colors.transparent,
@@ -436,142 +707,168 @@ class _SettingsScreenState extends State<SettingsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: AppColors.accentBlue.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(8),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: tokens.accentSoft,
+                      borderRadius: BorderRadius.circular(tokens.controlRadius),
+                    ),
+                    child: Icon(
+                      Icons.shield_outlined,
+                      color: tokens.accentText,
+                      size: 22,
+                    ),
                   ),
-                  child: const Icon(Icons.shield_outlined, color: AppColors.accentBlue, size: 22),
-                ),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Confirmação de Ações',
-                        style: TextStyle(
-                          color: AppColors.textWhite,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 15,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Confirmação de Ações',
+                          style: TextStyle(
+                            color: tokens.textPrimary,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 15,
+                          ),
                         ),
-                      ),
-                      SizedBox(height: 2),
-                      Text(
-                        'Exige confirmação para ações destrutivas (excluir, editar ou limpar dados).',
-                        style: TextStyle(color: AppColors.textDim, fontSize: 12),
-                      ),
-                    ],
+                        const SizedBox(height: 2),
+                        Text(
+                          'Exige confirmação para ações destrutivas (excluir, editar ou limpar dados).',
+                          style: TextStyle(
+                            color: tokens.textMuted,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          const Divider(color: AppColors.borderSubtle, height: 1),
-          ListTile(
-            leading: Icon(
-              isDevice ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-              color: isDevice ? AppColors.accentBlue : Colors.white54,
-            ),
-            title: const Text(
-              'Usar autenticação do aparelho (recomendado)',
-              style: TextStyle(color: AppColors.textWhite, fontSize: 14, fontWeight: FontWeight.w600),
-            ),
-            subtitle: const Text(
-              'Usa a digital, reconhecimento facial ou PIN do celular para autorizar.',
-              style: TextStyle(color: AppColors.textDim, fontSize: 12),
-            ),
-            onTap: () async {
-              if (isDevice) return;
-              final confirmed = await confirmAdminAction(
-                context,
-                motivo: 'mudar para autenticação do aparelho',
-              );
-              if (!confirmed || !mounted) return;
-              await AdminActionGate.instance.setMode(AdminGatePrefs.modeDevice);
-              setState(() => _adminGateMode = AdminGatePrefs.modeDevice);
-            },
-          ),
-          ListTile(
-            leading: Icon(
-              isPassword ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-              color: isPassword ? AppColors.accentBlue : Colors.white54,
-            ),
-            title: const Text(
-              'Usar senha',
-              style: TextStyle(color: AppColors.textWhite, fontSize: 14, fontWeight: FontWeight.w600),
-            ),
-            subtitle: const Text(
-              'Usa uma senha numérica de 4 dígitos ou mais cadastrada no aplicativo.',
-              style: TextStyle(color: AppColors.textDim, fontSize: 12),
-            ),
-            onTap: () async {
-              if (isPassword) return;
-              final confirmed = await confirmAdminAction(
-                context,
-                motivo: 'mudar para autenticação por senha',
-              );
-              if (!confirmed || !mounted) return;
-              if (!_hasAdminPassword) {
-                final created = await showAdminSetPasswordDialog(context);
-                if (created && mounted) {
-                  setState(() {
-                    _adminGateMode = AdminGatePrefs.modePassword;
-                    _hasAdminPassword = true;
-                  });
-                }
-              } else {
-                await AdminActionGate.instance.setMode(AdminGatePrefs.modePassword);
-                if (mounted) setState(() => _adminGateMode = AdminGatePrefs.modePassword);
-              }
-            },
-          ),
-          if (_hasAdminPassword) ...[
-            const Divider(color: AppColors.borderSubtle, height: 1),
+            Divider(color: tokens.border, height: 1),
             ListTile(
-              leading: const Icon(Icons.password, color: AppColors.accentBlue, size: 20),
-              title: const Text(
-                'Trocar senha',
-                style: TextStyle(color: AppColors.textWhite, fontSize: 14, fontWeight: FontWeight.w600),
+              leading: Icon(
+                isDevice
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_unchecked,
+                color: isDevice ? tokens.accent : tokens.textMuted,
               ),
-              subtitle: const Text(
-                'Altera a senha de administrador configurada neste celular.',
-                style: TextStyle(color: AppColors.textDim, fontSize: 12),
+              title: Text(
+                'Usar autenticação do aparelho (recomendado)',
+                style: TextStyle(
+                  color: tokens.textPrimary,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-              trailing: const Icon(Icons.chevron_right, color: AppColors.textDim),
+              subtitle: Text(
+                'Usa a digital, reconhecimento facial ou PIN do celular para autorizar.',
+                style: TextStyle(color: tokens.textMuted, fontSize: 12),
+              ),
               onTap: () async {
+                if (isDevice) return;
                 final confirmed = await confirmAdminAction(
                   context,
-                  motivo: 'trocar a senha de administrador',
+                  motivo: 'mudar para autenticação do aparelho',
                 );
                 if (!confirmed || !mounted) return;
-                final changed = await showAdminSetPasswordDialog(context, isReset: true);
-                if (changed && mounted) {
-                  setState(() => _hasAdminPassword = true);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Senha de administrador alterada com sucesso!')),
-                  );
+                await AdminActionGate.instance.setMode(AdminGatePrefs.modeDevice);
+                setState(() => _adminGateMode = AdminGatePrefs.modeDevice);
+              },
+            ),
+            ListTile(
+              leading: Icon(
+                isPassword
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_unchecked,
+                color: isPassword ? tokens.accent : tokens.textMuted,
+              ),
+              title: Text(
+                'Usar senha',
+                style: TextStyle(
+                  color: tokens.textPrimary,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              subtitle: Text(
+                'Usa uma senha numérica de 4 dígitos ou mais cadastrada no aplicativo.',
+                style: TextStyle(color: tokens.textMuted, fontSize: 12),
+              ),
+              onTap: () async {
+                if (isPassword) return;
+                final confirmed = await confirmAdminAction(
+                  context,
+                  motivo: 'mudar para autenticação por senha',
+                );
+                if (!confirmed || !mounted) return;
+                if (!_hasAdminPassword) {
+                  final created = await showAdminSetPasswordDialog(context);
+                  if (created && mounted) {
+                    setState(() {
+                      _adminGateMode = AdminGatePrefs.modePassword;
+                      _hasAdminPassword = true;
+                    });
+                  }
+                } else {
+                  await AdminActionGate.instance.setMode(AdminGatePrefs.modePassword);
+                  if (mounted) setState(() => _adminGateMode = AdminGatePrefs.modePassword);
                 }
               },
             ),
+            if (_hasAdminPassword) ...[
+              Divider(color: tokens.border, height: 1),
+              ListTile(
+                leading: Icon(Icons.password, color: tokens.accentText, size: 20),
+                title: Text(
+                  'Trocar senha',
+                  style: TextStyle(
+                    color: tokens.textPrimary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                subtitle: Text(
+                  'Altera a senha de administrador configurada neste celular.',
+                  style: TextStyle(color: tokens.textMuted, fontSize: 12),
+                ),
+                trailing: Icon(Icons.chevron_right, color: tokens.textMuted),
+                onTap: () async {
+                  final confirmed = await confirmAdminAction(
+                    context,
+                    motivo: 'trocar a senha de administrador',
+                  );
+                  if (!confirmed || !mounted) return;
+                  final changed = await showAdminSetPasswordDialog(context, isReset: true);
+                  if (changed && mounted) {
+                    setState(() => _hasAdminPassword = true);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Senha de administrador alterada com sucesso!')),
+                    );
+                  }
+                },
+              ),
+            ],
           ],
-        ],
-      ),
+        ),
       ),
     );
   }
 
   void _showSettingsHelpSheet(BuildContext context, {required bool showBackup}) {
+    final tokens = context.appTokens;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.headerBlue,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      backgroundColor: tokens.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(tokens.cardRadius),
+        ),
       ),
       builder: (sheetContext) {
         return SafeArea(
@@ -586,20 +883,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: AppColors.borderSubtle,
+                      color: tokens.border,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                 ),
                 const SizedBox(height: 16),
-                const Row(
+                Row(
                   children: [
-                    Icon(Icons.help_outline, color: AppColors.accentBlue, size: 22),
-                    SizedBox(width: 8),
+                    Icon(Icons.help_outline, color: tokens.accentText, size: 22),
+                    const SizedBox(width: 8),
                     Text(
                       'Resumo das Configurações',
                       style: TextStyle(
-                        color: AppColors.textWhite,
+                        color: tokens.textPrimary,
                         fontSize: 17,
                         fontWeight: FontWeight.bold,
                       ),
@@ -607,9 +904,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Guia rápido das principais opções deste aparelho:',
-                  style: TextStyle(color: AppColors.textDim, fontSize: 13),
+                  style: TextStyle(color: tokens.textMuted, fontSize: 13),
                 ),
                 const SizedBox(height: 16),
                 _buildHelpItem(
@@ -642,8 +939,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   width: double.infinity,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.accentBlue,
-                      foregroundColor: Colors.white,
+                      backgroundColor: tokens.accent,
+                      foregroundColor: tokens.onAccent,
                     ),
                     onPressed: () => Navigator.of(sheetContext).pop(),
                     child: const Text('Entendi'),
@@ -662,18 +959,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
     required String title,
     required String description,
   }) {
+    final tokens = context.appTokens;
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.deepBlue,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.borderSubtle),
+        color: tokens.surfaceAlt,
+        borderRadius: BorderRadius.circular(tokens.controlRadius),
+        border: Border.all(color: tokens.border),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: AppColors.accentBlue, size: 20),
+          Icon(icon, color: tokens.accentText, size: 20),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -681,8 +979,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
-                    color: AppColors.textWhite,
+                  style: TextStyle(
+                    color: tokens.textPrimary,
                     fontWeight: FontWeight.w600,
                     fontSize: 13,
                   ),
@@ -690,8 +988,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 4),
                 Text(
                   description,
-                  style: const TextStyle(
-                    color: AppColors.textDim,
+                  style: TextStyle(
+                    color: tokens.textMuted,
                     fontSize: 12,
                   ),
                 ),
@@ -705,24 +1003,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     final features = AppServices.instance.features;
     final canAdmin = features.canAdminister(widget.isAdmin);
 
     return Scaffold(
-      backgroundColor: AppColors.deepBlue,
+      backgroundColor: tokens.bg,
       appBar: AppBar(
-        backgroundColor: AppColors.headerBlue,
-        iconTheme: const IconThemeData(color: Colors.white),
-        title: const Text(
+        backgroundColor: tokens.headerBg == Colors.transparent
+            ? tokens.surface
+            : tokens.headerBg,
+        iconTheme: IconThemeData(color: tokens.headerText),
+        title: Text(
           'Configurações',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: tokens.displayStyle(
+            fontSize: tokens.style == AppStyle.estadio ? 24 : 20,
+            color: tokens.headerText,
+          ),
         ),
         centerTitle: true,
         elevation: 0,
+        flexibleSpace: tokens.headerGradient != null
+            ? Container(
+                decoration: BoxDecoration(gradient: tokens.headerGradient),
+              )
+            : null,
+        bottom: tokens.headerBorderWidth > 0
+            ? PreferredSize(
+                preferredSize: Size.fromHeight(tokens.headerBorderWidth),
+                child: Container(
+                  height: tokens.headerBorderWidth,
+                  color: tokens.headerBorderColor,
+                ),
+              )
+            : null,
         actions: [
           IconButton(
             key: const ValueKey('settings_help_button'),
-            icon: const Icon(Icons.help_outline, color: Colors.white),
+            icon: Icon(Icons.help_outline, color: tokens.headerText),
             tooltip: 'Ajuda das Configurações',
             onPressed: () => _showSettingsHelpSheet(
               context,
@@ -760,7 +1078,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   if (features.hasAdminDebug)
                     _buildNavigationTile(
                       icon: Icons.terminal,
-                      iconColor: AppColors.highlightGreen,
+                      iconColor: tokens.success,
                       title: 'Admin & Debug Cache',
                       subtitle: 'Ferramentas de diagnóstico, inspeção de cache e testes de conexão.',
                       onTap: () {
@@ -776,7 +1094,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   if (features.hasMembershipManagement)
                     _buildNavigationTile(
                       icon: Icons.admin_panel_settings,
-                      iconColor: AppColors.highlightGreen,
+                      iconColor: tokens.success,
                       title: 'Gerenciar Membros',
                       subtitle: 'Veja os membros do grupo e defina quem é administrador.',
                       onTap: () {
@@ -791,7 +1109,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   _buildNavigationTile(
                     icon: Icons.calendar_month,
-                    iconColor: AppColors.accentBlue,
+                    iconColor: tokens.accentText,
                     title: 'Gerenciar Temporadas',
                     subtitle: 'Crie, encerre e consulte o histórico das temporadas do grupo.',
                     onTap: () {
@@ -806,7 +1124,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   _buildNavigationTile(
                     icon: Icons.sports_soccer,
-                    iconColor: AppColors.highlightGreen,
+                    iconColor: tokens.success,
                     title: 'Formações Táticas Padrão',
                     subtitle: 'Escolha a formação padrão do campo tático para cada tamanho de time (4x4 a 11x11).',
                     onTap: () {
@@ -822,7 +1140,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   if (features.hasMembershipManagement)
                     _buildNavigationTile(
                       icon: Icons.how_to_reg,
-                      iconColor: AppColors.highlightGreen,
+                      iconColor: tokens.success,
                       title: 'Solicitações de Entrada',
                       subtitle: 'Aprove ou recuse pedidos de novos jogadores para entrar no grupo.',
                       onTap: () {
@@ -838,7 +1156,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   if (AppServices.instance.shareLinks != null)
                     _buildNavigationTile(
                       icon: Icons.public,
-                      iconColor: AppColors.accentBlue,
+                      iconColor: tokens.accentText,
                       title: 'Link do site',
                       subtitle:
                           'Gere, copie, gire ou desative o link somente leitura do grupo.',
@@ -856,7 +1174,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       AppServices.instance.backup != null)
                     _buildNavigationTile(
                       icon: Icons.backup_outlined,
-                      iconColor: AppColors.accentBlue,
+                      iconColor: tokens.accentText,
                       title: 'Backup do Banco (.db)',
                       subtitle: 'Exportar ou importar os dados locais do aparelho',
                       onTap: () {
@@ -871,6 +1189,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   _buildSectionHeader('Segurança do Administrador'),
                   _buildAdminSecuritySection(),
                 ],
+
+                _buildSectionHeader('Aparência'),
+                _buildAppearanceSection(),
 
                 _buildSectionHeader('Preferências do Aplicativo'),
                 _buildAvatarStyleSection(),
@@ -951,47 +1272,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return ListenableBuilder(
       listenable: mgr,
       builder: (context, _) {
+        final tokens = context.appTokens;
         final left = mgr.left;
         final right = mgr.right;
         return Container(
           margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: AppColors.headerBlue,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.borderSubtle),
+            color: tokens.surface,
+            borderRadius: BorderRadius.circular(tokens.cardRadius),
+            border: Border.all(color: tokens.border, width: tokens.borderWidth),
+            boxShadow: tokens.cardShadow,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Escolha a cor e o uniforme de cada lado. Vale para a partida, '
                 'o histórico e as estatísticas deste aparelho. Os dados salvos '
                 'não mudam, só como aparecem.',
-                style: TextStyle(color: AppColors.textDim, fontSize: 12),
+                style: TextStyle(color: tokens.textMuted, fontSize: 12),
               ),
               const SizedBox(height: 14),
               _teamStylePreview(left, right),
               if (left.sameLookAs(right)) ...[
                 const SizedBox(height: 10),
                 Row(
-                  children: const [
+                  children: [
                     Icon(Icons.warning_amber_rounded,
-                        color: AppColors.warning, size: 16),
-                    SizedBox(width: 6),
+                        color: tokens.warning, size: 16),
+                    const SizedBox(width: 6),
                     Expanded(
                       child: Text(
                         'Os dois lados estão iguais. Mude um deles para '
                         'conseguir diferenciar.',
                         style:
-                            TextStyle(color: AppColors.warning, fontSize: 12),
+                            TextStyle(color: tokens.warning, fontSize: 12),
                       ),
                     ),
                   ],
                 ),
               ],
               const SizedBox(height: 14),
-              const Divider(color: AppColors.borderSubtle, height: 1),
+              Divider(color: tokens.border, height: 1),
               const SizedBox(height: 12),
               _teamStyleEditor('Lado esquerdo', left, mgr.setLeft),
               const SizedBox(height: 14),
@@ -1006,14 +1329,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     icon: const Icon(Icons.swap_horiz, size: 18),
                     label: const Text('Inverter lados'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.accentBlue,
-                      side: const BorderSide(color: AppColors.accentBlue),
+                      foregroundColor: tokens.accentText,
+                      side: BorderSide(color: tokens.accent),
                     ),
                   ),
                   TextButton(
                     onPressed: mgr.resetToDefault,
-                    child: const Text('Restaurar padrão',
-                        style: TextStyle(color: AppColors.textDim)),
+                    child: Text('Restaurar padrão',
+                        style: TextStyle(color: tokens.textMuted)),
                   ),
                 ],
               ),
@@ -1025,6 +1348,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _teamStylePreview(TeamStyle left, TeamStyle right) {
+    final tokens = context.appTokens;
     Widget side(TeamStyle s, {required bool alignLeft}) {
       final label = Flexible(
         child: Text(
@@ -1032,8 +1356,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           maxLines: 2,
           textAlign: alignLeft ? TextAlign.left : TextAlign.right,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: AppColors.textWhite,
+          style: TextStyle(
+            color: tokens.textPrimary,
             fontSize: 13,
             fontWeight: FontWeight.w600,
           ),
@@ -1054,16 +1378,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: AppColors.deepBlue,
-        borderRadius: BorderRadius.circular(10),
+        color: tokens.surfaceAlt,
+        borderRadius: BorderRadius.circular(tokens.controlRadius),
+        border: Border.all(color: tokens.border),
       ),
       child: Row(
         children: [
           side(left, alignLeft: true),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Text('x',
-                style: TextStyle(color: AppColors.textDim, fontSize: 14)),
+                style: TextStyle(color: tokens.textMuted, fontSize: 14)),
           ),
           side(right, alignLeft: false),
         ],
@@ -1076,13 +1401,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     TeamStyle current,
     Future<void> Function(TeamStyle) onChanged,
   ) {
+    final tokens = context.appTokens;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           title,
-          style: const TextStyle(
-            color: AppColors.textWhite,
+          style: TextStyle(
+            color: tokens.textPrimary,
             fontSize: 13,
             fontWeight: FontWeight.w700,
           ),
@@ -1097,10 +1423,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 key: ValueKey('kit_${title}_${kit.id}'),
                 label: Text(kit.label, style: const TextStyle(fontSize: 12)),
                 selected: current.kit == kit,
-                selectedColor: AppColors.accentBlue,
-                backgroundColor: AppColors.deepBlue,
+                selectedColor: tokens.accent,
+                backgroundColor: tokens.surfaceAlt,
+                side: BorderSide(
+                  color: current.kit == kit ? tokens.accent : tokens.border,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(tokens.chipRadius),
+                ),
                 labelStyle: TextStyle(
-                  color: current.kit == kit ? Colors.white : AppColors.textDim,
+                  color: current.kit == kit ? tokens.onAccent : tokens.textMuted,
                 ),
                 onSelected: (_) => onChanged(TeamStyle(kit, current.teamColor)),
               ),
@@ -1129,9 +1461,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           shape: BoxShape.circle,
                           border: Border.all(
                             color: current.teamColor == c
-                                ? AppColors.accentBlue
-                                : AppColors.whiteTeamBorder
-                                    .withValues(alpha: 0.5),
+                                ? tokens.accent
+                                : tokens.whiteTeamBorder
+                                    .withValues(alpha: 0.7),
                             width: current.teamColor == c ? 3 : 1,
                           ),
                         ),
@@ -1152,11 +1484,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         if (!current.kit.usesColor)
-          const Padding(
-            padding: EdgeInsets.only(top: 4),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
             child: Text(
               'Este uniforme não usa cor.',
-              style: TextStyle(color: AppColors.textDim, fontSize: 11),
+              style: TextStyle(color: tokens.textMuted, fontSize: 11),
             ),
           ),
       ],
@@ -1164,13 +1496,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _buildPitchDisplayFormatCard() {
+    final tokens = context.appTokens;
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.headerBlue,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.borderSubtle),
+        color: tokens.surface,
+        borderRadius: BorderRadius.circular(tokens.cardRadius),
+        border: Border.all(color: tokens.border, width: tokens.borderWidth),
+        boxShadow: tokens.cardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1180,28 +1514,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: AppColors.accentBlue.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(8),
+                  color: tokens.accentSoft,
+                  borderRadius: BorderRadius.circular(tokens.controlRadius),
                 ),
-                child: const Icon(Icons.style_outlined, color: AppColors.accentBlue, size: 22),
+                child: Icon(
+                  Icons.style_outlined,
+                  color: tokens.accentText,
+                  size: 22,
+                ),
               ),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Visualização no Campo Tático',
                       style: TextStyle(
-                        color: AppColors.textWhite,
+                        color: tokens.textPrimary,
                         fontWeight: FontWeight.w600,
                         fontSize: 15,
                       ),
                     ),
-                    SizedBox(height: 2),
+                    const SizedBox(height: 2),
                     Text(
                       'Escolha como os jogadores aparecem no campinho: em chips circulares com foto ou em cards estilo FIFA.',
-                      style: TextStyle(color: AppColors.textDim, fontSize: 12),
+                      style: TextStyle(color: tokens.textMuted, fontSize: 12),
                     ),
                   ],
                 ),
@@ -1236,18 +1574,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
               },
               style: ButtonStyle(
                 visualDensity: VisualDensity.compact,
+                shape: WidgetStateProperty.all(
+                  RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(tokens.controlRadius),
+                  ),
+                ),
                 backgroundColor: WidgetStateProperty.resolveWith((states) {
                   if (states.contains(WidgetState.selected)) {
-                    return AppColors.accentBlue;
+                    return tokens.accent;
                   }
-                  return AppColors.deepBlue;
+                  return tokens.surfaceAlt;
                 }),
                 foregroundColor: WidgetStateProperty.resolveWith((states) {
                   if (states.contains(WidgetState.selected)) {
-                    return Colors.white;
+                    return tokens.onAccent;
                   }
-                  return AppColors.textDim;
+                  return tokens.textMuted;
                 }),
+                side: WidgetStateProperty.all(BorderSide(color: tokens.border)),
               ),
             ),
           ),

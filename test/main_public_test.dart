@@ -14,6 +14,8 @@ import 'package:app_do_fut/screens/manage_badges_screen.dart';
 import 'package:app_do_fut/screens/settings_screen.dart';
 import 'package:app_do_fut/services/dashboard_store.dart';
 import 'package:app_do_fut/services/group_bootstrap.dart';
+import 'package:app_do_fut/services/theme_manager.dart';
+import 'package:app_do_fut/theme/app_theme_tokens.dart';
 import 'package:app_do_fut/theme/neutral_theme.dart';
 
 void main() {
@@ -94,15 +96,21 @@ void main() {
     testWidgets(
       'primeiro uso exibe formulário de grupo/dono, valida, cria grupo e abre dashboard',
       (tester) async {
+        ThemeManager.instance.resetForTest(
+          defaultSelection: AppThemeSelection.publicDefault,
+        );
         await tester.pumpWidget(const PeladaRaizApp());
         await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
         await tester.pump();
         await tester.pump();
 
-        // Verifica título, tema neutro e formulário de boas-vindas
+        // Verifica título, tema do Peladex (Súmula + Verde + Escuro) e formulário de boas-vindas
+        final expectedTokens =
+            AppThemeTokens.fromSelection(AppThemeSelection.publicDefault);
         final materialApp = tester.widget<MaterialApp>(find.byType(MaterialApp));
         expect(materialApp.title, NeutralTheme.appName);
-        expect(materialApp.theme?.scaffoldBackgroundColor, NeutralColors.background);
+        expect(materialApp.theme?.scaffoldBackgroundColor, expectedTokens.bg);
+        expect(materialApp.theme?.colorScheme.primary, expectedTokens.accent);
 
         expect(find.byType(PublicWelcomeScreen), findsOneWidget);
         expect(find.byType(GroupDashboardScreen), findsNothing);

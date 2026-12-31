@@ -14,12 +14,17 @@ import 'package:app_do_fut/domain/services/auth_service.dart';
 import 'package:app_do_fut/domain/services/match_outbox.dart';
 import 'package:app_do_fut/models/group_model.dart';
 import 'package:app_do_fut/services/admin_action_gate.dart';
+import 'package:app_do_fut/services/theme_manager.dart';
+import 'package:app_do_fut/theme/app_theme_tokens.dart';
 
 // Global route observer for tracking navigation
 final RouteObserver routeObserver = RouteObserver();
 
 void main() async {
   await bootstrapPersonal();
+  await ThemeManager.instance.init(
+    defaultSelection: AppThemeSelection.personalDefault,
+  );
   runApp(const MyApp());
 }
 
@@ -28,16 +33,21 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'Pelada Manager',
-      theme: AppTheme.dark,
-      navigatorObservers: [routeObserver],
-      builder: (context, child) {
-        FifaCard.precache(context); // swirl decodificado uma vez
-        return child ?? const SizedBox.shrink();
+    return ValueListenableBuilder<AppThemeSelection>(
+      valueListenable: ThemeManager.instance.listenable,
+      builder: (context, selection, _) {
+        return MaterialApp(
+          debugShowCheckedModeBanner: false,
+          title: 'Pelada Manager',
+          theme: AppTheme.build(selection),
+          navigatorObservers: [routeObserver],
+          builder: (context, child) {
+            FifaCard.precache(context); // swirl decodificado uma vez
+            return child ?? const SizedBox.shrink();
+          },
+          home: const AuthGate(),
+        );
       },
-      home: const AuthGate(),
     );
   }
 }
