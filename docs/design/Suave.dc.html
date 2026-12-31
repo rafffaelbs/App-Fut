@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>C · Suave (arredondado, degradê leve)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
+<style>body{margin:0}button{font:inherit;cursor:pointer}</style>
+</helmet>
+<div style="width:390px;height:900px;display:flex;flex-direction:column;background:{{t.bg}};color:{{t.text}};font-family:'Plus Jakarta Sans',sans-serif;overflow:hidden">
+  <div style="display:flex;gap:6px;align-items:center;padding:6px 10px;background:#111418;height:56px;box-sizing:border-box">
+    <sc-for list="{{modes}}" as="m" hint-placeholder-count="2"><button onClick="{{m.pick}}" style="min-height:44px;padding:0 14px;border-radius:8px;border:1px solid #6b7280;background:{{m.bg}};color:{{m.fg}};font-size:13px">{{m.label}}</button></sc-for>
+    <div style="flex:1"></div>
+    <sc-for list="{{colors}}" as="c" hint-placeholder-count="3"><button onClick="{{c.pick}}" aria-label="{{c.label}}" style="width:44px;height:44px;border-radius:22px;border:{{c.ring}};background:{{c.hex}}"></button></sc-for>
+  </div>
+  <div style="padding:18px 16px 14px;background:{{t.head}};color:{{t.headText}};border-bottom:{{t.headLine}}">
+    <h1 style="margin:0;font-family:'Plus Jakarta Sans',sans-serif;font-size:26px;font-style:normal;text-transform:none;letter-spacing:0">Estatísticas</h1>
+    <div style="font-size:12px;opacity:.85;margin-top:2px">Temporada 2026 · dados de exemplo</div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:12px;padding:12px 14px">
+    <div style="display:flex;gap:4px;padding:4px;background:{{t.card}};border:{{t.border}};border-radius:20px">
+      <button style="flex:1;min-height:40px;border:0;border-radius:20px;background:{{t.fill}};color:{{t.onFill}};font-weight:700;font-size:13px">Individual</button>
+      <button style="flex:1;min-height:40px;border:0;border-radius:20px;background:transparent;color:{{t.muted}};font-weight:600;font-size:13px">Times &amp; Parcerias</button>
+    </div>
+    <div style="display:flex;gap:6px">
+      <button style="min-height:36px;padding:0 12px;border-radius:20px;border:{{t.border}};background:{{t.soft}};color:{{t.accentText}};font-weight:700;font-size:12px">Temporada</button>
+      <button style="min-height:36px;padding:0 12px;border-radius:20px;border:{{t.border}};background:{{t.card}};color:{{t.muted}};font-size:12px">Mês</button>
+      <button style="min-height:36px;padding:0 12px;border-radius:20px;border:{{t.border}};background:{{t.card}};color:{{t.muted}};font-size:12px">Última pelada</button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end">
+      <sc-for list="{{podium}}" as="p" hint-placeholder-count="3">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;height:{{p.h}};box-sizing:border-box;justify-content:flex-end;background:{{p.bg}};border:{{t.border}};border-radius:22px;box-shadow:{{t.shadow}}">
+          <div style="width:40px;height:40px;border-radius:20px;background:{{t.soft}};color:{{t.accentText}};display:flex;align-items:center;justify-content:center;font-weight:700">{{p.ini}}</div>
+          <div style="font-size:12px;font-weight:600;color:{{p.fg}}">{{p.name}}</div>
+          <div style="font-family:'Plus Jakarta Sans',sans-serif;font-size:24px;color:{{p.fg}}">{{p.score}}</div>
+          <div style="font-size:11px;color:{{p.sub}}">{{p.place}}</div>
+        </div>
+      </sc-for>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:{{t.muted}}"><span>Ordenar por</span><button style="min-height:36px;padding:0 12px;border-radius:20px;border:{{t.border}};background:{{t.card}};color:{{t.text}};font-size:12px;font-weight:600">Nota média</button></div>
+    <div style="display:flex;flex-direction:column;gap:8px;background:{{t.list}};border:{{t.listBorder}};border-radius:22px;overflow:hidden">
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="4">
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:{{t.card}};border:{{t.rowBorder}};border-bottom:{{t.border}};border-radius:16px">
+          <div style="width:18px;font-family:'Plus Jakarta Sans',sans-serif;font-size:16px;color:{{t.muted}}">{{r.n}}</div>
+          <div style="flex:1;display:flex;flex-direction:column"><span style="font-size:14px;font-weight:600">{{r.name}}</span><span style="font-size:11px;color:{{t.muted}}">{{r.info}}</span></div>
+          <div style="min-width:42px;text-align:center;padding:4px 6px;border-radius:6px;background:{{r.pill}};color:#fff;font-family:'Plus Jakarta Sans',sans-serif;font-size:15px">{{r.score}}</div>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"modo":{"editor":"enum","options":["claro","escuro"],"default":"claro"},"cor":{"editor":"enum","options":["azul","verde","vermelho"],"default":"azul"},"$preview":{"width":390,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const S = 'C';
+    const mode = this.state?.modo ?? this.props.modo ?? 'claro';
+    const cor = this.state?.cor ?? this.props.cor ?? 'azul';
+    const dark = mode === 'escuro';
+    const C = { azul:['#1d4ed8','#1e3a8a','#93c5fd','#dbeafe','#172554'], verde:['#047857','#064e3b','#6ee7b7','#d1fae5','#052e22'], vermelho:['#be123c','#881337','#fda4af','#ffe4e6','#3f0a1a'] }[cor];
+    const [main, deep, light, pale, ink] = C;
+    const t = dark
+      ? { bg:'#0c1016', card:'#151b24', text:'#f1f5f9', muted:'#9aa8bc', line:'#273142', soft:ink, accentText:light }
+      : { bg:'#f3f5f8', card:'#ffffff', text:'#0f172a', muted:'#475569', line:'#d7dde6', soft:pale, accentText:deep };
+    Object.assign(t, { fill:main, onFill:'#ffffff', border:'1px solid '+t.line, shadow:'none', head:t.card, headText:t.text, headLine:'1px solid '+t.line, list:t.card, listBorder:'1px solid '+t.line, rowBorder:'0' });
+    if (S === 'B') Object.assign(t, { head:'linear-gradient(135deg,'+deep+','+main+')', headText:'#ffffff', headLine:'3px solid '+light, fill:'linear-gradient(90deg,'+main+','+deep+')' });
+    if (S === 'C') Object.assign(t, { bg: dark?'linear-gradient(180deg,'+ink+',#0c1016 45%)':'linear-gradient(180deg,'+pale+',#f8fafc 45%)', head:'transparent', headLine:'0', border:'1px solid '+(dark?'#2b3547':'#e5e9f0'), shadow: dark?'none':'0 6px 18px rgba(15,23,42,.08)', list:'transparent', listBorder:'0' });
+    if (S === 'D') { const k = dark?'#e7e0cf':'#1c1917'; Object.assign(t, { bg:dark?'#171412':'#f6f0e1', card:dark?'#221e1b':'#fffaf0', text:dark?'#f5efe0':'#1c1917', muted:dark?'#c3baa6':'#57534e', head:main, headText:'#ffffff', headLine:'3px solid '+k, border:'2px solid '+k, shadow:'3px 3px 0 '+k, listBorder:'2px solid '+k }); t.list=t.card; }
+    const first = S === 'B' || S === 'D';
+    const mk = (name, ini, score, place, h, top) => ({ name, ini, score, place, h, bg: top && first ? (S==='B'?'linear-gradient(160deg,'+main+','+deep+')':main) : t.card, fg: top && first ? '#ffffff' : t.text, sub: top && first ? '#ffffff' : t.muted });
+    const pill = (v) => v >= 8.5 ? '#1d4ed8' : v >= 7 ? '#15803d' : v >= 6 ? '#a16207' : '#b91c1c';
+    const rows = [['4','Jogador D',7.4,'18 jogos · 9 G · 4 A'],['5','Jogador E',7.0,'21 jogos · 6 G · 7 A'],['6','Jogador F',6.5,'12 jogos · 3 G · 2 A'],['7','Jogador G',5.8,'9 jogos · 1 G · 1 A']].map(([n,name,v,info]) => ({ n, name, info, score:v.toFixed(1), pill:pill(v) }));
+    const sw = { azul:'#1d4ed8', verde:'#047857', vermelho:'#be123c' };
+    return { t, rows,
+      podium: [mk('Jogador B','B','8.1','2º lugar','150px',false), mk('Jogador A','A','8.7','1º lugar','178px',true), mk('Jogador C','C','7.8','3º lugar','138px',false)],
+      modes: ['claro','escuro'].map((m) => ({ label: m === 'claro' ? 'Claro' : 'Escuro', bg: m === mode ? '#ffffff' : '#111418', fg: m === mode ? '#111418' : '#ffffff', pick: () => this.setState({ modo:m }) })),
+      colors: Object.keys(sw).map((k) => ({ label:k, hex:sw[k], ring: k === cor ? '3px solid #ffffff' : '1px solid #6b7280', pick: () => this.setState({ cor:k }) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

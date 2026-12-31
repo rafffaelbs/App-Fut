@@ -1,0 +1,305 @@
+<!doctype html><meta charset="utf-8"><title>Quatro estilos</title><body style="margin:0;display:flex;gap:20px"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;family=Oswald:wght@500;600&amp;display=swap"><div style="width:390px">
+
+<div style="width:390px;height:900px;display:flex;flex-direction:column;background:#0c1016;color:#f1f5f9;font-family:'Inter',sans-serif;overflow:hidden">
+  <div style="display:flex;gap:6px;align-items:center;padding:6px 10px;background:#111418;height:56px;box-sizing:border-box">
+    <button onclick="() =&gt; this.setState({ modo:m })" style="min-height:44px;padding:0 14px;border-radius:8px;border:1px solid #6b7280;background:#111418;color:#ffffff;font-size:13px">Claro</button><button onclick="() =&gt; this.setState({ modo:m })" style="min-height:44px;padding:0 14px;border-radius:8px;border:1px solid #6b7280;background:#ffffff;color:#111418;font-size:13px">Escuro</button>
+    <div style="flex:1"></div>
+    <button onclick="() =&gt; this.setState({ cor:k })" aria-label="azul" style="width:44px;height:44px;border-radius:22px;border:3px solid #ffffff;background:#1d4ed8"></button><button onclick="() =&gt; this.setState({ cor:k })" aria-label="verde" style="width:44px;height:44px;border-radius:22px;border:1px solid #6b7280;background:#047857"></button><button onclick="() =&gt; this.setState({ cor:k })" aria-label="vermelho" style="width:44px;height:44px;border-radius:22px;border:1px solid #6b7280;background:#be123c"></button>
+  </div>
+  <div style="padding:18px 16px 14px;background:#151b24;color:#f1f5f9;border-bottom:1px solid #273142">
+    <h1 style="margin:0;font-family:'Oswald',sans-serif;font-size:22px;font-style:normal;text-transform:none;letter-spacing:0">Estatísticas</h1>
+    <div style="font-size:12px;opacity:.85;margin-top:2px">Temporada 2026 · dados de exemplo</div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:12px;padding:12px 14px">
+    <div style="display:flex;gap:4px;padding:4px;background:#151b24;border:1px solid #273142;border-radius:8px">
+      <button style="flex:1;min-height:40px;border:0;border-radius:8px;background:#1d4ed8;color:#ffffff;font-weight:700;font-size:13px">Individual</button>
+      <button style="flex:1;min-height:40px;border:0;border-radius:8px;background:transparent;color:#9aa8bc;font-weight:600;font-size:13px">Times &amp; Parcerias</button>
+    </div>
+    <div style="display:flex;gap:6px">
+      <button style="min-height:36px;padding:0 12px;border-radius:8px;border:1px solid #273142;background:#172554;color:#93c5fd;font-weight:700;font-size:12px">Temporada</button>
+      <button style="min-height:36px;padding:0 12px;border-radius:8px;border:1px solid #273142;background:#151b24;color:#9aa8bc;font-size:12px">Mês</button>
+      <button style="min-height:36px;padding:0 12px;border-radius:8px;border:1px solid #273142;background:#151b24;color:#9aa8bc;font-size:12px">Última pelada</button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end">
+      
+        <div style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;height:150px;box-sizing:border-box;justify-content:flex-end;background:#151b24;border:1px solid #273142;border-radius:12px;box-shadow:none">
+          <div style="width:40px;height:40px;border-radius:20px;background:#172554;color:#93c5fd;display:flex;align-items:center;justify-content:center;font-weight:700">B</div>
+          <div style="font-size:12px;font-weight:600;color:#f1f5f9">Jogador B</div>
+          <div style="font-family:'Oswald',sans-serif;font-size:24px;color:#f1f5f9">8.1</div>
+          <div style="font-size:11px;color:#9aa8bc">2º lugar</div>
+        </div>
+      
+        <div style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;height:178px;box-sizing:border-box;justify-content:flex-end;background:#151b24;border:1px solid #273142;border-radius:12px;box-shadow:none">
+          <div style="width:40px;height:40px;border-radius:20px;background:#172554;color:#93c5fd;display:flex;align-items:center;justify-content:center;font-weight:700">A</div>
+          <div style="font-size:12px;font-weight:600;color:#f1f5f9">Jogador A</div>
+          <div style="font-family:'Oswald',sans-serif;font-size:24px;color:#f1f5f9">8.7</div>
+          <div style="font-size:11px;color:#9aa8bc">1º lugar</div>
+        </div>
+      
+        <div style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;height:138px;box-sizing:border-box;justify-content:flex-end;background:#151b24;border:1px solid #273142;border-radius:12px;box-shadow:none">
+          <div style="width:40px;height:40px;border-radius:20px;background:#172554;color:#93c5fd;display:flex;align-items:center;justify-content:center;font-weight:700">C</div>
+          <div style="font-size:12px;font-weight:600;color:#f1f5f9">Jogador C</div>
+          <div style="font-family:'Oswald',sans-serif;font-size:24px;color:#f1f5f9">7.8</div>
+          <div style="font-size:11px;color:#9aa8bc">3º lugar</div>
+        </div>
+      
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#9aa8bc"><span>Ordenar por</span><button style="min-height:36px;padding:0 12px;border-radius:8px;border:1px solid #273142;background:#151b24;color:#f1f5f9;font-size:12px;font-weight:600">Nota média</button></div>
+    <div style="display:flex;flex-direction:column;gap:0px;background:#151b24;border:1px solid #273142;border-radius:12px;overflow:hidden">
+      
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:#151b24;border:0;border-bottom:1px solid #273142;border-radius:0px">
+          <div style="width:18px;font-family:'Oswald',sans-serif;font-size:16px;color:#9aa8bc">4</div>
+          <div style="flex:1;display:flex;flex-direction:column"><span style="font-size:14px;font-weight:600">Jogador D</span><span style="font-size:11px;color:#9aa8bc">18 jogos · 9 G · 4 A</span></div>
+          <div style="min-width:42px;text-align:center;padding:4px 6px;border-radius:6px;background:#15803d;color:#fff;font-family:'Oswald',sans-serif;font-size:15px">7.4</div>
+        </div>
+      
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:#151b24;border:0;border-bottom:1px solid #273142;border-radius:0px">
+          <div style="width:18px;font-family:'Oswald',sans-serif;font-size:16px;color:#9aa8bc">5</div>
+          <div style="flex:1;display:flex;flex-direction:column"><span style="font-size:14px;font-weight:600">Jogador E</span><span style="font-size:11px;color:#9aa8bc">21 jogos · 6 G · 7 A</span></div>
+          <div style="min-width:42px;text-align:center;padding:4px 6px;border-radius:6px;background:#15803d;color:#fff;font-family:'Oswald',sans-serif;font-size:15px">7.0</div>
+        </div>
+      
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:#151b24;border:0;border-bottom:1px solid #273142;border-radius:0px">
+          <div style="width:18px;font-family:'Oswald',sans-serif;font-size:16px;color:#9aa8bc">6</div>
+          <div style="flex:1;display:flex;flex-direction:column"><span style="font-size:14px;font-weight:600">Jogador F</span><span style="font-size:11px;color:#9aa8bc">12 jogos · 3 G · 2 A</span></div>
+          <div style="min-width:42px;text-align:center;padding:4px 6px;border-radius:6px;background:#a16207;color:#fff;font-family:'Oswald',sans-serif;font-size:15px">6.5</div>
+        </div>
+      
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:#151b24;border:0;border-bottom:1px solid #273142;border-radius:0px">
+          <div style="width:18px;font-family:'Oswald',sans-serif;font-size:16px;color:#9aa8bc">7</div>
+          <div style="flex:1;display:flex;flex-direction:column"><span style="font-size:14px;font-weight:600">Jogador G</span><span style="font-size:11px;color:#9aa8bc">9 jogos · 1 G · 1 A</span></div>
+          <div style="min-width:42px;text-align:center;padding:4px 6px;border-radius:6px;background:#b91c1c;color:#fff;font-family:'Oswald',sans-serif;font-size:15px">5.8</div>
+        </div>
+      
+    </div>
+  </div>
+</div>
+</div><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&amp;family=Barlow+Condensed:ital,wght@0,700;1,700;1,800&amp;display=swap"><div style="width:390px">
+
+<div style="width:390px;height:900px;display:flex;flex-direction:column;background:#0c1016;color:#f1f5f9;font-family:'Barlow',sans-serif;overflow:hidden">
+  <div style="display:flex;gap:6px;align-items:center;padding:6px 10px;background:#111418;height:56px;box-sizing:border-box">
+    <button onclick="() =&gt; this.setState({ modo:m })" style="min-height:44px;padding:0 14px;border-radius:8px;border:1px solid #6b7280;background:#111418;color:#ffffff;font-size:13px">Claro</button><button onclick="() =&gt; this.setState({ modo:m })" style="min-height:44px;padding:0 14px;border-radius:8px;border:1px solid #6b7280;background:#ffffff;color:#111418;font-size:13px">Escuro</button>
+    <div style="flex:1"></div>
+    <button onclick="() =&gt; this.setState({ cor:k })" aria-label="azul" style="width:44px;height:44px;border-radius:22px;border:1px solid #6b7280;background:#1d4ed8"></button><button onclick="() =&gt; this.setState({ cor:k })" aria-label="verde" style="width:44px;height:44px;border-radius:22px;border:3px solid #ffffff;background:#047857"></button><button onclick="() =&gt; this.setState({ cor:k })" aria-label="vermelho" style="width:44px;height:44px;border-radius:22px;border:1px solid #6b7280;background:#be123c"></button>
+  </div>
+  <div style="padding:18px 16px 14px;background:linear-gradient(135deg,#064e3b,#047857);color:#ffffff;border-bottom:3px solid #6ee7b7">
+    <h1 style="margin:0;font-family:'Barlow Condensed',sans-serif;font-size:34px;font-style:italic;text-transform:uppercase;letter-spacing:0">Estatísticas</h1>
+    <div style="font-size:12px;opacity:.85;margin-top:2px">Temporada 2026 · dados de exemplo</div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:12px;padding:12px 14px">
+    <div style="display:flex;gap:4px;padding:4px;background:#151b24;border:1px solid #273142;border-radius:2px">
+      <button style="flex:1;min-height:40px;border:0;border-radius:2px;background:linear-gradient(90deg,#047857,#064e3b);color:#ffffff;font-weight:700;font-size:13px">Individual</button>
+      <button style="flex:1;min-height:40px;border:0;border-radius:2px;background:transparent;color:#9aa8bc;font-weight:600;font-size:13px">Times &amp; Parcerias</button>
+    </div>
+    <div style="display:flex;gap:6px">
+      <button style="min-height:36px;padding:0 12px;border-radius:2px;border:1px solid #273142;background:#052e22;color:#6ee7b7;font-weight:700;font-size:12px">Temporada</button>
+      <button style="min-height:36px;padding:0 12px;border-radius:2px;border:1px solid #273142;background:#151b24;color:#9aa8bc;font-size:12px">Mês</button>
+      <button style="min-height:36px;padding:0 12px;border-radius:2px;border:1px solid #273142;background:#151b24;color:#9aa8bc;font-size:12px">Última pelada</button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end">
+      
+        <div style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;height:150px;box-sizing:border-box;justify-content:flex-end;background:#151b24;border:1px solid #273142;border-radius:4px;box-shadow:none">
+          <div style="width:40px;height:40px;border-radius:4px;background:#052e22;color:#6ee7b7;display:flex;align-items:center;justify-content:center;font-weight:700">B</div>
+          <div style="font-size:12px;font-weight:600;color:#f1f5f9">Jogador B</div>
+          <div style="font-family:'Barlow Condensed',sans-serif;font-size:24px;color:#f1f5f9">8.1</div>
+          <div style="font-size:11px;color:#9aa8bc">2º lugar</div>
+        </div>
+      
+        <div style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;height:178px;box-sizing:border-box;justify-content:flex-end;background:linear-gradient(160deg,#047857,#064e3b);border:1px solid #273142;border-radius:4px;box-shadow:none">
+          <div style="width:40px;height:40px;border-radius:4px;background:#052e22;color:#6ee7b7;display:flex;align-items:center;justify-content:center;font-weight:700">A</div>
+          <div style="font-size:12px;font-weight:600;color:#ffffff">Jogador A</div>
+          <div style="font-family:'Barlow Condensed',sans-serif;font-size:24px;color:#ffffff">8.7</div>
+          <div style="font-size:11px;color:#ffffff">1º lugar</div>
+        </div>
+      
+        <div style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;height:138px;box-sizing:border-box;justify-content:flex-end;background:#151b24;border:1px solid #273142;border-radius:4px;box-shadow:none">
+          <div style="width:40px;height:40px;border-radius:4px;background:#052e22;color:#6ee7b7;display:flex;align-items:center;justify-content:center;font-weight:700">C</div>
+          <div style="font-size:12px;font-weight:600;color:#f1f5f9">Jogador C</div>
+          <div style="font-family:'Barlow Condensed',sans-serif;font-size:24px;color:#f1f5f9">7.8</div>
+          <div style="font-size:11px;color:#9aa8bc">3º lugar</div>
+        </div>
+      
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#9aa8bc"><span>Ordenar por</span><button style="min-height:36px;padding:0 12px;border-radius:2px;border:1px solid #273142;background:#151b24;color:#f1f5f9;font-size:12px;font-weight:600">Nota média</button></div>
+    <div style="display:flex;flex-direction:column;gap:0px;background:#151b24;border:1px solid #273142;border-radius:4px;overflow:hidden">
+      
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:#151b24;border:0;border-bottom:1px solid #273142;border-radius:0px">
+          <div style="width:18px;font-family:'Barlow Condensed',sans-serif;font-size:16px;color:#9aa8bc">4</div>
+          <div style="flex:1;display:flex;flex-direction:column"><span style="font-size:14px;font-weight:600">Jogador D</span><span style="font-size:11px;color:#9aa8bc">18 jogos · 9 G · 4 A</span></div>
+          <div style="min-width:42px;text-align:center;padding:4px 6px;border-radius:6px;background:#15803d;color:#fff;font-family:'Barlow Condensed',sans-serif;font-size:15px">7.4</div>
+        </div>
+      
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:#151b24;border:0;border-bottom:1px solid #273142;border-radius:0px">
+          <div style="width:18px;font-family:'Barlow Condensed',sans-serif;font-size:16px;color:#9aa8bc">5</div>
+          <div style="flex:1;display:flex;flex-direction:column"><span style="font-size:14px;font-weight:600">Jogador E</span><span style="font-size:11px;color:#9aa8bc">21 jogos · 6 G · 7 A</span></div>
+          <div style="min-width:42px;text-align:center;padding:4px 6px;border-radius:6px;background:#15803d;color:#fff;font-family:'Barlow Condensed',sans-serif;font-size:15px">7.0</div>
+        </div>
+      
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:#151b24;border:0;border-bottom:1px solid #273142;border-radius:0px">
+          <div style="width:18px;font-family:'Barlow Condensed',sans-serif;font-size:16px;color:#9aa8bc">6</div>
+          <div style="flex:1;display:flex;flex-direction:column"><span style="font-size:14px;font-weight:600">Jogador F</span><span style="font-size:11px;color:#9aa8bc">12 jogos · 3 G · 2 A</span></div>
+          <div style="min-width:42px;text-align:center;padding:4px 6px;border-radius:6px;background:#a16207;color:#fff;font-family:'Barlow Condensed',sans-serif;font-size:15px">6.5</div>
+        </div>
+      
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:#151b24;border:0;border-bottom:1px solid #273142;border-radius:0px">
+          <div style="width:18px;font-family:'Barlow Condensed',sans-serif;font-size:16px;color:#9aa8bc">7</div>
+          <div style="flex:1;display:flex;flex-direction:column"><span style="font-size:14px;font-weight:600">Jogador G</span><span style="font-size:11px;color:#9aa8bc">9 jogos · 1 G · 1 A</span></div>
+          <div style="min-width:42px;text-align:center;padding:4px 6px;border-radius:6px;background:#b91c1c;color:#fff;font-family:'Barlow Condensed',sans-serif;font-size:15px">5.8</div>
+        </div>
+      
+    </div>
+  </div>
+</div>
+</div><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&amp;display=swap"><div style="width:390px">
+
+<div style="width:390px;height:900px;display:flex;flex-direction:column;background:linear-gradient(180deg,#dbeafe,#f8fafc 45%);color:#0f172a;font-family:'Plus Jakarta Sans',sans-serif;overflow:hidden">
+  <div style="display:flex;gap:6px;align-items:center;padding:6px 10px;background:#111418;height:56px;box-sizing:border-box">
+    <button onclick="() =&gt; this.setState({ modo:m })" style="min-height:44px;padding:0 14px;border-radius:8px;border:1px solid #6b7280;background:#ffffff;color:#111418;font-size:13px">Claro</button><button onclick="() =&gt; this.setState({ modo:m })" style="min-height:44px;padding:0 14px;border-radius:8px;border:1px solid #6b7280;background:#111418;color:#ffffff;font-size:13px">Escuro</button>
+    <div style="flex:1"></div>
+    <button onclick="() =&gt; this.setState({ cor:k })" aria-label="azul" style="width:44px;height:44px;border-radius:22px;border:3px solid #ffffff;background:#1d4ed8"></button><button onclick="() =&gt; this.setState({ cor:k })" aria-label="verde" style="width:44px;height:44px;border-radius:22px;border:1px solid #6b7280;background:#047857"></button><button onclick="() =&gt; this.setState({ cor:k })" aria-label="vermelho" style="width:44px;height:44px;border-radius:22px;border:1px solid #6b7280;background:#be123c"></button>
+  </div>
+  <div style="padding:18px 16px 14px;background:transparent;color:#0f172a;border-bottom:0">
+    <h1 style="margin:0;font-family:'Plus Jakarta Sans',sans-serif;font-size:26px;font-style:normal;text-transform:none;letter-spacing:0">Estatísticas</h1>
+    <div style="font-size:12px;opacity:.85;margin-top:2px">Temporada 2026 · dados de exemplo</div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:12px;padding:12px 14px">
+    <div style="display:flex;gap:4px;padding:4px;background:#ffffff;border:1px solid #e5e9f0;border-radius:20px">
+      <button style="flex:1;min-height:40px;border:0;border-radius:20px;background:#1d4ed8;color:#ffffff;font-weight:700;font-size:13px">Individual</button>
+      <button style="flex:1;min-height:40px;border:0;border-radius:20px;background:transparent;color:#475569;font-weight:600;font-size:13px">Times &amp; Parcerias</button>
+    </div>
+    <div style="display:flex;gap:6px">
+      <button style="min-height:36px;padding:0 12px;border-radius:20px;border:1px solid #e5e9f0;background:#dbeafe;color:#1e3a8a;font-weight:700;font-size:12px">Temporada</button>
+      <button style="min-height:36px;padding:0 12px;border-radius:20px;border:1px solid #e5e9f0;background:#ffffff;color:#475569;font-size:12px">Mês</button>
+      <button style="min-height:36px;padding:0 12px;border-radius:20px;border:1px solid #e5e9f0;background:#ffffff;color:#475569;font-size:12px">Última pelada</button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end">
+      
+        <div style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;height:150px;box-sizing:border-box;justify-content:flex-end;background:#ffffff;border:1px solid #e5e9f0;border-radius:22px;box-shadow:0 6px 18px rgba(15,23,42,.08)">
+          <div style="width:40px;height:40px;border-radius:20px;background:#dbeafe;color:#1e3a8a;display:flex;align-items:center;justify-content:center;font-weight:700">B</div>
+          <div style="font-size:12px;font-weight:600;color:#0f172a">Jogador B</div>
+          <div style="font-family:'Plus Jakarta Sans',sans-serif;font-size:24px;color:#0f172a">8.1</div>
+          <div style="font-size:11px;color:#475569">2º lugar</div>
+        </div>
+      
+        <div style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;height:178px;box-sizing:border-box;justify-content:flex-end;background:#ffffff;border:1px solid #e5e9f0;border-radius:22px;box-shadow:0 6px 18px rgba(15,23,42,.08)">
+          <div style="width:40px;height:40px;border-radius:20px;background:#dbeafe;color:#1e3a8a;display:flex;align-items:center;justify-content:center;font-weight:700">A</div>
+          <div style="font-size:12px;font-weight:600;color:#0f172a">Jogador A</div>
+          <div style="font-family:'Plus Jakarta Sans',sans-serif;font-size:24px;color:#0f172a">8.7</div>
+          <div style="font-size:11px;color:#475569">1º lugar</div>
+        </div>
+      
+        <div style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;height:138px;box-sizing:border-box;justify-content:flex-end;background:#ffffff;border:1px solid #e5e9f0;border-radius:22px;box-shadow:0 6px 18px rgba(15,23,42,.08)">
+          <div style="width:40px;height:40px;border-radius:20px;background:#dbeafe;color:#1e3a8a;display:flex;align-items:center;justify-content:center;font-weight:700">C</div>
+          <div style="font-size:12px;font-weight:600;color:#0f172a">Jogador C</div>
+          <div style="font-family:'Plus Jakarta Sans',sans-serif;font-size:24px;color:#0f172a">7.8</div>
+          <div style="font-size:11px;color:#475569">3º lugar</div>
+        </div>
+      
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#475569"><span>Ordenar por</span><button style="min-height:36px;padding:0 12px;border-radius:20px;border:1px solid #e5e9f0;background:#ffffff;color:#0f172a;font-size:12px;font-weight:600">Nota média</button></div>
+    <div style="display:flex;flex-direction:column;gap:8px;background:transparent;border:0;border-radius:22px;overflow:hidden">
+      
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:#ffffff;border:0;border-bottom:1px solid #e5e9f0;border-radius:16px">
+          <div style="width:18px;font-family:'Plus Jakarta Sans',sans-serif;font-size:16px;color:#475569">4</div>
+          <div style="flex:1;display:flex;flex-direction:column"><span style="font-size:14px;font-weight:600">Jogador D</span><span style="font-size:11px;color:#475569">18 jogos · 9 G · 4 A</span></div>
+          <div style="min-width:42px;text-align:center;padding:4px 6px;border-radius:6px;background:#15803d;color:#fff;font-family:'Plus Jakarta Sans',sans-serif;font-size:15px">7.4</div>
+        </div>
+      
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:#ffffff;border:0;border-bottom:1px solid #e5e9f0;border-radius:16px">
+          <div style="width:18px;font-family:'Plus Jakarta Sans',sans-serif;font-size:16px;color:#475569">5</div>
+          <div style="flex:1;display:flex;flex-direction:column"><span style="font-size:14px;font-weight:600">Jogador E</span><span style="font-size:11px;color:#475569">21 jogos · 6 G · 7 A</span></div>
+          <div style="min-width:42px;text-align:center;padding:4px 6px;border-radius:6px;background:#15803d;color:#fff;font-family:'Plus Jakarta Sans',sans-serif;font-size:15px">7.0</div>
+        </div>
+      
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:#ffffff;border:0;border-bottom:1px solid #e5e9f0;border-radius:16px">
+          <div style="width:18px;font-family:'Plus Jakarta Sans',sans-serif;font-size:16px;color:#475569">6</div>
+          <div style="flex:1;display:flex;flex-direction:column"><span style="font-size:14px;font-weight:600">Jogador F</span><span style="font-size:11px;color:#475569">12 jogos · 3 G · 2 A</span></div>
+          <div style="min-width:42px;text-align:center;padding:4px 6px;border-radius:6px;background:#a16207;color:#fff;font-family:'Plus Jakarta Sans',sans-serif;font-size:15px">6.5</div>
+        </div>
+      
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:#ffffff;border:0;border-bottom:1px solid #e5e9f0;border-radius:16px">
+          <div style="width:18px;font-family:'Plus Jakarta Sans',sans-serif;font-size:16px;color:#475569">7</div>
+          <div style="flex:1;display:flex;flex-direction:column"><span style="font-size:14px;font-weight:600">Jogador G</span><span style="font-size:11px;color:#475569">9 jogos · 1 G · 1 A</span></div>
+          <div style="min-width:42px;text-align:center;padding:4px 6px;border-radius:6px;background:#b91c1c;color:#fff;font-family:'Plus Jakarta Sans',sans-serif;font-size:15px">5.8</div>
+        </div>
+      
+    </div>
+  </div>
+</div>
+</div><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&amp;family=Archivo+Black&amp;display=swap"><div style="width:390px">
+
+<div style="width:390px;height:900px;display:flex;flex-direction:column;background:#f6f0e1;color:#1c1917;font-family:'Space Grotesk',sans-serif;overflow:hidden">
+  <div style="display:flex;gap:6px;align-items:center;padding:6px 10px;background:#111418;height:56px;box-sizing:border-box">
+    <button onclick="() =&gt; this.setState({ modo:m })" style="min-height:44px;padding:0 14px;border-radius:8px;border:1px solid #6b7280;background:#ffffff;color:#111418;font-size:13px">Claro</button><button onclick="() =&gt; this.setState({ modo:m })" style="min-height:44px;padding:0 14px;border-radius:8px;border:1px solid #6b7280;background:#111418;color:#ffffff;font-size:13px">Escuro</button>
+    <div style="flex:1"></div>
+    <button onclick="() =&gt; this.setState({ cor:k })" aria-label="azul" style="width:44px;height:44px;border-radius:22px;border:1px solid #6b7280;background:#1d4ed8"></button><button onclick="() =&gt; this.setState({ cor:k })" aria-label="verde" style="width:44px;height:44px;border-radius:22px;border:1px solid #6b7280;background:#047857"></button><button onclick="() =&gt; this.setState({ cor:k })" aria-label="vermelho" style="width:44px;height:44px;border-radius:22px;border:3px solid #ffffff;background:#be123c"></button>
+  </div>
+  <div style="padding:18px 16px 14px;background:#be123c;color:#ffffff;border-bottom:3px solid #1c1917">
+    <h1 style="margin:0;font-family:'Archivo Black',sans-serif;font-size:28px;font-style:normal;text-transform:uppercase;letter-spacing:0">Estatísticas</h1>
+    <div style="font-size:12px;opacity:.85;margin-top:2px">Temporada 2026 · dados de exemplo</div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:12px;padding:12px 14px">
+    <div style="display:flex;gap:4px;padding:4px;background:#fffaf0;border:2px solid #1c1917;border-radius:0px">
+      <button style="flex:1;min-height:40px;border:0;border-radius:0px;background:#be123c;color:#ffffff;font-weight:700;font-size:13px">Individual</button>
+      <button style="flex:1;min-height:40px;border:0;border-radius:0px;background:transparent;color:#57534e;font-weight:600;font-size:13px">Times &amp; Parcerias</button>
+    </div>
+    <div style="display:flex;gap:6px">
+      <button style="min-height:36px;padding:0 12px;border-radius:0px;border:2px solid #1c1917;background:#ffe4e6;color:#881337;font-weight:700;font-size:12px">Temporada</button>
+      <button style="min-height:36px;padding:0 12px;border-radius:0px;border:2px solid #1c1917;background:#fffaf0;color:#57534e;font-size:12px">Mês</button>
+      <button style="min-height:36px;padding:0 12px;border-radius:0px;border:2px solid #1c1917;background:#fffaf0;color:#57534e;font-size:12px">Última pelada</button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end">
+      
+        <div style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;height:150px;box-sizing:border-box;justify-content:flex-end;background:#fffaf0;border:2px solid #1c1917;border-radius:0px;box-shadow:3px 3px 0 #1c1917">
+          <div style="width:40px;height:40px;border-radius:0px;background:#ffe4e6;color:#881337;display:flex;align-items:center;justify-content:center;font-weight:700">B</div>
+          <div style="font-size:12px;font-weight:600;color:#1c1917">Jogador B</div>
+          <div style="font-family:'Archivo Black',sans-serif;font-size:24px;color:#1c1917">8.1</div>
+          <div style="font-size:11px;color:#57534e">2º lugar</div>
+        </div>
+      
+        <div style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;height:178px;box-sizing:border-box;justify-content:flex-end;background:#be123c;border:2px solid #1c1917;border-radius:0px;box-shadow:3px 3px 0 #1c1917">
+          <div style="width:40px;height:40px;border-radius:0px;background:#ffe4e6;color:#881337;display:flex;align-items:center;justify-content:center;font-weight:700">A</div>
+          <div style="font-size:12px;font-weight:600;color:#ffffff">Jogador A</div>
+          <div style="font-family:'Archivo Black',sans-serif;font-size:24px;color:#ffffff">8.7</div>
+          <div style="font-size:11px;color:#ffffff">1º lugar</div>
+        </div>
+      
+        <div style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;height:138px;box-sizing:border-box;justify-content:flex-end;background:#fffaf0;border:2px solid #1c1917;border-radius:0px;box-shadow:3px 3px 0 #1c1917">
+          <div style="width:40px;height:40px;border-radius:0px;background:#ffe4e6;color:#881337;display:flex;align-items:center;justify-content:center;font-weight:700">C</div>
+          <div style="font-size:12px;font-weight:600;color:#1c1917">Jogador C</div>
+          <div style="font-family:'Archivo Black',sans-serif;font-size:24px;color:#1c1917">7.8</div>
+          <div style="font-size:11px;color:#57534e">3º lugar</div>
+        </div>
+      
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#57534e"><span>Ordenar por</span><button style="min-height:36px;padding:0 12px;border-radius:0px;border:2px solid #1c1917;background:#fffaf0;color:#1c1917;font-size:12px;font-weight:600">Nota média</button></div>
+    <div style="display:flex;flex-direction:column;gap:0px;background:#fffaf0;border:2px solid #1c1917;border-radius:0px;overflow:hidden">
+      
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:#fffaf0;border:0;border-bottom:2px solid #1c1917;border-radius:0px">
+          <div style="width:18px;font-family:'Archivo Black',sans-serif;font-size:16px;color:#57534e">4</div>
+          <div style="flex:1;display:flex;flex-direction:column"><span style="font-size:14px;font-weight:600">Jogador D</span><span style="font-size:11px;color:#57534e">18 jogos · 9 G · 4 A</span></div>
+          <div style="min-width:42px;text-align:center;padding:4px 6px;border-radius:6px;background:#15803d;color:#fff;font-family:'Archivo Black',sans-serif;font-size:15px">7.4</div>
+        </div>
+      
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:#fffaf0;border:0;border-bottom:2px solid #1c1917;border-radius:0px">
+          <div style="width:18px;font-family:'Archivo Black',sans-serif;font-size:16px;color:#57534e">5</div>
+          <div style="flex:1;display:flex;flex-direction:column"><span style="font-size:14px;font-weight:600">Jogador E</span><span style="font-size:11px;color:#57534e">21 jogos · 6 G · 7 A</span></div>
+          <div style="min-width:42px;text-align:center;padding:4px 6px;border-radius:6px;background:#15803d;color:#fff;font-family:'Archivo Black',sans-serif;font-size:15px">7.0</div>
+        </div>
+      
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:#fffaf0;border:0;border-bottom:2px solid #1c1917;border-radius:0px">
+          <div style="width:18px;font-family:'Archivo Black',sans-serif;font-size:16px;color:#57534e">6</div>
+          <div style="flex:1;display:flex;flex-direction:column"><span style="font-size:14px;font-weight:600">Jogador F</span><span style="font-size:11px;color:#57534e">12 jogos · 3 G · 2 A</span></div>
+          <div style="min-width:42px;text-align:center;padding:4px 6px;border-radius:6px;background:#a16207;color:#fff;font-family:'Archivo Black',sans-serif;font-size:15px">6.5</div>
+        </div>
+      
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:#fffaf0;border:0;border-bottom:2px solid #1c1917;border-radius:0px">
+          <div style="width:18px;font-family:'Archivo Black',sans-serif;font-size:16px;color:#57534e">7</div>
+          <div style="flex:1;display:flex;flex-direction:column"><span style="font-size:14px;font-weight:600">Jogador G</span><span style="font-size:11px;color:#57534e">9 jogos · 1 G · 1 A</span></div>
+          <div style="min-width:42px;text-align:center;padding:4px 6px;border-radius:6px;background:#b91c1c;color:#fff;font-family:'Archivo Black',sans-serif;font-size:15px">5.8</div>
+        </div>
+      
+    </div>
+  </div>
+</div>
+</div></body>
