@@ -1606,12 +1606,16 @@ class _MatchScreenState extends State<MatchScreen>
   }
 
   void _toggleCoringaResting(Map<String, dynamic> player, bool resting) {
+    final pid = _pid(player);
     setState(() {
       presentPlayers = CoringaCalculator.setCoringaResting(
         presentPlayers,
-        _pid(player),
+        pid,
         resting,
-      );
+      ).map((p) {
+        if (_pid(p) != pid) return p;
+        return Map<String, dynamic>.from(p)..remove('coringa_descanso_usado');
+      }).toList();
     });
     _saveMatchState();
   }
@@ -1822,12 +1826,14 @@ class _MatchScreenState extends State<MatchScreen>
       }
 
       // Registra quem foi substituído para a escalação gravada no fim (SH8).
+      // Mesmo ao substituir goleiro, quem saiu entra como jogador de linha do
+      // mesmo time (isGoalkeeper: false) e quem entrou fica gravado no gol.
       _currentSubbedOut = [
         ..._currentSubbedOut.where((e) => e.playerId != outId),
         SubbedOutEntry(
           player: outgoing,
           team: isRedTeam ? 'red' : 'white',
-          isGoalkeeper: isGk,
+          isGoalkeeper: false,
         ),
       ];
     });
@@ -3026,12 +3032,28 @@ class _MatchScreenState extends State<MatchScreen>
       return const [];
     }
 
-    // 3. Descanso opcional (SH11 item 14): vale só para a partida seguinte;
-    //    limpa coringa_descansando depois dela quando não marcado novamente.
-    presentPlayers = CoringaCalculator.setAllCoringasResting(
-      presentPlayers,
-      restCoringas,
-    );
+    // 3. Descanso de coringa (SH11 item 14): vale apenas para a partida seguinte.
+    //    (a) Limpa somente o descanso que já foi cumprido na partida que acabou.
+    presentPlayers = presentPlayers.map((p) {
+      if (p['coringa_descanso_usado'] == true) {
+        final copy = Map<String, dynamic>.from(p);
+        copy.remove(kCoringaRestingField);
+        copy.remove('coringa_descanso_usado');
+        return copy;
+      }
+      return p;
+    }).toList();
+
+    //    (b) Se a caixa do diálogo foi marcada, marca todos os coringas para
+    //        descansar na partida seguinte (sem apagar descansos individuais
+    //        ainda não cumpridos quando restCoringas for false).
+    if (restCoringas) {
+      presentPlayers =
+          CoringaCalculator.setAllCoringasResting(presentPlayers, true)
+              .map((p) =>
+                  Map<String, dynamic>.from(p)..remove('coringa_descanso_usado'))
+              .toList();
+    }
 
     // 4. Coringas que saíram vão para o fim da fila de coringas (se não houver
     //    outro esperando, o que saiu volta, salvo se descansando).
@@ -3053,6 +3075,16 @@ class _MatchScreenState extends State<MatchScreen>
     );
     teamRed.addAll(dist.toRed);
     teamWhite.addAll(dist.toWhite);
+
+    // 6. Marca que o descanso ativo agora está sendo cumprido nesta partida
+    //    (será limpo no fim dela).
+    presentPlayers = presentPlayers.map((p) {
+      if (CoringaCalculator.isCoringaResting(p)) {
+        return {...p, 'coringa_descanso_usado': true};
+      }
+      return p;
+    }).toList();
+
     return dist.entering;
   }
 

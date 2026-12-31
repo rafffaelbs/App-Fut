@@ -368,6 +368,113 @@ void main() {
   });
 
   testWidgets(
+      '3b. Descanso marcado por jogador antes do fim vale na partida seguinte e limpa depois dela',
+      (tester) async {
+    _configureTestView(tester);
+    _setupServices();
+
+    const sessionId = 'sess-fix-3b';
+    const groupId = 'grp-fix-3b';
+    final n1 = {'id': 'n1', 'name': 'N1', 'rating': 7.5};
+    final n2 = {'id': 'n2', 'name': 'N2', 'rating': 7.0};
+    final n3 = {'id': 'n3', 'name': 'N3', 'rating': 7.2};
+    final n4 = {'id': 'n4', 'name': 'N4', 'rating': 6.8};
+    final c1 = {'id': 'c1', 'name': 'CoringaCampo', 'rating': 6.0, 'coringa': true};
+    final c2 = {'id': 'c2', 'name': 'CoringaFila', 'rating': 6.0, 'coringa': true};
+
+    SharedPreferences.setMockInitialValues({
+      'players_$groupId': jsonEncode([n1, n2, n3, n4, c1, c2]),
+      'present_players_$sessionId': jsonEncode([n1, n2, n3, n4, c1, c2]),
+      'team_red_$sessionId': jsonEncode([n1, n2, c1]),
+      'team_white_$sessionId': jsonEncode([n3, n4]),
+      'score_red_$sessionId': 1,
+      'score_white_$sessionId': 0,
+      'is_running_$sessionId': true,
+      'start_timestamp_$sessionId':
+          DateTime.now().subtract(const Duration(seconds: 60)).toIso8601String(),
+      'coringa_enabled_$sessionId': true,
+      'coringa_max_per_team_$sessionId': 1,
+      'show_tactical_pitch': false,
+      'confirm_timer_enabled': false,
+    });
+
+    await _pumpMatchScreen(tester, sessionId: sessionId, groupId: groupId);
+
+    // Marca "Descansar na próxima" individualmente para CoringaFila na aba PRÓXIMOS.
+    await tester.tap(find.text('PRÓXIMOS'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('CoringaFila'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Descansar na próxima'));
+    await tester.pumpAndSettle();
+
+    // Encerra a Partida 1 SEM marcar a caixa geral de descanso no diálogo.
+    await _finishCurrentMatchViaUi(tester);
+    await tester.tap(find.text('Confirmar'));
+    await tester.pumpAndSettle();
+
+    while (find.byType(Dialog).evaluate().isNotEmpty) {
+      final btns = find.descendant(
+        of: find.byType(Dialog),
+        matching: find.byWidgetPredicate(
+          (w) => w is ElevatedButton || w is TextButton || w is FilledButton,
+        ),
+      );
+      if (btns.evaluate().isEmpty) break;
+      await tester.tap(btns.last);
+      await tester.pumpAndSettle();
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    final redAfter1 =
+        (jsonDecode(prefs.getString('team_red_$sessionId')!) as List)
+            .map((e) => e['id'])
+            .toList();
+    final whiteAfter1 =
+        (jsonDecode(prefs.getString('team_white_$sessionId')!) as List)
+            .map((e) => e['id'])
+            .toList();
+    // CoringaFila NÃO entrou na Partida 2 (descanso individual respeitado!).
+    expect([...redAfter1, ...whiteAfter1], isNot(contains('c2')));
+    final presentAfter1 =
+        (jsonDecode(prefs.getString('present_players_$sessionId')!) as List)
+            .cast<Map<String, dynamic>>();
+    expect(
+      presentAfter1.firstWhere((p) => p['id'] == 'c2')['coringa_descansando'],
+      isTrue,
+    );
+
+    // Inicia e encerra a Partida 2 (descanso de 1 partida já foi cumprido).
+    await tester.tap(find.byIcon(Icons.play_arrow));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    await _finishCurrentMatchViaUi(tester);
+    await tester.tap(find.text('Confirmar'));
+    await tester.pumpAndSettle();
+
+    final presentAfter2 =
+        (jsonDecode(prefs.getString('present_players_$sessionId')!) as List)
+            .cast<Map<String, dynamic>>();
+    final c2After2 = presentAfter2.firstWhere((p) => p['id'] == 'c2');
+    expect(c2After2['coringa_descansando'], isNot(isTrue));
+
+    final redAfter2 =
+        (jsonDecode(prefs.getString('team_red_$sessionId')!) as List)
+            .map((e) => e['id'])
+            .toList();
+    final whiteAfter2 =
+        (jsonDecode(prefs.getString('team_white_$sessionId')!) as List)
+            .map((e) => e['id'])
+            .toList();
+    // Após cumprir 1 partida de descanso, CoringaFila volta a entrar na Partida 3!
+    expect([...redAfter2, ...whiteAfter2], contains('c2'));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
+  testWidgets(
       '4. _drawPool tira coringas antes de pegar os primeiros totalPlayers*2',
       (tester) async {
     _configureTestView(tester);
@@ -629,18 +736,36 @@ void main() {
     await _finishCurrentMatchViaUi(tester);
 
     expect(svc.outbox.enqueuedJobs.length, 1);
+    final matchId = svc.outbox.enqueuedJobs.single['match_id'] as String;
     final lineups =
         (svc.outbox.enqueuedJobs.single['lineups'] as List).cast<Map<String, dynamic>>();
-    final redGks = lineups
-        .where((l) => l['team'] == 'red' && l['is_goalkeeper'] == true)
-        .map((l) => l['player_id'])
-        .toSet();
-    // Tanto o goleiro que saiu (gk1) quanto o goleiro que entrou (gk2) constam na escalação!
-    expect(redGks, containsAll(['gk1', 'gk2']));
 
+    // Quem entrou (gk2) é gravado como goleiro; quem saiu (gk1) entra como linha
+    // do mesmo time (is_goalkeeper: false), sem repetir jogador.
+    final gk2Rows = lineups.where((l) => l['player_id'] == 'gk2').toList();
+    expect(gk2Rows.length, 1);
+    expect(gk2Rows.single['team'], 'red');
+    expect(gk2Rows.single['is_goalkeeper'], isTrue);
+
+    final gk1Rows = lineups.where((l) => l['player_id'] == 'gk1').toList();
+    expect(gk1Rows.length, 1);
+    expect(gk1Rows.single['team'], 'red');
+    expect(gk1Rows.single['is_goalkeeper'], isFalse);
+
+    // Histórico local: gk2 em gk_red e gk1 na lista de linha do vermelho (sem repetir).
     final localPlayers =
         svc.history.records.single['players'] as Map<String, dynamic>;
     expect((localPlayers['gk_red'] as Map)['id'], 'gk2');
+    final localRedIds = (localPlayers['red'] as List)
+        .map((e) => (e as Map)['id'])
+        .toList();
+    expect(localRedIds.where((id) => id == 'gk1').length, 1);
+    expect(localRedIds, isNot(contains('gk2')));
+
+    // E gk1 continua fora da regra de completar time (SH9) via SubstitutionStore.
+    final prefs = await SharedPreferences.getInstance();
+    final excludedByMatch = SubstitutionStore.readByMatch(prefs, sessionId);
+    expect(excludedByMatch[matchId], contains('gk1'));
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
