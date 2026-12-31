@@ -234,7 +234,7 @@ class _BackupScreenState extends State<BackupScreen> {
             : null,
         iconTheme: IconThemeData(color: tokens.headerText),
         title: Text(
-          'Backup do Banco (.db)',
+          tokens.formatTitle('Backup do Banco (.db)'),
           style: tokens.displayStyle(fontSize: 20, color: tokens.headerText),
         ),
         centerTitle: true,
@@ -316,7 +316,7 @@ class _BackupScreenState extends State<BackupScreen> {
           _buildActionCard(
             tokens: tokens,
             icon: Icons.download_for_offline_outlined,
-            iconColor: tokens.success,
+            iconColor: tokens.warning,
             title: 'Importar banco (.db)',
             description:
                 'Valida o arquivo escolhido e substitui os dados atuais deste '
@@ -324,6 +324,7 @@ class _BackupScreenState extends State<BackupScreen> {
                 'antes da troca.',
             buttonKey: const Key('backup_import_button'),
             buttonLabel: 'Importar banco (.db)',
+            isCaution: true,
             onPressed: (!hasBackupService || _isBusy) ? null : _handleImport,
           ),
         ],
@@ -340,6 +341,7 @@ class _BackupScreenState extends State<BackupScreen> {
     required Key buttonKey,
     required String buttonLabel,
     required VoidCallback? onPressed,
+    bool isCaution = false,
   }) {
     return AppCard(
       padding: const EdgeInsets.all(16),
@@ -379,12 +381,27 @@ class _BackupScreenState extends State<BackupScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          FilledButton.icon(
-            key: buttonKey,
-            onPressed: onPressed,
-            icon: Icon(icon, size: 18),
-            label: Text(buttonLabel),
-          ),
+          if (isCaution)
+            OutlinedButton.icon(
+              key: buttonKey,
+              onPressed: onPressed,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: tokens.warning,
+                side: BorderSide(color: tokens.warning, width: 1.5),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(tokens.controlRadius),
+                ),
+              ),
+              icon: Icon(icon, size: 18),
+              label: Text(buttonLabel),
+            )
+          else
+            FilledButton.icon(
+              key: buttonKey,
+              onPressed: onPressed,
+              icon: Icon(icon, size: 18),
+              label: Text(buttonLabel),
+            ),
         ],
       ),
     );

@@ -36,6 +36,10 @@ void main() {
 
     expect(find.text('Draft (Capitães) - Beta'), findsNothing);
     expect(find.text('Modo de Formação de Times'), findsNothing);
+    // C4: 3 blocos organizados
+    expect(find.text('BÁSICO'), findsOneWidget);
+    expect(find.text('PARTIDA'), findsOneWidget);
+    expect(find.text('CORINGA'), findsOneWidget);
     expect(find.text('Coringa'), findsOneWidget);
   });
 
@@ -57,14 +61,24 @@ void main() {
       find.widgetWithText(TextField, 'Nome (ex: Pelada 12/03)'),
       'Pelada Quinta',
     );
+    await tester.ensureVisible(find.text('Coringa'));
     await tester.tap(find.text('Coringa'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Máximo de coringas por time'), findsOneWidget);
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Máximo de coringas por time'),
-      '2',
+    // C6: frase explicativa curta com coringa ligado
+    expect(
+      find.textContaining('fila separada para completar os times'),
+      findsOneWidget,
     );
+    // C3: botões − e + em vez de campo de digitar
+    expect(find.text('Máximo de coringas por time'), findsOneWidget);
+    expect(find.byKey(const Key('coringa_max_value')), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const Key('coringa_max_increment')));
+    await tester.tap(find.byKey(const Key('coringa_max_increment')));
+    await tester.pumpAndSettle();
+    expect(find.text('2'), findsOneWidget);
 
     await tester.ensureVisible(find.text('CRIAR'));
     await tester.tap(find.text('CRIAR'));
@@ -115,7 +129,7 @@ void main() {
     expect(coringaConfig, const CoringaConfig(enabled: true, maxPerTeam: 3));
   });
 
-  testWidgets('corrige máximo inválido ou zero para 1 ao salvar', (tester) async {
+  testWidgets('botão − não reduz máximo de coringas abaixo de 1 (C3)', (tester) async {
     CoringaConfig? coringaConfig;
 
     await tester.pumpWidget(
@@ -132,10 +146,13 @@ void main() {
       find.widgetWithText(TextField, 'Nome (ex: Pelada 12/03)'),
       'Pelada Teste',
     );
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Máximo de coringas por time'),
-      '0',
-    );
+    await tester.ensureVisible(find.byKey(const Key('coringa_max_decrement')));
+    await tester.tap(find.byKey(const Key('coringa_max_decrement')));
+    await tester.pumpAndSettle();
+    // Tentar reduzir de 1 não deve ir abaixo de 1
+    await tester.tap(find.byKey(const Key('coringa_max_decrement')));
+    await tester.pumpAndSettle();
+
     await tester.ensureVisible(find.text('CRIAR'));
     await tester.tap(find.text('CRIAR'));
     await tester.pumpAndSettle();

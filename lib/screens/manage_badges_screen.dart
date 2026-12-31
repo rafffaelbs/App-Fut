@@ -1543,7 +1543,9 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
             : null,
         iconTheme: IconThemeData(color: tokens.headerText),
         title: Text(
-          _showOnlyBadgesTab ? "Troféus e Insígnias" : "Customizações",
+          tokens.formatTitle(
+            _showOnlyBadgesTab ? "Troféus e Insígnias" : "Customizações",
+          ),
           style: tokens.displayStyle(fontSize: 20, color: tokens.headerText),
         ),
         centerTitle: true,
@@ -1551,7 +1553,9 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
             ? null
             : TabBar(
                 controller: _tabController,
-                indicatorColor: Colors.amber,
+                indicatorColor: tokens.headerText == tokens.onAccent
+                    ? tokens.onAccent
+                    : tokens.accent,
                 labelColor: tokens.headerText,
                 unselectedLabelColor: tokens.headerText.withValues(alpha: 0.65),
                 tabs: const [
@@ -1573,13 +1577,14 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                     title: "Nenhum troféu criado.",
                     action: ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.amber,
+                        backgroundColor: tokens.accent,
+                        foregroundColor: tokens.onAccent,
                       ),
-                      icon: const Icon(Icons.add, color: Colors.black),
-                      label: const Text(
+                      icon: Icon(Icons.add, color: tokens.onAccent),
+                      label: Text(
                         "Criar Primeiro Troféu",
                         style: TextStyle(
-                          color: Colors.black,
+                          color: tokens.onAccent,
                           fontWeight: FontWeight.bold,
                         ),
                       ),

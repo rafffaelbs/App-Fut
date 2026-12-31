@@ -181,10 +181,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(fakeRepo.rotateCalls, 0);
 
-      // Confirmar gira o link e mostra o aviso
+      // Confirmar gera novo link e mostra o aviso (T4-11)
       await tester.tap(find.byKey(const Key('share_link_rotate_button')));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Girar link'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Gerar novo link'));
       await tester.pumpAndSettle();
 
       expect(fakeRepo.rotateCalls, 1);

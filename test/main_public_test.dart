@@ -199,6 +199,11 @@ void main() {
         await tester.pump();
         await tester.pump();
 
+        await tester.scrollUntilVisible(
+          find.text('Troféus e Insígnias'),
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
         expect(find.text('Troféus e Insígnias'), findsOneWidget);
         expect(
           find.text('Gerencie insígnias personalizadas do grupo'),

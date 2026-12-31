@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../theme/app_theme_tokens.dart';
 import 'package:app_do_fut/app/app_services.dart';
 
@@ -16,6 +17,23 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
   late final TextEditingController _nameController =
       TextEditingController(text: widget.defaultName);
   bool _isLoading = false;
+
+  @override
+  void dispose() {
+    _codeController.dispose();
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pasteCode() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text?.trim() ?? '';
+    if (text.isEmpty || !mounted) return;
+    _codeController.text = text.toUpperCase();
+    _codeController.selection = TextSelection.collapsed(
+      offset: _codeController.text.length,
+    );
+  }
 
   Future<void> _submit() async {
     if (AppServices.instance.features.isReadOnly) return;
@@ -68,7 +86,7 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
             ? Container(decoration: BoxDecoration(gradient: tokens.headerGradient))
             : null,
         title: Text(
-          'Entrar em um grupo',
+          tokens.formatTitle('Entrar em um grupo'),
           style: tokens.displayStyle(fontSize: 20, color: tokens.headerText),
         ),
         iconTheme: IconThemeData(color: tokens.headerText),
@@ -90,6 +108,31 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
               decoration: InputDecoration(
                 labelText: 'Código de convite',
                 labelStyle: TextStyle(color: tokens.textMuted),
+                hintText: 'Ex.: FUT2026',
+                hintStyle: TextStyle(
+                  color: tokens.textMuted.withValues(alpha: 0.7),
+                  letterSpacing: 1,
+                ),
+                suffixIcon: Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: TextButton.icon(
+                    key: const Key('join_group_paste_button'),
+                    onPressed: _isLoading ? null : _pasteCode,
+                    icon: Icon(
+                      Icons.content_paste,
+                      size: 16,
+                      color: tokens.accentText,
+                    ),
+                    label: Text(
+                      'Colar',
+                      style: TextStyle(
+                        color: tokens.accentText,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ),
                 filled: true,
                 fillColor: tokens.surface,
                 border: OutlineInputBorder(

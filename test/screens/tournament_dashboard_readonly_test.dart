@@ -17,7 +17,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
     });
 
-    testWidgets('com isReadOnly = false (personal): exibe aba Campo e instancia MatchScreen', (tester) async {
+    testWidgets('com isReadOnly = false (personal): exibe aba Partida e instancia MatchScreen', (tester) async {
       setupTestAppServices(
         features: const AppFeatures.personal(),
       );
@@ -35,8 +35,8 @@ void main() {
 
       await tester.pump();
 
-      // Aba campo deve existir na BottomNavigationBar
-      expect(find.text('Campo'), findsOneWidget);
+      // Aba Partida deve existir na BottomNavigationBar (T1-08)
+      expect(find.text('Partida'), findsOneWidget);
       expect(find.text('Ranking'), findsOneWidget);
       expect(find.text('Histórico'), findsOneWidget);
 
@@ -44,7 +44,7 @@ void main() {
       expect(find.byType(MatchScreen), findsOneWidget);
     });
 
-    testWidgets('com isReadOnly = true (web_readonly): NÃO exibe aba Campo e NÃO instancia MatchScreen', (tester) async {
+    testWidgets('com isReadOnly = true (web_readonly): NÃO exibe aba Partida e NÃO instancia MatchScreen', (tester) async {
       setupTestAppServices(
         features: const AppFeatures.webReadonly(),
       );
@@ -62,8 +62,8 @@ void main() {
 
       await tester.pump();
 
-      // Aba Campo NÃO deve existir
-      expect(find.text('Campo'), findsNothing);
+      // Aba Partida NÃO deve existir
+      expect(find.text('Partida'), findsNothing);
       expect(find.text('Ranking'), findsOneWidget);
       expect(find.text('Histórico'), findsOneWidget);
 
