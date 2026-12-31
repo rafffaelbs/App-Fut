@@ -2,9 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../constants/app_colors.dart';
 import '../../models/team_style.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/app_theme_tokens.dart';
 import '../../services/team_style_manager.dart';
 import '../shared/team_kit_icon.dart';
 
@@ -75,31 +74,34 @@ class _MatchScoreboardState extends State<MatchScoreboard> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     final mgr = TeamStyleManager.instance;
     final leftStyle = mgr.left;
     final rightStyle = mgr.right;
     return Container(
       height: MatchScoreboard.height,
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: const BoxDecoration(
-        color: AppColors.headerBlue,
-        border: Border(bottom: BorderSide(color: AppColors.borderSubtle)),
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        border: Border(bottom: BorderSide(color: tokens.border, width: tokens.borderWidth)),
       ),
       child: Row(
         children: [
           Expanded(
             child: _team(
+              tokens: tokens,
               name: leftStyle.fullLabel,
               style: leftStyle,
               rating: widget.redTeamRating,
               isRed: true,
             ),
           ),
-          _score(widget.scoreRed, true),
-          SizedBox(width: 108, child: _center()),
-          _score(widget.scoreWhite, false),
+          _score(tokens, widget.scoreRed, true),
+          SizedBox(width: 108, child: _center(tokens)),
+          _score(tokens, widget.scoreWhite, false),
           Expanded(
             child: _team(
+              tokens: tokens,
               name: rightStyle.fullLabel,
               style: rightStyle,
               rating: widget.whiteTeamRating,
@@ -112,6 +114,7 @@ class _MatchScoreboardState extends State<MatchScoreboard> {
   }
 
   Widget _team({
+    required AppThemeTokens tokens,
     required String name,
     required TeamStyle style,
     required double rating,
@@ -127,8 +130,8 @@ class _MatchScoreboardState extends State<MatchScoreboard> {
           name,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: AppColors.textPrimary,
+          style: TextStyle(
+            color: tokens.textPrimary,
             fontSize: 10,
             fontWeight: FontWeight.w600,
           ),
@@ -136,12 +139,12 @@ class _MatchScoreboardState extends State<MatchScoreboard> {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.star, color: AppColors.warning, size: 12),
+            Icon(Icons.star, color: tokens.warning, size: 12),
             const SizedBox(width: 2),
             Text(
               rating.toStringAsFixed(1),
-              style: const TextStyle(
-                color: AppColors.textMuted,
+              style: TextStyle(
+                color: tokens.textMuted,
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
               ),
@@ -160,7 +163,7 @@ class _MatchScoreboardState extends State<MatchScoreboard> {
     );
   }
 
-  Widget _score(int value, bool isRed) {
+  Widget _score(AppThemeTokens tokens, int value, bool isRed) {
     final number = GestureDetector(
       behavior: HitTestBehavior.opaque,
       onLongPress: _reveal,
@@ -168,54 +171,53 @@ class _MatchScoreboardState extends State<MatchScoreboard> {
         padding: const EdgeInsets.symmetric(horizontal: 6),
         child: Text(
           '$value',
-          style: AppTheme.number(
+          style: tokens.numberStyle(
             fontSize: 40,
             fontWeight: FontWeight.w700,
-            color: AppColors.textWhite,
+            color: tokens.textPrimary,
           ),
         ),
       ),
     );
     if (!_showAdjust) return number;
-    final minus = _adjustBtn(Icons.remove, () => _adjust(isRed, -1));
-    final plus = _adjustBtn(Icons.add, () => _adjust(isRed, 1));
+    final minus = _adjustBtn(tokens, Icons.remove, () => _adjust(isRed, -1));
+    final plus = _adjustBtn(tokens, Icons.add, () => _adjust(isRed, 1));
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [minus, number, plus],
     );
   }
 
-  Widget _adjustBtn(IconData icon, VoidCallback onTap) {
+  Widget _adjustBtn(AppThemeTokens tokens, IconData icon, VoidCallback onTap) {
     return SizedBox(
       width: 28,
       height: 28,
       child: IconButton(
         padding: EdgeInsets.zero,
         iconSize: 18,
-        color: AppColors.highlightBlue,
+        color: tokens.accentText,
         icon: Icon(icon),
         onPressed: onTap,
       ),
     );
   }
 
-  Widget _center() {
+  Widget _center(AppThemeTokens tokens) {
     final timeColor = widget.isOvertime
-        ? AppColors.redTeam
-        : (widget.isMatchRunning
-            ? AppColors.highlightGreen
-            : AppColors.textMuted);
+        ? tokens.error
+        : (widget.isMatchRunning ? tokens.success : tokens.textMuted);
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Text(
           widget.isOvertime ? '${widget.timeString} +' : widget.timeString,
-          style: AppTheme.number(fontSize: 20, color: timeColor),
+          style: tokens.numberStyle(fontSize: 20, color: timeColor),
         ),
         const SizedBox(height: 2),
         if (!widget.isMatchRunning)
           _circle(
-            AppColors.highlightGreen,
+            tokens,
+            tokens.success,
             Icons.play_arrow,
             widget.isReadyToStart ? widget.onStart : null,
           )
@@ -223,19 +225,24 @@ class _MatchScoreboardState extends State<MatchScoreboard> {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _circle(AppColors.orangeStreak, Icons.pause, widget.onPause),
+              _circle(tokens, tokens.warning, Icons.pause, widget.onPause),
               const SizedBox(width: 12),
-              _circle(AppColors.redTeam, Icons.stop, widget.onStop),
+              _circle(tokens, tokens.error, Icons.stop, widget.onStop),
             ],
           ),
       ],
     );
   }
 
-  Widget _circle(Color color, IconData icon, VoidCallback? onPressed) {
+  Widget _circle(
+    AppThemeTokens tokens,
+    Color color,
+    IconData icon,
+    VoidCallback? onPressed,
+  ) {
     final enabled = onPressed != null;
     return Material(
-      color: enabled ? color : AppColors.surfaceSubtle,
+      color: enabled ? color : tokens.surfaceAlt,
       shape: const CircleBorder(),
       child: InkWell(
         customBorder: const CircleBorder(),
@@ -246,7 +253,7 @@ class _MatchScoreboardState extends State<MatchScoreboard> {
           child: Icon(
             icon,
             size: 22,
-            color: enabled ? AppColors.textWhite : AppColors.textDim,
+            color: enabled ? Colors.white : tokens.textMuted,
           ),
         ),
       ),

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../constants/app_colors.dart';
 import '../../utils/rating_calculator.dart';
 import '../shared/player_name_text.dart';
 
@@ -35,9 +34,9 @@ class MatchPitchPlayer extends StatelessWidget {
                 radius: 20, 
                 backgroundColor: isRed ? Colors.redAccent : Colors.white, 
                 child: CircleAvatar(
-                  radius: 18, 
-                  backgroundColor: AppColors.deepBlue, 
-                  backgroundImage: player['icon'] != null ? AssetImage(player['icon']) : null, 
+                  radius: 18,
+                  backgroundColor: const Color(0xFF1E293B),
+                  backgroundImage: player['icon'] != null ? AssetImage(player['icon']) : null,
                   child: player['icon'] == null ? Text(player['name'][0].toUpperCase(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)) : null
                 )
               ),

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../constants/app_colors.dart';
+import '../../theme/app_theme_tokens.dart';
 
 void showGoalkeeperSelectionDialog({
   required BuildContext context,
@@ -19,33 +19,40 @@ void showGoalkeeperSelectionDialog({
   }
   showDialog(
     context: context,
-    builder: (ctx) => AlertDialog(
-      backgroundColor: AppColors.headerBlue,
-      title: const Text(
-        "Selecione o Goleiro",
-        style: TextStyle(
-          color: Colors.orangeAccent,
-          fontWeight: FontWeight.bold,
+    builder: (ctx) {
+      final tokens = ctx.appTokens;
+      return AlertDialog(
+        backgroundColor: tokens.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(tokens.cardRadius),
+          side: BorderSide(color: tokens.border, width: tokens.borderWidth),
         ),
-      ),
-      content: SizedBox(
-        width: double.maxFinite,
-        child: ListView.builder(
-          shrinkWrap: true,
-          itemCount: waitingPlayers.length,
-          itemBuilder: (c, i) => ListTile(
-            leading: const Icon(Icons.sports_handball, color: Colors.white54),
-            title: Text(
-              waitingPlayers[i]['name'],
-              style: const TextStyle(color: AppColors.textWhite),
-            ),
-            onTap: () {
-              Navigator.pop(ctx);
-              onSelected(waitingPlayers[i]);
-            },
+        title: Text(
+          "Selecione o Goleiro",
+          style: TextStyle(
+            color: tokens.warning,
+            fontWeight: FontWeight.bold,
           ),
         ),
-      ),
-    ),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: ListView.builder(
+            shrinkWrap: true,
+            itemCount: waitingPlayers.length,
+            itemBuilder: (c, i) => ListTile(
+              leading: Icon(Icons.sports_handball, color: tokens.textMuted),
+              title: Text(
+                waitingPlayers[i]['name'],
+                style: TextStyle(color: tokens.textPrimary),
+              ),
+              onTap: () {
+                Navigator.pop(ctx);
+                onSelected(waitingPlayers[i]);
+              },
+            ),
+          ),
+        ),
+      );
+    },
   );
 }

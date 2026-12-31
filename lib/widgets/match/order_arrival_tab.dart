@@ -2,7 +2,9 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
-import '../../constants/app_colors.dart';
+import '../../theme/app_theme_tokens.dart';
+import '../shared/app_card.dart';
+import '../shared/app_state_views.dart';
 import '../shared/player_avatar_frame.dart';
 import '../shared/player_name_text.dart';
 import 'arrival_swipe.dart';
@@ -30,9 +32,11 @@ class OrderArrivalTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     if (presentPlayers.isEmpty) {
-      return const Center(
-        child: Text("Lista vazia.", style: TextStyle(color: AppColors.textMuted)),
+      return const AppEmptyState(
+        icon: Icons.people_outline,
+        title: "Lista vazia.",
       );
     }
     final activePlayers =
@@ -54,19 +58,16 @@ class OrderArrivalTab extends StatelessWidget {
 
     return ReorderableListView(
       padding: const EdgeInsets.all(16),
-      header: Container(
+      header: AppCard(
         margin: const EdgeInsets.only(bottom: 16),
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          color: AppColors.surfaceSubtle,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppColors.borderSubtle),
-        ),
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+        color: tokens.surfaceAlt,
+        boxShadow: const [],
         child: Center(
           child: Text(
             resumoText,
-            style: const TextStyle(
-              color: AppColors.textPrimary,
+            style: TextStyle(
+              color: tokens.textPrimary,
               fontWeight: FontWeight.bold,
               fontSize: 14,
             ),
@@ -104,20 +105,20 @@ class OrderArrivalTab extends StatelessWidget {
                       padding: const EdgeInsets.only(bottom: 8, top: 4),
                       child: Row(
                         children: [
-                          const Expanded(child: Divider(color: Colors.white24)),
+                          Expanded(child: Divider(color: tokens.border)),
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 8),
                             child: Text(
                               "DESISTIRAM (${desistPlayers.length})",
-                              style: const TextStyle(
-                                color: Colors.white38,
+                              style: TextStyle(
+                                color: tokens.textMuted,
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
                                 letterSpacing: 0.5,
                               ),
                             ),
                           ),
-                          const Expanded(child: Divider(color: Colors.white24)),
+                          Expanded(child: Divider(color: tokens.border)),
                         ],
                       ),
                     ),
@@ -126,13 +127,9 @@ class OrderArrivalTab extends StatelessWidget {
                     absent: desistiu,
                     onAbsent: () => onSwipeAbsent(displayList[i]),
                     onArrived: () => onSwipeArrived(displayList[i]),
-                    child: Container(
+                    child: AppCard(
                       margin: const EdgeInsets.only(bottom: 8),
-                      decoration: BoxDecoration(
-                        color: AppColors.headerBlue,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppColors.borderSubtle),
-                      ),
+                      padding: EdgeInsets.zero,
                       child: Material(
                         color: Colors.transparent,
                         child: ListTile(
@@ -145,7 +142,7 @@ class OrderArrivalTab extends StatelessWidget {
                                 compact: true,
                                 isCircular: true,
                                 child: CircleAvatar(
-                                  backgroundColor: AppColors.deepBlue,
+                                  backgroundColor: tokens.surfaceAlt,
                                   backgroundImage:
                                       displayList[i]['icon'] != null
                                           ? AssetImage(displayList[i]['icon'])
@@ -154,8 +151,8 @@ class OrderArrivalTab extends StatelessWidget {
                                       ? Text(
                                           displayList[i]['name'][0]
                                               .toUpperCase(),
-                                          style: const TextStyle(
-                                            color: Colors.white,
+                                          style: TextStyle(
+                                            color: tokens.textPrimary,
                                             fontWeight: FontWeight.bold,
                                           ),
                                         )
@@ -168,15 +165,15 @@ class OrderArrivalTab extends StatelessWidget {
                                   bottom: -2,
                                   child: Container(
                                     padding: const EdgeInsets.all(2),
-                                    decoration: const BoxDecoration(
-                                      color: AppColors.accentBlue,
+                                    decoration: BoxDecoration(
+                                      color: tokens.accent,
                                       shape: BoxShape.circle,
                                     ),
                                     child: Text(
                                       "$displayOrder",
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 9,
-                                        color: Colors.white,
+                                        color: tokens.onAccent,
                                         fontWeight: FontWeight.bold,
                                       ),
                                     ),
@@ -193,8 +190,8 @@ class OrderArrivalTab extends StatelessWidget {
                                       displayList[i]['name_effect']?.toString(),
                                   style: TextStyle(
                                     color: desistiu
-                                        ? Colors.white54
-                                        : AppColors.textWhite,
+                                        ? tokens.textMuted
+                                        : tokens.textPrimary,
                                     fontWeight: FontWeight.bold,
                                     decoration: desistiu
                                         ? TextDecoration.lineThrough
@@ -210,13 +207,13 @@ class OrderArrivalTab extends StatelessWidget {
                                     vertical: 4,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.08),
-                                    borderRadius: BorderRadius.circular(6),
+                                    color: tokens.surfaceAlt,
+                                    borderRadius: BorderRadius.circular(tokens.chipRadius),
                                   ),
-                                  child: const Text(
+                                  child: Text(
                                     "Desistiu",
                                     style: TextStyle(
-                                      color: Colors.white54,
+                                      color: tokens.textMuted,
                                       fontWeight: FontWeight.bold,
                                       fontSize: 11,
                                     ),
@@ -228,7 +225,7 @@ class OrderArrivalTab extends StatelessWidget {
                           ),
                           trailing: Icon(
                             desistiu ? Icons.undo : Icons.more_vert,
-                            color: desistiu ? Colors.white38 : Colors.white24,
+                            color: tokens.textMuted,
                           ),
                           onTap: () => onTapPlayer(displayList[i]),
                         ),

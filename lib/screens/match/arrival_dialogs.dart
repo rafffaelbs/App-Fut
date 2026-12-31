@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../constants/app_colors.dart';
 import '../../models/team_style.dart';
+import '../../theme/app_theme_tokens.dart';
+import '../../widgets/shared/app_confirm_dialog.dart';
 
 void showChegadaOptionsSheet({
   required BuildContext context,
@@ -19,94 +20,98 @@ void showChegadaOptionsSheet({
   VoidCallback? onToggleCoringaResting,
 }) {
   final bool desistiu = player['desistiu'] == true;
+  final parentTokens = context.appTokens;
   showModalBottomSheet(
     context: context,
-    backgroundColor: AppColors.deepBlue,
-    builder: (ctx) => Wrap(
-      children: desistiu
-          ? [
-              ListTile(
-                leading: const Icon(Icons.undo, color: Colors.greenAccent),
-                title: const Text(
-                  "Reativar (voltou a jogar)",
-                  style: TextStyle(color: Colors.greenAccent),
-                ),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  onReactivate();
-                },
-              ),
-            ]
-          : [
-              ListTile(
-                leading: Icon(Icons.shield, color: leftStyle.accent),
-                title: Text(
-                  "Add ${leftStyle.shortLabel}",
-                  style: const TextStyle(color: AppColors.textWhite),
-                ),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  onAddLeft();
-                },
-              ),
-              ListTile(
-                leading: Icon(Icons.shield, color: rightStyle.accent),
-                title: Text(
-                  "Add ${rightStyle.shortLabel}",
-                  style: const TextStyle(color: AppColors.textWhite),
-                ),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  onAddRight();
-                },
-              ),
-              if (coringaEnabled && onToggleCoringa != null) ...[
-                const Divider(color: Colors.white24),
+    backgroundColor: parentTokens.surface,
+    builder: (ctx) {
+      final tokens = ctx.appTokens;
+      return Wrap(
+        children: desistiu
+            ? [
                 ListTile(
-                  leading: Icon(
-                    Icons.auto_awesome,
-                    color: isCoringa
-                        ? AppColors.textMuted
-                        : AppColors.goldAccent,
-                  ),
+                  leading: Icon(Icons.undo, color: tokens.success),
                   title: Text(
-                    isCoringa ? "Desativar coringa" : "Ativar coringa",
-                    style: const TextStyle(color: AppColors.textWhite),
+                    "Reativar (voltou a jogar)",
+                    style: TextStyle(color: tokens.success),
                   ),
                   onTap: () {
                     Navigator.pop(ctx);
-                    onToggleCoringa();
+                    onReactivate();
                   },
                 ),
-                if (isCoringa && onToggleCoringaResting != null)
+              ]
+            : [
+                ListTile(
+                  leading: Icon(Icons.shield, color: leftStyle.accent),
+                  title: Text(
+                    "Add ${leftStyle.shortLabel}",
+                    style: TextStyle(color: tokens.textPrimary),
+                  ),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    onAddLeft();
+                  },
+                ),
+                ListTile(
+                  leading: Icon(Icons.shield, color: rightStyle.accent),
+                  title: Text(
+                    "Add ${rightStyle.shortLabel}",
+                    style: TextStyle(color: tokens.textPrimary),
+                  ),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    onAddRight();
+                  },
+                ),
+                if (coringaEnabled && onToggleCoringa != null) ...[
+                  Divider(color: tokens.border),
                   ListTile(
                     leading: Icon(
-                      isCoringaResting ? Icons.play_arrow : Icons.hotel,
-                      color: AppColors.orangeStreak,
+                      Icons.auto_awesome,
+                      color: isCoringa
+                          ? tokens.textMuted
+                          : const Color(0xFFD97706),
                     ),
                     title: Text(
-                      isCoringaResting
-                          ? "Voltar do descanso"
-                          : "Descansar na próxima",
-                      style: const TextStyle(color: AppColors.textWhite),
+                      isCoringa ? "Desativar coringa" : "Ativar coringa",
+                      style: TextStyle(color: tokens.textPrimary),
                     ),
                     onTap: () {
                       Navigator.pop(ctx);
-                      onToggleCoringaResting();
+                      onToggleCoringa();
                     },
                   ),
-              ],
-              const Divider(color: Colors.white24),
-              ListTile(
-                leading: const Icon(Icons.exit_to_app, color: Colors.red),
-                title: const Text(
-                  "Desistiu (Remover)",
-                  style: TextStyle(color: Colors.red),
+                  if (isCoringa && onToggleCoringaResting != null)
+                    ListTile(
+                      leading: Icon(
+                        isCoringaResting ? Icons.play_arrow : Icons.hotel,
+                        color: const Color(0xFFEA580C),
+                      ),
+                      title: Text(
+                        isCoringaResting
+                            ? "Voltar do descanso"
+                            : "Descansar na próxima",
+                        style: TextStyle(color: tokens.textPrimary),
+                      ),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        onToggleCoringaResting();
+                      },
+                    ),
+                ],
+                Divider(color: tokens.border),
+                ListTile(
+                  leading: Icon(Icons.exit_to_app, color: tokens.error),
+                  title: Text(
+                    "Desistiu (Remover)",
+                    style: TextStyle(color: tokens.error),
+                  ),
+                  onTap: onGiveUp,
                 ),
-                onTap: onGiveUp,
-              ),
-            ],
-    ),
+              ],
+      );
+    },
   );
 }
 
@@ -115,39 +120,16 @@ void showRemovePlayerDialog({
   required Map<String, dynamic> player,
   required VoidCallback onConfirmRemove,
 }) {
-  showDialog(
-    context: context,
-    builder: (c) => AlertDialog(
-      backgroundColor: AppColors.headerBlue,
-      title: const Text(
-        "Remover?",
-        style: TextStyle(color: AppColors.textWhite),
-      ),
-      content: Text(
-        "Tirar ${player['name']} do time?",
-        style: const TextStyle(color: Colors.white70),
-      ),
-      actions: [
-        TextButton(
-          child: const Text(
-            "Cancelar",
-            style: TextStyle(color: Colors.white54),
-          ),
-          onPressed: () => Navigator.pop(c),
-        ),
-        TextButton(
-          child: const Text(
-            "Remover",
-            style: TextStyle(color: Colors.redAccent),
-          ),
-          onPressed: () {
-            onConfirmRemove();
-            Navigator.pop(c);
-          },
-        ),
-      ],
-    ),
-  );
+  showAppConfirmDialog(
+    context,
+    title: "Remover?",
+    message: "Tirar ${player['name']} do time?",
+    confirmLabel: "Remover",
+    cancelLabel: "Cancelar",
+    destructive: true,
+  ).then((confirmed) {
+    if (confirmed) onConfirmRemove();
+  });
 }
 
 /// Bottom sheet de substituição em 1 passo (estilo Sofascore — SH8).
@@ -161,120 +143,126 @@ void showSubstitutePlayerSheet({
   required VoidCallback onRemoveOnly,
   bool isCoringa = false,
 }) {
+  final parentTokens = context.appTokens;
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.surfaceElevated,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-    ),
-    builder: (ctx) => SafeArea(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(ctx).size.height * 0.7,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.arrow_downward,
-                    color: Colors.redAccent,
-                    size: 18,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      "Substituir ${outgoing['name']}",
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Divider(color: Colors.white12, height: 1),
-            if (candidates.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(20),
-                child: Text(
-                  isCoringa
-                      ? "Nenhum outro coringa disponível na fila."
-                      : "Nenhum jogador disponível na fila.",
-                  style: const TextStyle(color: Colors.white54, fontSize: 13),
-                ),
-              )
-            else
-              Flexible(
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  itemCount: candidates.length,
-                  separatorBuilder: (_, _) =>
-                      const Divider(color: Colors.white12, height: 1),
-                  itemBuilder: (_, index) {
-                    final candidate = candidates[index];
-                    return ListTile(
-                      leading: CircleAvatar(
-                        radius: 14,
-                        backgroundColor: Colors.green.withValues(alpha: 0.2),
-                        child: Text(
-                          '${index + 1}',
-                          style: const TextStyle(
-                            color: Colors.greenAccent,
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      title: Text(
-                        candidate['name']?.toString() ?? '',
-                        style: const TextStyle(
-                          color: AppColors.textWhite,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      trailing: const Icon(
-                        Icons.arrow_upward,
-                        color: Colors.greenAccent,
-                        size: 18,
-                      ),
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        onSelectIncoming(candidate);
-                      },
-                    );
-                  },
-                ),
-              ),
-            const Divider(color: Colors.white12, height: 1),
-            ListTile(
-              leading: const Icon(
-                Icons.person_remove_outlined,
-                color: Colors.redAccent,
-              ),
-              title: const Text(
-                "Apenas tirar de campo",
-                style: TextStyle(
-                  color: Colors.redAccent,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              onTap: () {
-                Navigator.pop(ctx);
-                onRemoveOnly();
-              },
-            ),
-          ],
-        ),
+    backgroundColor: parentTokens.surface,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(parentTokens.cardRadius > 0 ? 16 : 0),
       ),
     ),
+    builder: (ctx) {
+      final tokens = ctx.appTokens;
+      return SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(ctx).size.height * 0.7,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.arrow_downward,
+                      color: tokens.error,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        "Substituir ${outgoing['name']}",
+                        style: TextStyle(
+                          color: tokens.textPrimary,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Divider(color: tokens.border, height: 1),
+              if (candidates.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Text(
+                    isCoringa
+                        ? "Nenhum outro coringa disponível na fila."
+                        : "Nenhum jogador disponível na fila.",
+                    style: TextStyle(color: tokens.textMuted, fontSize: 13),
+                  ),
+                )
+              else
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: candidates.length,
+                    separatorBuilder: (_, _) =>
+                        Divider(color: tokens.border, height: 1),
+                    itemBuilder: (_, index) {
+                      final candidate = candidates[index];
+                      return ListTile(
+                        leading: CircleAvatar(
+                          radius: 14,
+                          backgroundColor: tokens.success.withValues(alpha: 0.18),
+                          child: Text(
+                            '${index + 1}',
+                            style: TextStyle(
+                              color: tokens.success,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        title: Text(
+                          candidate['name']?.toString() ?? '',
+                          style: TextStyle(
+                            color: tokens.textPrimary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        trailing: Icon(
+                          Icons.arrow_upward,
+                          color: tokens.success,
+                          size: 18,
+                        ),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          onSelectIncoming(candidate);
+                        },
+                      );
+                    },
+                  ),
+                ),
+              Divider(color: tokens.border, height: 1),
+              ListTile(
+                leading: Icon(
+                  Icons.person_remove_outlined,
+                  color: tokens.error,
+                ),
+                title: Text(
+                  "Apenas tirar de campo",
+                  style: TextStyle(
+                    color: tokens.error,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  onRemoveOnly();
+                },
+              ),
+            ],
+          ),
+        ),
+      );
+    },
   );
 }
 
@@ -284,60 +272,74 @@ void showConfirmGiveUpDialog({
 }) {
   showDialog(
     context: context,
-    builder: (c) => AlertDialog(
-      backgroundColor: AppColors.headerBlue,
-      title: const Text(
-        "Desistência",
-        style: TextStyle(color: AppColors.textWhite),
-      ),
-      content: const Text(
-        "Ele sai dos times/fila, mas continua na lista (marcado como inativo). Confirmar?",
-        style: TextStyle(color: Colors.white70),
-      ),
-      actions: [
-        TextButton(
-          child: const Text(
-            "Cancelar",
-            style: TextStyle(color: Colors.white54),
-          ),
-          onPressed: () => Navigator.pop(c),
+    builder: (c) {
+      final tokens = c.appTokens;
+      return AlertDialog(
+        backgroundColor: tokens.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(tokens.cardRadius),
+          side: BorderSide(color: tokens.border, width: tokens.borderWidth),
         ),
-        TextButton(
-          child: const Text(
-            "Confirmar",
-            style: TextStyle(color: Colors.redAccent),
-          ),
-          onPressed: () {
-            onConfirm();
-            Navigator.pop(c);
-            Navigator.pop(context);
-          },
+        title: Text(
+          "Desistência",
+          style: TextStyle(color: tokens.textPrimary),
         ),
-      ],
-    ),
+        content: Text(
+          "Ele sai dos times/fila, mas continua na lista (marcado como inativo). Confirmar?",
+          style: TextStyle(color: tokens.textMuted),
+        ),
+        actions: [
+          TextButton(
+            child: Text(
+              "Cancelar",
+              style: TextStyle(color: tokens.textMuted),
+            ),
+            onPressed: () => Navigator.pop(c),
+          ),
+          TextButton(
+            child: Text(
+              "Confirmar",
+              style: TextStyle(color: tokens.error),
+            ),
+            onPressed: () {
+              onConfirm();
+              Navigator.pop(c);
+              Navigator.pop(context);
+            },
+          ),
+        ],
+      );
+    },
   );
 }
 
 void showNoRegisteredPlayersDialog(BuildContext context) {
   showDialog(
     context: context,
-    builder: (c) => AlertDialog(
-      backgroundColor: AppColors.headerBlue,
-      title: const Text(
-        "Nenhum Jogador Cadastrado",
-        style: TextStyle(color: Colors.redAccent),
-      ),
-      content: const Text(
-        "Você precisa cadastrar jogadores na tela 'Jogadores'.",
-        style: TextStyle(color: Colors.white70),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(c),
-          child: const Text("OK", style: TextStyle(color: Colors.white)),
+    builder: (c) {
+      final tokens = c.appTokens;
+      return AlertDialog(
+        backgroundColor: tokens.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(tokens.cardRadius),
+          side: BorderSide(color: tokens.border, width: tokens.borderWidth),
         ),
-      ],
-    ),
+        title: Text(
+          "Nenhum Jogador Cadastrado",
+          style: TextStyle(color: tokens.error),
+        ),
+        content: Text(
+          "Você precisa cadastrar jogadores na tela 'Jogadores'.",
+          style: TextStyle(color: tokens.textMuted),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: Text("OK", style: TextStyle(color: tokens.accentText)),
+          ),
+        ],
+      );
+    },
   );
 }
 
@@ -372,11 +374,16 @@ void showMultiSelectPlayersDialog({
               ),
         );
 
+        final tokens = c.appTokens;
         return AlertDialog(
-          backgroundColor: AppColors.headerBlue,
-          title: const Text(
+          backgroundColor: tokens.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(tokens.cardRadius),
+            side: BorderSide(color: tokens.border, width: tokens.borderWidth),
+          ),
+          title: Text(
             "Adicionar Jogadores",
-            style: TextStyle(color: AppColors.textWhite),
+            style: TextStyle(color: tokens.textPrimary),
           ),
           contentPadding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
           content: SizedBox(
@@ -385,19 +392,19 @@ void showMultiSelectPlayersDialog({
             child: Column(
               children: [
                 TextField(
-                  style: const TextStyle(color: Colors.white),
+                  style: TextStyle(color: tokens.textPrimary),
                   decoration: InputDecoration(
                     hintText: "Buscar nome...",
-                    hintStyle: const TextStyle(color: Colors.white30),
-                    prefixIcon: const Icon(
+                    hintStyle: TextStyle(color: tokens.textMuted),
+                    prefixIcon: Icon(
                       Icons.search,
-                      color: Colors.white54,
+                      color: tokens.textMuted,
                     ),
                     filled: true,
-                    fillColor: AppColors.deepBlue,
+                    fillColor: tokens.surfaceAlt,
                     contentPadding: const EdgeInsets.symmetric(vertical: 0),
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(tokens.controlRadius),
                       borderSide: BorderSide.none,
                     ),
                   ),
@@ -408,22 +415,22 @@ void showMultiSelectPlayersDialog({
                 const SizedBox(height: 12),
                 Expanded(
                   child: available.isEmpty
-                      ? const Center(
+                      ? Center(
                           child: Text(
                             "Nenhum jogador encontrado.",
-                            style: TextStyle(color: Colors.white54),
+                            style: TextStyle(color: tokens.textMuted),
                           ),
                         )
                       : ListView.builder(
                           itemCount: available.length,
                           itemBuilder: (c, i) => CheckboxListTile(
-                            activeColor: AppColors.accentBlue,
-                            checkColor: AppColors.textWhite,
+                            activeColor: tokens.accent,
+                            checkColor: tokens.onAccent,
                             contentPadding: EdgeInsets.zero,
                             title: Text(
                               available[i]['name'],
-                              style: const TextStyle(
-                                color: AppColors.textWhite,
+                              style: TextStyle(
+                                color: tokens.textPrimary,
                               ),
                             ),
                             value: tempSelected.contains(available[i]),
@@ -441,9 +448,9 @@ void showMultiSelectPlayersDialog({
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(c),
-              child: const Text(
+              child: Text(
                 "Cancelar",
-                style: TextStyle(color: Colors.redAccent),
+                style: TextStyle(color: tokens.error),
               ),
             ),
             TextButton(
@@ -451,10 +458,10 @@ void showMultiSelectPlayersDialog({
                 onConfirm(tempSelected);
                 Navigator.pop(c);
               },
-              child: const Text(
+              child: Text(
                 "OK",
                 style: TextStyle(
-                  color: AppColors.accentBlue,
+                  color: tokens.accentText,
                   fontWeight: FontWeight.bold,
                 ),
               ),

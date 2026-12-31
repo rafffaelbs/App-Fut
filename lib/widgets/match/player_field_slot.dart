@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../constants/app_colors.dart';
+import '../../theme/app_theme_tokens.dart';
 import '../../services/team_style_manager.dart';
 import '../../utils/overall_calculator.dart';
 import '../shared/player_name_text.dart';
@@ -18,10 +18,12 @@ class PlayerFieldSlot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     final hasPlayer = player != null;
     final teamColor = TeamStyleManager.instance.bySide(isLeft: isRed).color;
     final iconPath = hasPlayer ? player!['icon'] as String? : null;
     final rating = hasPlayer ? playerOverallOf(player!) : 0.0;
+    final isLightTeam = teamColor.computeLuminance() > 0.8;
 
     return GestureDetector(
       onTap: onTap,
@@ -30,14 +32,17 @@ class PlayerFieldSlot extends StatelessWidget {
         decoration: BoxDecoration(
           color: hasPlayer
               ? (isRed
-                    ? AppColors.surfaceSubtle.withValues(alpha: 0.90)
-                    : AppColors.surfaceElevated.withValues(alpha: 0.90))
+                    ? tokens.surfaceAlt.withValues(alpha: 0.92)
+                    : tokens.surface.withValues(alpha: 0.92))
               : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(tokens.controlRadius),
           border: Border.all(
             color: hasPlayer
-                ? teamColor.withValues(alpha: isRed ? 0.5 : 0.35)
-                : Colors.white12,
+                ? (isLightTeam
+                    ? tokens.whiteTeamBorder
+                    : teamColor.withValues(alpha: isRed ? 0.5 : 0.35))
+                : tokens.border.withValues(alpha: 0.5),
+            width: tokens.borderWidth,
             style: hasPlayer ? BorderStyle.solid : BorderStyle.none,
           ),
         ),
@@ -48,14 +53,16 @@ class PlayerFieldSlot extends StatelessWidget {
               radius: 18,
               backgroundColor: hasPlayer
                   ? teamColor.withValues(alpha: isRed ? 0.25 : 0.15)
-                  : Colors.black12,
+                  : tokens.surfaceAlt.withValues(alpha: 0.5),
               backgroundImage: iconPath != null ? AssetImage(iconPath) : null,
               child: !hasPlayer
-                  ? const Icon(Icons.add, color: Colors.white24)
+                  ? Icon(Icons.add, color: tokens.textMuted)
                   : (iconPath == null
                         ? Icon(
                             Icons.person,
-                            color: isRed ? teamColor : Colors.white,
+                            color: isLightTeam
+                                ? tokens.textPrimary
+                                : (isRed ? teamColor : tokens.textPrimary),
                           )
                         : null),
             ),
@@ -71,7 +78,7 @@ class PlayerFieldSlot extends StatelessWidget {
                     name: hasPlayer ? player!['name'].toString() : "Vazio",
                     player: player,
                     style: TextStyle(
-                      color: hasPlayer ? AppColors.textWhite : Colors.white38,
+                      color: hasPlayer ? tokens.textPrimary : tokens.textMuted,
                       fontWeight: hasPlayer
                           ? FontWeight.bold
                           : FontWeight.normal,

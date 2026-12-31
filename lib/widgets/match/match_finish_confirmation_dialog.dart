@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import '../../constants/app_colors.dart';
+import '../../theme/app_theme_tokens.dart';
 import '../../utils/constants.dart';
 import '../../utils/player_identity.dart';
 
@@ -145,13 +145,17 @@ class _MatchFinishConfirmationDialogState
   }
 
   void _openManualSelection() {
+    final parentTokens = context.appTokens;
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppColors.deepBlue,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      backgroundColor: parentTokens.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(parentTokens.cardRadius > 0 ? 16 : 0),
+        ),
       ),
       builder: (bCtx) {
+        final tokens = bCtx.appTokens;
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
@@ -159,18 +163,18 @@ class _MatchFinishConfirmationDialogState
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                   child: Text(
                     'Escolha quem sai de campo:',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: tokens.textPrimary,
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
-                const Divider(color: Colors.white24),
+                Divider(color: tokens.border),
                 ...widget.manualOptions.map((opt) {
                   final isSelected = opt.type == _currentAction.type;
                   return ListTile(
@@ -179,21 +183,21 @@ class _MatchFinishConfirmationDialogState
                           ? Icons.radio_button_checked
                           : Icons.radio_button_off,
                       color: isSelected
-                          ? AppColors.accentBlue
-                          : AppColors.textMuted,
+                          ? tokens.accent
+                          : tokens.textMuted,
                     ),
                     title: Text(
                       opt.title,
                       style: TextStyle(
-                        color: Colors.white,
+                        color: tokens.textPrimary,
                         fontWeight:
                             isSelected ? FontWeight.bold : FontWeight.normal,
                       ),
                     ),
                     subtitle: Text(
                       opt.description,
-                      style: const TextStyle(
-                          color: Colors.white60, fontSize: 12),
+                      style: TextStyle(
+                          color: tokens.textMuted, fontSize: 12),
                     ),
                     onTap: () {
                       Navigator.pop(bCtx);
@@ -211,15 +215,16 @@ class _MatchFinishConfirmationDialogState
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     final isConfirmDisabled = widget.timerEnabled && _remainingSeconds > 0;
 
     return PopScope(
       canPop: false,
       child: AlertDialog(
-        backgroundColor: AppColors.headerBlue,
+        backgroundColor: tokens.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: AppColors.borderSubtle),
+          borderRadius: BorderRadius.circular(tokens.cardRadius),
+          side: BorderSide(color: tokens.border, width: tokens.borderWidth),
         ),
         titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
         contentPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
@@ -238,8 +243,8 @@ class _MatchFinishConfirmationDialogState
             const SizedBox(height: 6),
             Text(
               'Placar Final: ${widget.scoreRed} x ${widget.scoreWhite}',
-              style: const TextStyle(
-                color: Colors.white70,
+              style: TextStyle(
+                color: tokens.textMuted,
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
               ),
@@ -256,10 +261,10 @@ class _MatchFinishConfirmationDialogState
                 width: double.infinity,
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: AppColors.deepBlue.withValues(alpha: 0.8),
-                  borderRadius: BorderRadius.circular(12),
+                  color: tokens.surfaceAlt,
+                  borderRadius: BorderRadius.circular(tokens.cardRadius),
                   border: Border.all(
-                    color: AppColors.accentBlue.withValues(alpha: 0.7),
+                    color: tokens.accent.withValues(alpha: 0.7),
                     width: 1.5,
                   ),
                 ),
@@ -272,17 +277,16 @@ class _MatchFinishConfirmationDialogState
                           padding: const EdgeInsets.symmetric(
                               horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
-                            color: AppColors.accentBlue.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(6),
+                            color: tokens.accentSoft,
+                            borderRadius: BorderRadius.circular(tokens.chipRadius),
                             border: Border.all(
-                              color:
-                                  AppColors.accentBlue.withValues(alpha: 0.4),
+                              color: tokens.accent.withValues(alpha: 0.4),
                             ),
                           ),
                           child: Text(
                             _currentAction.badgeText.toUpperCase(),
-                            style: const TextStyle(
-                              color: AppColors.accentBlueLight,
+                            style: TextStyle(
+                              color: tokens.accentText,
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
                               letterSpacing: 0.5,
@@ -294,8 +298,8 @@ class _MatchFinishConfirmationDialogState
                     const SizedBox(height: 8),
                     Text(
                       _currentAction.title,
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: tokens.textPrimary,
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                       ),
@@ -303,37 +307,41 @@ class _MatchFinishConfirmationDialogState
                     const SizedBox(height: 4),
                     Text(
                       _currentAction.description,
-                      style: const TextStyle(
-                        color: Colors.white70,
+                      style: TextStyle(
+                        color: tokens.textMuted,
                         fontSize: 13,
                       ),
                     ),
-                    const Divider(color: Colors.white12, height: 20),
+                    Divider(color: tokens.border, height: 20),
                     _buildDetailRow(
+                      tokens: tokens,
                       icon: Icons.logout,
-                      iconColor: Colors.redAccent,
+                      iconColor: tokens.error,
                       label: 'Sai:',
                       value: _currentAction.leavingSummary,
                     ),
                     const SizedBox(height: 6),
                     _buildDetailRow(
+                      tokens: tokens,
                       icon: Icons.check_circle_outline,
-                      iconColor: Colors.greenAccent,
+                      iconColor: tokens.success,
                       label: 'Fica:',
                       value: _currentAction.stayingSummary,
                     ),
                     const SizedBox(height: 6),
                     _buildDetailRow(
+                      tokens: tokens,
                       icon: Icons.login,
-                      iconColor: AppColors.accentBlueLight,
+                      iconColor: tokens.accentText,
                       label: 'Entra:',
                       value: _formatEnteringPlayers(_currentAction.entering),
                     ),
                     if (_currentAction.queueNote != null) ...[
                       const SizedBox(height: 6),
                       _buildDetailRow(
+                        tokens: tokens,
                         icon: Icons.swap_vert,
-                        iconColor: Colors.amberAccent,
+                        iconColor: tokens.warning,
                         label: 'Fila:',
                         value: _currentAction.queueNote!,
                       ),
@@ -341,8 +349,9 @@ class _MatchFinishConfirmationDialogState
                     if (_currentAction.balanceNote != null) ...[
                       const SizedBox(height: 6),
                       _buildDetailRow(
+                        tokens: tokens,
                         icon: Icons.balance,
-                        iconColor: Colors.greenAccent,
+                        iconColor: tokens.success,
                         label: 'Equilíbrio:',
                         value: _currentAction.balanceNote!,
                       ),
@@ -356,16 +365,16 @@ class _MatchFinishConfirmationDialogState
                   contentPadding: EdgeInsets.zero,
                   dense: true,
                   controlAffinity: ListTileControlAffinity.leading,
-                  activeColor: AppColors.accentBlue,
+                  activeColor: tokens.accent,
                   value: _mixAll,
                   onChanged: (v) => setState(() => _mixAll = v ?? false),
-                  title: const Text(
+                  title: Text(
                     'Equilibrar os times em campo',
-                    style: TextStyle(color: Colors.white, fontSize: 13),
+                    style: TextStyle(color: tokens.textPrimary, fontSize: 13),
                   ),
-                  subtitle: const Text(
+                  subtitle: Text(
                     'Refaz os dois times, equilibrados, depois de montar a próxima partida.',
-                    style: TextStyle(color: Colors.white54, fontSize: 11),
+                    style: TextStyle(color: tokens.textMuted, fontSize: 11),
                   ),
                 ),
               if (widget.showCoringasRestOption)
@@ -373,17 +382,17 @@ class _MatchFinishConfirmationDialogState
                   contentPadding: EdgeInsets.zero,
                   dense: true,
                   controlAffinity: ListTileControlAffinity.leading,
-                  activeColor: AppColors.goldAccent,
+                  activeColor: const Color(0xFFD97706),
                   value: _restCoringas,
                   onChanged: (v) =>
                       setState(() => _restCoringas = v ?? false),
-                  title: const Text(
+                  title: Text(
                     'Coringas descansam na próxima',
-                    style: TextStyle(color: Colors.white, fontSize: 13),
+                    style: TextStyle(color: tokens.textPrimary, fontSize: 13),
                   ),
-                  subtitle: const Text(
+                  subtitle: Text(
                     'Mantém a posição deles na fila de coringas sem desativar o estado.',
-                    style: TextStyle(color: Colors.white54, fontSize: 11),
+                    style: TextStyle(color: tokens.textMuted, fontSize: 11),
                   ),
                 ),
             ],
@@ -396,11 +405,11 @@ class _MatchFinishConfirmationDialogState
               Expanded(
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    side: const BorderSide(color: Colors.white38),
+                    foregroundColor: tokens.textPrimary,
+                    side: BorderSide(color: tokens.border),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(tokens.controlRadius),
                     ),
                   ),
                   onPressed: _openManualSelection,
@@ -422,15 +431,15 @@ class _MatchFinishConfirmationDialogState
                   child: ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: isConfirmDisabled
-                          ? Colors.white12
-                          : AppColors.accentBlue,
+                          ? tokens.surfaceAlt
+                          : tokens.accent,
                       foregroundColor: isConfirmDisabled
-                          ? Colors.white38
-                          : AppColors.textWhite,
+                          ? tokens.textMuted
+                          : tokens.onAccent,
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       elevation: isConfirmDisabled ? 0 : 2,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(tokens.controlRadius),
                       ),
                     ),
                     onPressed: isConfirmDisabled
@@ -473,6 +482,7 @@ class _MatchFinishConfirmationDialogState
   }
 
   Widget _buildDetailRow({
+    required AppThemeTokens tokens,
     required IconData icon,
     required Color iconColor,
     required String label,
@@ -485,8 +495,8 @@ class _MatchFinishConfirmationDialogState
         const SizedBox(width: 6),
         Text(
           '$label ',
-          style: const TextStyle(
-            color: Colors.white60,
+          style: TextStyle(
+            color: tokens.textMuted,
             fontSize: 12,
             fontWeight: FontWeight.bold,
           ),
@@ -494,8 +504,8 @@ class _MatchFinishConfirmationDialogState
         Expanded(
           child: Text(
             value,
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: tokens.textPrimary,
               fontSize: 12,
             ),
           ),

@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../constants/app_colors.dart';
 import '../../models/team_style.dart';
+import '../../theme/app_theme_tokens.dart';
+import '../shared/app_segmented_tabs.dart';
 import 'match_events_panel.dart';
 import 'match_player_tile.dart';
 import 'tactical_pitch.dart';
@@ -76,11 +77,12 @@ class GoalScorersBar extends StatelessWidget {
     if (redScorers.isEmpty && whiteScorers.isEmpty) {
       return const SizedBox.shrink();
     }
+    final tokens = context.appTokens;
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.headerBlue,
+      decoration: BoxDecoration(
+        color: tokens.surface,
         border: Border(
-          bottom: BorderSide(color: AppColors.borderSubtle, width: 1),
+          bottom: BorderSide(color: tokens.border, width: tokens.borderWidth),
         ),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
@@ -199,6 +201,7 @@ class MatchTab extends StatelessWidget {
       checkMotm(activeGkWhite!, s);
     }
 
+    final tokens = context.appTokens;
     return LayoutBuilder(
       builder: (context, box) => Stack(
         children: [
@@ -219,8 +222,10 @@ class MatchTab extends StatelessWidget {
                             redWinStreak > 0
                                 ? "🔥 Sequência: $redWinStreak${winLimit > 0 ? '/$winLimit' : ''}"
                                 : "",
-                            style: const TextStyle(
-                              color: Colors.redAccent,
+                            style: TextStyle(
+                              color: leftStyle.color.computeLuminance() > 0.8 && !tokens.isDark
+                                  ? tokens.textPrimary
+                                  : leftStyle.accent,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -228,8 +233,8 @@ class MatchTab extends StatelessWidget {
                             whiteWinStreak > 0
                                 ? "🔥 Sequência: $whiteWinStreak${winLimit > 0 ? '/$winLimit' : ''}"
                                 : "",
-                            style: const TextStyle(
-                              color: Colors.white,
+                            style: TextStyle(
+                              color: tokens.textPrimary,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -261,10 +266,9 @@ class MatchTab extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Container(
-                            decoration: const BoxDecoration(
+                            decoration: BoxDecoration(
                               border: Border(
-                                right:
-                                    BorderSide(color: Colors.white10, width: 1),
+                                right: BorderSide(color: tokens.border, width: 1),
                               ),
                             ),
                             child: Column(
@@ -275,7 +279,9 @@ class MatchTab extends StatelessWidget {
                                   child: Text(
                                     "Linha ${leftStyle.shortLabel}",
                                     style: TextStyle(
-                                      color: leftStyle.accent,
+                                      color: leftStyle.color.computeLuminance() > 0.8 && !tokens.isDark
+                                          ? tokens.textPrimary
+                                          : leftStyle.accent,
                                       fontWeight: FontWeight.bold,
                                       fontSize: 12,
                                     ),
@@ -304,7 +310,9 @@ class MatchTab extends StatelessWidget {
                                 child: Text(
                                   "Linha ${rightStyle.shortLabel}",
                                   style: TextStyle(
-                                    color: rightStyle.accent,
+                                    color: rightStyle.color.computeLuminance() > 0.8 && !tokens.isDark
+                                        ? tokens.textPrimary
+                                        : rightStyle.accent,
                                     fontWeight: FontWeight.bold,
                                     fontSize: 12,
                                   ),
@@ -330,9 +338,9 @@ class MatchTab extends StatelessWidget {
                           horizontal: 12.0, vertical: 16.0),
                       child: Row(
                         children: [
-                          _buildGkTile(true),
+                          _buildGkTile(tokens, true),
                           const SizedBox(width: 12),
-                          _buildGkTile(false),
+                          _buildGkTile(tokens, false),
                         ],
                       ),
                     ),
@@ -353,83 +361,37 @@ class MatchTab extends StatelessWidget {
   }
 
   Widget _buildPitchListToggle() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-      child: Row(
-        children: [
-          Expanded(
-            child: _viewModeChip(
-              selected: showTacticalPitch,
-              icon: Icons.sports_soccer,
-              label: 'Campo tático',
-              onTap: () => onSetShowTacticalPitch(true),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _viewModeChip(
-              selected: !showTacticalPitch,
-              icon: Icons.view_list,
-              label: 'Lista',
-              onTap: () => onSetShowTacticalPitch(false),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _viewModeChip({
-    required bool selected,
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-  }) {
-    return Material(
-      color: selected ? AppColors.accentBlue : AppColors.surfaceSubtle,
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: selected ? AppColors.accentBlue : AppColors.borderSubtle,
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 16,
-                color: selected ? AppColors.textWhite : AppColors.textMuted,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  color: selected ? AppColors.textWhite : AppColors.textMuted,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 12,
-                ),
-              ),
-            ],
-          ),
+    return AppSegmentedTabs<bool>(
+      margin: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+      selected: showTacticalPitch,
+      onChanged: onSetShowTacticalPitch,
+      items: const [
+        AppTabItem(
+          value: true,
+          label: 'Campo tático',
+          icon: Icons.sports_soccer,
         ),
-      ),
+        AppTabItem(
+          value: false,
+          label: 'Lista',
+          icon: Icons.view_list,
+        ),
+      ],
     );
   }
 
-  Widget _buildGkTile(bool isRed) {
+  Widget _buildGkTile(AppThemeTokens tokens, bool isRed) {
     final gk = isRed ? activeGkRed : activeGkWhite;
     final sideStyle = isRed ? leftStyle : rightStyle;
-    final teamColor = sideStyle.accent;
-    final borderColor = isRed
-        ? sideStyle.accent.withValues(alpha: 0.4)
-        : AppColors.borderSubtle;
+    final isLightTeam = sideStyle.color.computeLuminance() > 0.8;
+    final teamColor = isLightTeam && !tokens.isDark
+        ? tokens.textPrimary
+        : sideStyle.accent;
+    final borderColor = isLightTeam
+        ? tokens.whiteTeamBorder
+        : (isRed
+            ? sideStyle.accent.withValues(alpha: 0.4)
+            : tokens.border);
 
     return Expanded(
       child: GestureDetector(
@@ -437,9 +399,10 @@ class MatchTab extends StatelessWidget {
         child: Container(
           height: 42,
           decoration: BoxDecoration(
-            color: AppColors.headerBlue,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: borderColor),
+            color: tokens.surface,
+            borderRadius: BorderRadius.circular(tokens.cardRadius),
+            border: Border.all(color: borderColor, width: tokens.borderWidth),
+            boxShadow: tokens.cardShadow,
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -450,7 +413,7 @@ class MatchTab extends StatelessWidget {
                 child: Text(
                   gk != null ? gk['name'] : "Goleiro",
                   style: TextStyle(
-                    color: gk != null ? AppColors.textWhite : AppColors.textMuted,
+                    color: gk != null ? tokens.textPrimary : tokens.textMuted,
                     fontWeight: FontWeight.bold,
                     fontSize: 13,
                   ),

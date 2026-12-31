@@ -6,8 +6,9 @@ import '../../domain/services/setup_outbox_info.dart'
 import 'package:flutter/services.dart';
 
 import '../../app/app_services.dart';
-import '../../constants/app_colors.dart';
 import '../../models/team_style.dart';
+import '../../theme/app_theme_tokens.dart';
+import '../../widgets/shared/app_confirm_dialog.dart';
 import '../../widgets/shared/player_name_text.dart';
 
 void showEditAssistDialog({
@@ -19,73 +20,80 @@ void showEditAssistDialog({
 }) {
   showDialog(
     context: context,
-    builder: (ctx) => SimpleDialog(
-      backgroundColor: AppColors.headerBlue,
-      title: const Text(
-        "Editar Assistência",
-        style: TextStyle(
-          color: AppColors.highlightBlue,
-          fontWeight: FontWeight.bold,
+    builder: (ctx) {
+      final tokens = ctx.appTokens;
+      return SimpleDialog(
+        backgroundColor: tokens.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(tokens.cardRadius),
+          side: BorderSide(color: tokens.border, width: tokens.borderWidth),
         ),
-      ),
-      children: [
-        SimpleDialogOption(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 24),
-          child: const Text(
-            "Jogada Individual (Remover Assist.)",
-            style: TextStyle(color: Colors.redAccent, fontSize: 16),
+        title: Text(
+          "Editar Assistência",
+          style: TextStyle(
+            color: tokens.accentText,
+            fontWeight: FontWeight.bold,
           ),
-          onPressed: () {
-            Navigator.pop(ctx);
-            onClearAssist();
-          },
         ),
-        const Divider(color: Colors.white12),
-        ...teammates.map(
-          (teammate) => SimpleDialogOption(
+        children: [
+          SimpleDialogOption(
             padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 24),
-            child: PlayerNameText(
-              name: teammate['name'].toString(),
-              nameEffect: teammate['name_effect']?.toString(),
-              style: const TextStyle(
-                color: AppColors.textWhite,
-                fontSize: 16,
-              ),
+            child: Text(
+              "Jogada Individual (Remover Assist.)",
+              style: TextStyle(color: tokens.error, fontSize: 16),
             ),
             onPressed: () {
               Navigator.pop(ctx);
-              onSelectTeammate(teammate);
+              onClearAssist();
             },
           ),
-        ),
-        const Divider(color: Colors.white12),
-        SimpleDialogOption(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 24),
-          child: const Row(
-            children: [
-              Icon(
-                Icons.sports_handball,
-                color: AppColors.textWhite,
-                size: 20,
-              ),
-              SizedBox(width: 8),
-              Text(
-                "Goleiro",
+          Divider(color: tokens.border),
+          ...teammates.map(
+            (teammate) => SimpleDialogOption(
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 24),
+              child: PlayerNameText(
+                name: teammate['name'].toString(),
+                nameEffect: teammate['name_effect']?.toString(),
                 style: TextStyle(
-                  color: AppColors.textWhite,
+                  color: tokens.textPrimary,
                   fontSize: 16,
-                  fontWeight: FontWeight.bold,
                 ),
               ),
-            ],
+              onPressed: () {
+                Navigator.pop(ctx);
+                onSelectTeammate(teammate);
+              },
+            ),
           ),
-          onPressed: () {
-            Navigator.pop(ctx);
-            onSelectGoalkeeper();
-          },
-        ),
-      ],
-    ),
+          Divider(color: tokens.border),
+          SimpleDialogOption(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 24),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.sports_handball,
+                  color: tokens.textPrimary,
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  "Goleiro",
+                  style: TextStyle(
+                    color: tokens.textPrimary,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+            onPressed: () {
+              Navigator.pop(ctx);
+              onSelectGoalkeeper();
+            },
+          ),
+        ],
+      );
+    },
   );
 }
 
@@ -104,22 +112,27 @@ void showMatchSummaryDialog({
     builder: (ctx) {
       return StatefulBuilder(
         builder: (context, setDialogState) {
+          final tokens = context.appTokens;
           return AlertDialog(
-            backgroundColor: AppColors.deepBlue,
+            backgroundColor: tokens.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(tokens.cardRadius),
+              side: BorderSide(color: tokens.border, width: tokens.borderWidth),
+            ),
             title: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
+                Text(
                   "Súmula",
                   style: TextStyle(
-                    color: Colors.white,
+                    color: tokens.textPrimary,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
                 Text(
                   "${getScoreRed()} x ${getScoreWhite()}",
-                  style: const TextStyle(
-                    color: AppColors.accentBlue,
+                  style: tokens.numberStyle(
+                    color: tokens.accentText,
                     fontWeight: FontWeight.bold,
                     fontSize: 20,
                   ),
@@ -130,10 +143,10 @@ void showMatchSummaryDialog({
               width: double.maxFinite,
               height: MediaQuery.of(context).size.height * 0.5,
               child: matchEvents.isEmpty
-                  ? const Center(
+                  ? Center(
                       child: Text(
                         "Nenhum evento registrado.",
-                        style: TextStyle(color: Colors.white54),
+                        style: TextStyle(color: tokens.textMuted),
                       ),
                     )
                   : ListView.builder(
@@ -142,19 +155,19 @@ void showMatchSummaryDialog({
                       itemBuilder: (c, i) {
                         final ev = matchEvents[i];
                         IconData icon = Icons.circle;
-                        Color iconColor = Colors.grey;
+                        Color iconColor = tokens.textMuted;
                         if (ev['type'] == 'goal') {
                           icon = Icons.sports_soccer;
-                          iconColor = Colors.greenAccent;
+                          iconColor = tokens.success;
                         } else if (ev['type'] == 'own_goal') {
                           icon = Icons.error_outline;
-                          iconColor = Colors.redAccent;
+                          iconColor = tokens.error;
                         } else if (ev['type'] == 'yellow_card') {
                           icon = Icons.style;
-                          iconColor = Colors.yellow;
+                          iconColor = const Color(0xFFEAB308);
                         } else if (ev['type'] == 'red_card') {
                           icon = Icons.style;
-                          iconColor = Colors.red;
+                          iconColor = tokens.error;
                         }
 
                         return ListTile(
@@ -163,7 +176,7 @@ void showMatchSummaryDialog({
                           leading: Icon(icon, color: iconColor, size: 20),
                           title: Text(
                             "${ev['player']} (${ev['team']})",
-                            style: const TextStyle(color: Colors.white),
+                            style: TextStyle(color: tokens.textPrimary),
                           ),
                           subtitle: Text(
                             ev['type'] == 'goal'
@@ -171,8 +184,8 @@ void showMatchSummaryDialog({
                                     ? "Assist: ${ev['assist']}"
                                     : "Individual")
                                 : "",
-                            style: const TextStyle(
-                              color: Colors.white54,
+                            style: TextStyle(
+                              color: tokens.textMuted,
                               fontSize: 12,
                             ),
                           ),
@@ -181,18 +194,18 @@ void showMatchSummaryDialog({
                             children: [
                               if (ev['type'] == 'goal')
                                 IconButton(
-                                  icon: const Icon(
+                                  icon: Icon(
                                     Icons.edit,
-                                    color: Colors.amber,
+                                    color: tokens.warning,
                                     size: 20,
                                   ),
                                   onPressed: () =>
                                       onEditAssist(i, setDialogState),
                                 ),
                               IconButton(
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.delete_outline,
-                                  color: Colors.redAccent,
+                                  color: tokens.error,
                                   size: 20,
                                 ),
                                 onPressed: () {
@@ -209,14 +222,15 @@ void showMatchSummaryDialog({
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text(
+                child: Text(
                   "Voltar ao Jogo",
-                  style: TextStyle(color: Colors.white54),
+                  style: TextStyle(color: tokens.textMuted),
                 ),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.green,
+                  backgroundColor: tokens.success,
+                  foregroundColor: Colors.white,
                 ),
                 onPressed: AppServices.instance.features.isReadOnly
                     ? null
@@ -227,7 +241,6 @@ void showMatchSummaryDialog({
                 child: const Text(
                   "Encerrar Partida",
                   style: TextStyle(
-                    color: Colors.white,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -250,39 +263,52 @@ void showChooseWinnerForSplitDialog({
   showDialog(
     context: context,
     barrierDismissible: false,
-    builder: (ctx) => AlertDialog(
-      backgroundColor: AppColors.headerBlue,
-      title: const Text(
-        "Dividir qual time?",
-        style: TextStyle(color: Colors.white),
-      ),
-      content: const Text(
-        "Empate: escolha o time que vai ser dividido.",
-        style: TextStyle(color: Colors.white70),
-      ),
-      actions: [
-        TextButton(
-          child: Text(
-            leftStyle.shortLabel,
-            style: TextStyle(color: leftStyle.accent),
-          ),
-          onPressed: () {
-            Navigator.pop(ctx);
-            onChooseLeft();
-          },
+    builder: (ctx) {
+      final tokens = ctx.appTokens;
+      final leftColor = leftStyle.color.computeLuminance() > 0.8 && !tokens.isDark
+          ? tokens.textPrimary
+          : leftStyle.accent;
+      final rightColor = rightStyle.color.computeLuminance() > 0.8 && !tokens.isDark
+          ? tokens.textPrimary
+          : rightStyle.accent;
+      return AlertDialog(
+        backgroundColor: tokens.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(tokens.cardRadius),
+          side: BorderSide(color: tokens.border, width: tokens.borderWidth),
         ),
-        TextButton(
-          child: Text(
-            rightStyle.shortLabel,
-            style: TextStyle(color: rightStyle.accent),
-          ),
-          onPressed: () {
-            Navigator.pop(ctx);
-            onChooseRight();
-          },
+        title: Text(
+          "Dividir qual time?",
+          style: TextStyle(color: tokens.textPrimary),
         ),
-      ],
-    ),
+        content: Text(
+          "Empate: escolha o time que vai ser dividido.",
+          style: TextStyle(color: tokens.textMuted),
+        ),
+        actions: [
+          TextButton(
+            child: Text(
+              leftStyle.shortLabel,
+              style: TextStyle(color: leftColor),
+            ),
+            onPressed: () {
+              Navigator.pop(ctx);
+              onChooseLeft();
+            },
+          ),
+          TextButton(
+            child: Text(
+              rightStyle.shortLabel,
+              style: TextStyle(color: rightColor),
+            ),
+            onPressed: () {
+              Navigator.pop(ctx);
+              onChooseRight();
+            },
+          ),
+        ],
+      );
+    },
   );
 }
 
@@ -294,47 +320,54 @@ void showLeaversPopupDialog({
   showDialog(
     context: context,
     barrierDismissible: false,
-    builder: (ctx) => PopScope(
-      canPop: false,
-      child: AlertDialog(
-        backgroundColor: AppColors.deepBlue,
-        title: const Text(
-          "Saindo de Campo",
-          style: TextStyle(color: Colors.redAccent),
-        ),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: ListView.builder(
-            shrinkWrap: true,
-            itemCount: leavers.length,
-            itemBuilder: (c, i) => ListTile(
-              dense: true,
-              leading: const Icon(
-                Icons.arrow_downward,
-                color: Colors.redAccent,
-              ),
-              title: Text(
-                leavers[i]['name'],
-                style: const TextStyle(color: Colors.redAccent, fontSize: 16),
+    builder: (ctx) {
+      final tokens = ctx.appTokens;
+      return PopScope(
+        canPop: false,
+        child: AlertDialog(
+          backgroundColor: tokens.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(tokens.cardRadius),
+            side: BorderSide(color: tokens.border, width: tokens.borderWidth),
+          ),
+          title: Text(
+            "Saindo de Campo",
+            style: TextStyle(color: tokens.error),
+          ),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView.builder(
+              shrinkWrap: true,
+              itemCount: leavers.length,
+              itemBuilder: (c, i) => ListTile(
+                dense: true,
+                leading: Icon(
+                  Icons.arrow_downward,
+                  color: tokens.error,
+                ),
+                title: Text(
+                  leavers[i]['name'],
+                  style: TextStyle(color: tokens.error, fontSize: 16),
+                ),
               ),
             ),
           ),
-        ),
-        actions: [
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.white24),
-            onPressed: () {
-              Navigator.pop(ctx);
-              onShowEntering();
-            },
-            child: const Text(
-              "Ver Quem Entrou >>",
-              style: TextStyle(color: Colors.white),
+          actions: [
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: tokens.surfaceAlt,
+                foregroundColor: tokens.textPrimary,
+              ),
+              onPressed: () {
+                Navigator.pop(ctx);
+                onShowEntering();
+              },
+              child: const Text("Ver Quem Entrou >>"),
             ),
-          ),
-        ],
-      ),
-    ),
+          ],
+        ),
+      );
+    },
   );
 }
 
@@ -347,48 +380,58 @@ void showEnteringPlayersPopupDialog({
   showDialog(
     context: context,
     barrierDismissible: false,
-    builder: (ctx) => PopScope(
-      canPop: false,
-      child: AlertDialog(
-        backgroundColor: AppColors.deepBlue,
-        title: const Text(
-          "Entrando em Campo",
-          style: TextStyle(color: Colors.greenAccent),
-        ),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: ListView.builder(
-            shrinkWrap: true,
-            itemCount: entering.length,
-            itemBuilder: (c, i) => ListTile(
-              dense: true,
-              leading: const Icon(
-                Icons.arrow_upward,
-                color: Colors.greenAccent,
-              ),
-              title: Text(
-                entering[i]['name'],
-                style: const TextStyle(
-                  color: Colors.greenAccent,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
+    builder: (ctx) {
+      final tokens = ctx.appTokens;
+      return PopScope(
+        canPop: false,
+        child: AlertDialog(
+          backgroundColor: tokens.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(tokens.cardRadius),
+            side: BorderSide(color: tokens.border, width: tokens.borderWidth),
+          ),
+          title: Text(
+            "Entrando em Campo",
+            style: TextStyle(color: tokens.success),
+          ),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView.builder(
+              shrinkWrap: true,
+              itemCount: entering.length,
+              itemBuilder: (c, i) => ListTile(
+                dense: true,
+                leading: Icon(
+                  Icons.arrow_upward,
+                  color: tokens.success,
+                ),
+                title: Text(
+                  entering[i]['name'],
+                  style: TextStyle(
+                    color: tokens.success,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ),
           ),
+          actions: [
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: tokens.success,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () {
+                Navigator.pop(ctx);
+                onOk();
+              },
+              child: const Text("OK"),
+            ),
+          ],
         ),
-        actions: [
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
-            onPressed: () {
-              Navigator.pop(ctx);
-              onOk();
-            },
-            child: const Text("OK", style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
-    ),
+      );
+    },
   );
 }
 
@@ -400,109 +443,116 @@ void showPendingSyncDialog({
   showDialog(
     context: context,
     builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setDialogState) => AlertDialog(
-        backgroundColor: AppColors.headerBlue,
-        title: const Text(
-          "Sincronização",
-          style: TextStyle(color: AppColors.textWhite),
-        ),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: SingleChildScrollView(
-            child: ValueListenableBuilder<int>(
-              valueListenable: AppServices.instance.outbox.pending,
-              builder: (context, count, _) => ValueListenableBuilder<int>(
-                valueListenable: AppServices.instance.outbox.failed,
-                builder: (context, failedCount, _) =>
-                    ValueListenableBuilder<String?>(
-                  valueListenable: AppServices.instance.outbox.lastError,
-                  builder: (context, err, _) => Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (count == 0 && failedCount == 0)
-                        const Text(
-                          "Tudo sincronizado.",
-                          style: TextStyle(color: Colors.white70),
-                        )
-                      else if (count > 0)
-                        Text(
-                          "$count item(ns) aguardando envio ao servidor "
-                          "(peladas, jogadores ou partidas)."
-                          "${err != null ? '\n\nÚltimo erro: $err' : ''}",
-                          style: const TextStyle(color: Colors.white70),
-                        )
-                      else
-                        const Text(
-                          "Nada aguardando envio regular.",
-                          style: TextStyle(color: Colors.white70),
-                        ),
-                      if (failedCount > 0) ...[
-                        const SizedBox(height: 16),
-                        const Divider(color: AppColors.borderSubtle),
-                        const SizedBox(height: 8),
-                        const Row(
-                          children: [
-                            Icon(
-                              Icons.warning_amber_rounded,
-                              color: AppColors.danger,
-                              size: 20,
-                            ),
-                            SizedBox(width: 8),
-                            Text(
-                              "Itens com problema",
-                              style: TextStyle(
-                                color: AppColors.textWhite,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 15,
+      builder: (ctx, setDialogState) {
+        final tokens = ctx.appTokens;
+        return AlertDialog(
+          backgroundColor: tokens.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(tokens.cardRadius),
+            side: BorderSide(color: tokens.border, width: tokens.borderWidth),
+          ),
+          title: Text(
+            "Sincronização",
+            style: TextStyle(color: tokens.textPrimary),
+          ),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: ValueListenableBuilder<int>(
+                valueListenable: AppServices.instance.outbox.pending,
+                builder: (context, count, _) => ValueListenableBuilder<int>(
+                  valueListenable: AppServices.instance.outbox.failed,
+                  builder: (context, failedCount, _) =>
+                      ValueListenableBuilder<String?>(
+                    valueListenable: AppServices.instance.outbox.lastError,
+                    builder: (context, err, _) => Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (count == 0 && failedCount == 0)
+                          Text(
+                            "Tudo sincronizado.",
+                            style: TextStyle(color: tokens.textMuted),
+                          )
+                        else if (count > 0)
+                          Text(
+                            "$count item(ns) aguardando envio ao servidor "
+                            "(peladas, jogadores ou partidas)."
+                            "${err != null ? '\n\nÚltimo erro: $err' : ''}",
+                            style: TextStyle(color: tokens.textMuted),
+                          )
+                        else
+                          Text(
+                            "Nada aguardando envio regular.",
+                            style: TextStyle(color: tokens.textMuted),
+                          ),
+                        if (failedCount > 0) ...[
+                          const SizedBox(height: 16),
+                          Divider(color: tokens.border),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.warning_amber_rounded,
+                                color: tokens.error,
+                                size: 20,
                               ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        FutureBuilder<List<Map<String, dynamic>>>(
-                          future: AppServices.instance.outbox.failedJobs(),
-                          builder: (context, snapshot) {
-                            final failedList = snapshot.data ?? [];
-                            if (failedList.isEmpty) {
-                              return const SizedBox.shrink();
-                            }
-                            return Column(
-                              children: [
-                                for (final job in failedList)
-                                  FailedMatchCard(
-                                    job: job,
-                                    leftStyle: leftStyle,
-                                    rightStyle: rightStyle,
-                                    onUpdated: () {
-                                      if (ctx.mounted) {
-                                        setDialogState(() {});
-                                      }
-                                    },
-                                  ),
-                              ],
-                            );
-                          },
-                        ),
+                              const SizedBox(width: 8),
+                              Text(
+                                "Itens com problema",
+                                style: TextStyle(
+                                  color: tokens.textPrimary,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          FutureBuilder<List<Map<String, dynamic>>>(
+                            future: AppServices.instance.outbox.failedJobs(),
+                            builder: (context, snapshot) {
+                              final failedList = snapshot.data ?? [];
+                              if (failedList.isEmpty) {
+                                return const SizedBox.shrink();
+                              }
+                              return Column(
+                                children: [
+                                  for (final job in failedList)
+                                    FailedMatchCard(
+                                      job: job,
+                                      leftStyle: leftStyle,
+                                      rightStyle: rightStyle,
+                                      onUpdated: () {
+                                        if (ctx.mounted) {
+                                          setDialogState(() {});
+                                        }
+                                      },
+                                    ),
+                                ],
+                              );
+                            },
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => AppServices.instance.outbox.flush(),
-            child: const Text("Tentar agora"),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text("Fechar"),
-          ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => AppServices.instance.outbox.flush(),
+              child: Text("Tentar agora", style: TextStyle(color: tokens.accentText)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text("Fechar", style: TextStyle(color: tokens.textMuted)),
+            ),
+          ],
+        );
+      },
     ),
   );
 }
@@ -581,21 +631,22 @@ class FailedMatchCard extends StatelessWidget {
             job['error_message']?.toString(),
           );
 
+    final tokens = context.appTokens;
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.surfaceSubtle,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.borderSubtle),
+        color: tokens.surfaceAlt,
+        borderRadius: BorderRadius.circular(tokens.cardRadius),
+        border: Border.all(color: tokens.border, width: tokens.borderWidth),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             scoreAndDate,
-            style: const TextStyle(
-              color: AppColors.textWhite,
+            style: TextStyle(
+              color: tokens.textPrimary,
               fontWeight: FontWeight.w600,
               fontSize: 14,
             ),
@@ -603,8 +654,8 @@ class FailedMatchCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             errorReason,
-            style: const TextStyle(
-              color: AppColors.danger,
+            style: TextStyle(
+              color: tokens.error,
               fontSize: 12,
             ),
           ),
@@ -615,8 +666,8 @@ class FailedMatchCard extends StatelessWidget {
             children: [
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.textPrimary,
-                  side: const BorderSide(color: AppColors.borderSubtle),
+                  foregroundColor: tokens.textPrimary,
+                  side: BorderSide(color: tokens.border),
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   visualDensity: VisualDensity.compact,
@@ -638,8 +689,8 @@ class FailedMatchCard extends StatelessWidget {
               ),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.highlightBlue,
-                  side: const BorderSide(color: AppColors.borderSubtle),
+                  foregroundColor: tokens.accentText,
+                  side: BorderSide(color: tokens.border),
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   visualDensity: VisualDensity.compact,
@@ -656,7 +707,7 @@ class FailedMatchCard extends StatelessWidget {
               ),
               TextButton.icon(
                 style: TextButton.styleFrom(
-                  foregroundColor: AppColors.danger,
+                  foregroundColor: tokens.error,
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   visualDensity: VisualDensity.compact,
@@ -664,39 +715,18 @@ class FailedMatchCard extends StatelessWidget {
                 icon: const Icon(Icons.delete_outline, size: 14),
                 label: const Text("Descartar", style: TextStyle(fontSize: 12)),
                 onPressed: () async {
-                  final confirmed = await showDialog<bool>(
-                    context: context,
-                    builder: (confirmCtx) => AlertDialog(
-                      backgroundColor: AppColors.headerBlue,
-                      title: const Text(
-                        "Descartar item?",
-                        style: TextStyle(color: AppColors.textWhite),
-                      ),
-                      content: const Text(
+                  final confirmed = await showAppConfirmDialog(
+                    context,
+                    title: "Descartar item?",
+                    message:
                         "Este item será removido deste aparelho e não será enviado ao servidor. "
                         "Você pode copiar os dados antes de descartar para não perder as informações.\n\n"
                         "Deseja realmente descartar este item?",
-                        style: TextStyle(color: Colors.white70),
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(confirmCtx, false),
-                          child: const Text(
-                            "Cancelar",
-                            style: TextStyle(color: Colors.white54),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () => Navigator.pop(confirmCtx, true),
-                          child: const Text(
-                            "Descartar",
-                            style: TextStyle(color: AppColors.danger),
-                          ),
-                        ),
-                      ],
-                    ),
+                    confirmLabel: "Descartar",
+                    cancelLabel: "Cancelar",
+                    destructive: true,
                   );
-                  if (confirmed == true) {
+                  if (confirmed) {
                     await AppServices.instance.outbox.discardFailed(matchId);
                     if (context.mounted) {
                       onUpdated();

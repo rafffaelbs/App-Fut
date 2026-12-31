@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../constants/app_colors.dart';
+import '../../theme/app_theme_tokens.dart';
 import '../../utils/bench_time_calculator.dart';
 import '../../utils/coringa_calculator.dart';
+import '../shared/app_state_views.dart';
 import '../shared/player_avatar_frame.dart';
 import 'waiting_player_card.dart';
 
@@ -38,12 +39,11 @@ class NextTeamsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     if (waitingPlayers.isEmpty && coringaWaiting.isEmpty) {
-      return const Center(
-        child: Text(
-          "Todos os jogadores estão jogando!",
-          style: TextStyle(color: Colors.white38),
-        ),
+      return const AppEmptyState(
+        icon: Icons.groups_outlined,
+        title: "Todos os jogadores estão jogando!",
       );
     }
 
@@ -52,7 +52,7 @@ class NextTeamsTab extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         buildDefaultDragHandles: false,
         onReorder: onReorder,
-        children: _buildIndividualPlayerCards(),
+        children: _buildIndividualPlayerCards(tokens),
       );
     }
 
@@ -65,16 +65,16 @@ class NextTeamsTab extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.auto_awesome,
-                    color: AppColors.goldAccent,
+                    color: tokens.warning,
                     size: 16,
                   ),
                   const SizedBox(width: 6),
                   Text(
                     'Fila de Coringas (máx. $coringaMaxPerTeam/time)',
-                    style: const TextStyle(
-                      color: AppColors.goldAccent,
+                    style: TextStyle(
+                      color: tokens.warning,
                       fontSize: 13,
                       fontWeight: FontWeight.bold,
                     ),
@@ -83,31 +83,33 @@ class NextTeamsTab extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               for (int i = 0; i < coringaWaiting.length; i++)
-                _buildCoringaCard(coringaWaiting[i], i),
+                _buildCoringaCard(tokens, coringaWaiting[i], i),
             ],
           ),
         ),
-        const Divider(color: Colors.white12, height: 8),
+        Divider(color: tokens.border, height: 8),
         Expanded(
           child: waitingPlayers.isEmpty
-              ? const Center(
-                  child: Text(
-                    "Sem jogadores normais na fila.",
-                    style: TextStyle(color: Colors.white38),
-                  ),
+              ? const AppEmptyState(
+                  icon: Icons.hourglass_empty,
+                  title: "Sem jogadores normais na fila.",
                 )
               : ReorderableListView(
                   padding: const EdgeInsets.all(16),
                   buildDefaultDragHandles: false,
                   onReorder: onReorder,
-                  children: _buildIndividualPlayerCards(),
+                  children: _buildIndividualPlayerCards(tokens),
                 ),
         ),
       ],
     );
   }
 
-  Widget _buildCoringaCard(Map<String, dynamic> player, int index) {
+  Widget _buildCoringaCard(
+    AppThemeTokens tokens,
+    Map<String, dynamic> player,
+    int index,
+  ) {
     final resting = CoringaCalculator.isCoringaResting(player);
     final stats = BenchTimeCalculator.calculate(
       playerId: pidOf(player),
@@ -115,6 +117,8 @@ class NextTeamsTab extends StatelessWidget {
       sessionStartTime: sessionStartTime,
       excludedByMatch: excludedByMatch,
     );
+    const goldColor = Color(0xFFD97706);
+    const restingColor = Color(0xFFEA580C);
     return WaitingPlayerCard(
       key: ValueKey('coringa_${pidOf(player)}'),
       player: player,
@@ -123,15 +127,15 @@ class NextTeamsTab extends StatelessWidget {
       benchStats: stats,
       waitingSince: stats.waitingSince ?? DateTime.now(),
       frame: resolvePlayerFrame(player),
-      batchColor: resting ? AppColors.textMuted : AppColors.goldAccent,
+      batchColor: resting ? tokens.textMuted : goldColor,
       goalkeeperNote: goalkeeperNoteOf(player),
       badgeText: resting ? 'DESCANSANDO' : 'CORINGA',
-      badgeColor: resting ? AppColors.orangeStreak : AppColors.goldAccent,
+      badgeColor: resting ? restingColor : goldColor,
       onTap: () => onTapPlayer(player),
     );
   }
 
-  List<Widget> _buildIndividualPlayerCards() {
+  List<Widget> _buildIndividualPlayerCards(AppThemeTokens tokens) {
     final List<Widget> cards = [];
     final int numCompleteTeams = waitingPlayers.length ~/ teamSize;
     final int remainingPlayers = waitingPlayers.length % teamSize;
@@ -141,6 +145,7 @@ class NextTeamsTab extends StatelessWidget {
         final playerIndex = startIndex + i;
         cards.add(
           _buildIndividualPlayerCard(
+            tokens: tokens,
             player: waitingPlayers[playerIndex],
             index: playerIndex,
             isCompleteTeam: true,
@@ -157,6 +162,7 @@ class NextTeamsTab extends StatelessWidget {
         final playerIndex = startIndex + i;
         cards.add(
           _buildIndividualPlayerCard(
+            tokens: tokens,
             player: waitingPlayers[playerIndex],
             index: playerIndex,
             isCompleteTeam: false,
@@ -171,6 +177,7 @@ class NextTeamsTab extends StatelessWidget {
   }
 
   Widget _buildIndividualPlayerCard({
+    required AppThemeTokens tokens,
     required Map<String, dynamic> player,
     required int index,
     required bool isCompleteTeam,
@@ -178,11 +185,11 @@ class NextTeamsTab extends StatelessWidget {
     required bool isLastPlayerInTeam,
     required int teamBatch,
   }) {
-    const batchColors = [
-      AppColors.accentBlue,
-      AppColors.orangeStreak,
-      AppColors.goldAccent,
-      AppColors.success,
+    final batchColors = [
+      tokens.accent,
+      const Color(0xFFEA580C),
+      const Color(0xFFD97706),
+      tokens.success,
     ];
     final stats = BenchTimeCalculator.calculate(
       playerId: pidOf(player),

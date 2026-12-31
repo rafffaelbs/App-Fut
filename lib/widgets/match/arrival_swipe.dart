@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../constants/app_colors.dart';
+import '../../theme/app_theme_tokens.dart';
 
 /// Gestos da lista de Chegada: quem está ativo desliza para a esquerda
 /// ("Faltou"); quem desistiu desliza para a direita ("Chegou", volta à lista).
@@ -31,6 +31,7 @@ class ArrivalSwipe extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     final content = absent
         ? Opacity(
             opacity: 0.4,
@@ -43,14 +44,14 @@ class ArrivalSwipe extends StatelessWidget {
       key: ValueKey('arrival_${playerId}_$absent'),
       direction:
           absent ? DismissDirection.startToEnd : DismissDirection.endToStart,
-      background: const _SwipeBackground(
-        color: AppColors.success,
+      background: _SwipeBackground(
+        color: tokens.success,
         icon: Icons.check,
         label: 'Chegou',
         alignment: Alignment.centerLeft,
       ),
-      secondaryBackground: const _SwipeBackground(
-        color: AppColors.danger,
+      secondaryBackground: _SwipeBackground(
+        color: tokens.error,
         icon: Icons.close,
         label: 'Faltou',
         alignment: Alignment.centerRight,
@@ -77,13 +78,14 @@ class _SwipeBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     final bool left = alignment == Alignment.centerLeft;
     final children = <Widget>[
-      Icon(icon, color: AppColors.textWhite),
+      Icon(icon, color: tokens.onAccent),
       const SizedBox(width: 8),
       Text(label,
-          style: const TextStyle(
-              color: AppColors.textWhite,
+          style: TextStyle(
+              color: tokens.onAccent,
               fontWeight: FontWeight.w600,
               fontSize: 12)),
     ];
@@ -93,7 +95,7 @@ class _SwipeBackground extends StatelessWidget {
       alignment: alignment,
       decoration: BoxDecoration(
         color: color,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(tokens.cardRadius),
       ),
       // No início do arraste o fundo é mais estreito que o rótulo.
       child: ClipRect(

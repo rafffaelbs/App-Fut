@@ -3,8 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../constants/app_colors.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/app_theme_tokens.dart';
 import '../../utils/overall_calculator.dart';
 import '../../utils/bench_time_calculator.dart';
 import '../player/fifa_card.dart';
@@ -63,23 +62,31 @@ class WaitingPlayerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     final bool isNext = position == 1;
     final Color borderColor = isNext
-        ? AppColors.accentBlue
-        : (batchColor?.withValues(alpha: 0.6) ?? AppColors.borderSubtle);
+        ? tokens.accent
+        : (batchColor?.withValues(alpha: 0.6) ?? tokens.border);
     final community = player['community'] is CommunityAttributes
         ? player['community'] as CommunityAttributes
         : CommunityAttributes.fromMap(player);
 
+    final double topRadius = isFirstInBatch ? tokens.cardRadius : (tokens.cardRadius > 4 ? 4 : 0);
+    final double bottomRadius = isLastInBatch ? tokens.cardRadius : (tokens.cardRadius > 4 ? 4 : 0);
+
     final card = Container(
       margin: EdgeInsets.only(bottom: isLastInBatch ? 12 : 2),
       decoration: BoxDecoration(
-        color: AppColors.headerBlue,
+        color: tokens.surface,
         borderRadius: BorderRadius.vertical(
-          top: Radius.circular(isFirstInBatch ? 12 : 4),
-          bottom: Radius.circular(isLastInBatch ? 12 : 4),
+          top: Radius.circular(topRadius),
+          bottom: Radius.circular(bottomRadius),
         ),
-        border: Border.all(color: borderColor, width: isNext ? 2 : 1),
+        border: Border.all(
+          color: borderColor,
+          width: isNext ? 2 : tokens.borderWidth,
+        ),
+        boxShadow: isLastInBatch ? tokens.cardShadow : const [],
       ),
       child: Material(
         color: Colors.transparent,
@@ -93,9 +100,9 @@ class WaitingPlayerCard extends StatelessWidget {
                   width: 40,
                   child: Text(
                     '#$position',
-                    style: AppTheme.number(
+                    style: tokens.numberStyle(
                       fontSize: isNext ? 22 : 18,
-                      color: isNext ? AppColors.accentBlueLight : AppColors.textMuted,
+                      color: isNext ? tokens.accentText : tokens.textMuted,
                     ),
                   ),
                 ),
@@ -123,7 +130,7 @@ class WaitingPlayerCard extends StatelessWidget {
                         name: player['name'].toString(),
                         nameEffect: player['name_effect']?.toString(),
                         style: TextStyle(
-                          color: isNext ? AppColors.textWhite : AppColors.textPrimary,
+                          color: tokens.textPrimary,
                           fontWeight: FontWeight.w600,
                         ),
                         overflow: TextOverflow.ellipsis,
@@ -136,18 +143,18 @@ class WaitingPlayerCard extends StatelessWidget {
                             vertical: 1,
                           ),
                           decoration: BoxDecoration(
-                            color: (badgeColor ?? AppColors.goldAccent)
+                            color: (badgeColor ?? tokens.warning)
                                 .withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(4),
+                            borderRadius: BorderRadius.circular(tokens.chipRadius),
                             border: Border.all(
-                              color: badgeColor ?? AppColors.goldAccent,
+                              color: badgeColor ?? tokens.warning,
                               width: 0.8,
                             ),
                           ),
                           child: Text(
                             badgeText!,
                             style: TextStyle(
-                              color: badgeColor ?? AppColors.goldAccent,
+                              color: badgeColor ?? tokens.warning,
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
                             ),
@@ -158,8 +165,8 @@ class WaitingPlayerCard extends StatelessWidget {
                       if (goalkeeperNote != null)
                         Text(
                           goalkeeperNote!,
-                          style: const TextStyle(
-                            color: AppColors.textMuted,
+                          style: TextStyle(
+                            color: tokens.textMuted,
                             fontSize: 12,
                             fontStyle: FontStyle.italic,
                           ),
@@ -180,9 +187,9 @@ class WaitingPlayerCard extends StatelessWidget {
                   index: dragIndex,
                   child: GestureDetector(
                     onLongPressStart: (_) => HapticFeedback.selectionClick(),
-                    child: const Padding(
-                      padding: EdgeInsets.all(12),
-                      child: Icon(Icons.drag_handle, color: AppColors.textMuted),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Icon(Icons.drag_handle, color: tokens.textMuted),
                     ),
                   ),
                 ),
@@ -224,9 +231,10 @@ class _WaitingClockState extends State<_WaitingClock> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     return Text(
       BenchTimeCalculator.formatDisplay(widget.stats, now: DateTime.now()),
-      style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+      style: TextStyle(color: tokens.textMuted, fontSize: 12),
     );
   }
 }

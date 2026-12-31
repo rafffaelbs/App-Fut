@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
-import 'package:app_do_fut/constants/app_colors.dart';
+import 'package:app_do_fut/theme/app_theme_tokens.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -673,40 +673,47 @@ class _MatchScreenState extends State<MatchScreen>
   void _requestStopMatch() {
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.headerBlue,
-        title: const Text(
-          "Atenção",
-          style: TextStyle(color: AppColors.textWhite),
-        ),
-        content: const Text(
-          "Deseja pausar e revisar a Súmula da partida?",
-          style: TextStyle(color: Colors.white70),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text(
-              "Cancelar",
-              style: TextStyle(color: Colors.white54),
-            ),
+      builder: (ctx) {
+        final tokens = ctx.appTokens;
+        return AlertDialog(
+          backgroundColor: tokens.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(tokens.cardRadius),
+            side: BorderSide(color: tokens.border, width: tokens.borderWidth),
           ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              _pauseMatch();
-              _showMatchSummary();
-            },
-            child: const Text(
-              "Ver Súmula",
-              style: TextStyle(
-                color: AppColors.accentBlue,
-                fontWeight: FontWeight.bold,
+          title: Text(
+            "Atenção",
+            style: TextStyle(color: tokens.textPrimary),
+          ),
+          content: Text(
+            "Deseja pausar e revisar a Súmula da partida?",
+            style: TextStyle(color: tokens.textMuted),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(
+                "Cancelar",
+                style: TextStyle(color: tokens.textMuted),
               ),
             ),
-          ),
-        ],
-      ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                _pauseMatch();
+                _showMatchSummary();
+              },
+              child: Text(
+                "Ver Súmula",
+                style: TextStyle(
+                  color: tokens.accentText,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -1225,17 +1232,17 @@ class _MatchScreenState extends State<MatchScreen>
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     return Scaffold(
-      backgroundColor: AppColors.deepBlue,
+      backgroundColor: tokens.bg,
       appBar: AppBar(
-        backgroundColor: AppColors.headerBlue,
-        iconTheme: const IconThemeData(color: AppColors.textWhite),
+        backgroundColor: tokens.headerBg,
+        iconTheme: IconThemeData(color: tokens.headerText),
         title: Text(
           widget.tournamentName,
-          style: const TextStyle(
-            color: AppColors.textWhite,
-            fontWeight: FontWeight.w700,
-            fontSize: 18,
+          style: tokens.displayStyle(
+            fontSize: 20,
+            color: tokens.headerText,
           ),
         ),
         centerTitle: true,
@@ -1255,12 +1262,12 @@ class _MatchScreenState extends State<MatchScreen>
                       tooltip: 'Partidas com problema: $failedCount'
                           '${pendingCount > 0 ? ' (aguardando envio: $pendingCount)' : ''}',
                       icon: Badge(
-                        backgroundColor: AppColors.danger,
-                        textColor: AppColors.textWhite,
+                        backgroundColor: tokens.error,
+                        textColor: Colors.white,
                         label: Text('$total'),
-                        child: const Icon(
+                        child: Icon(
                           Icons.cloud_off_outlined,
-                          color: AppColors.danger,
+                          color: tokens.error,
                         ),
                       ),
                       onPressed: _showPendingSyncDialog,
@@ -1303,17 +1310,17 @@ class _MatchScreenState extends State<MatchScreen>
           ),
           _buildGoalScorers(),
           Container(
-            decoration: const BoxDecoration(
-              color: AppColors.headerBlue,
+            decoration: BoxDecoration(
+              color: tokens.surface,
               border: Border(
-                bottom: BorderSide(color: AppColors.borderSubtle, width: 1),
+                bottom: BorderSide(color: tokens.border, width: tokens.borderWidth),
               ),
             ),
             child: TabBar(
               controller: _tabController,
-              labelColor: AppColors.textWhite,
-              unselectedLabelColor: AppColors.textMuted,
-              indicatorColor: AppColors.accentBlue,
+              labelColor: tokens.textPrimary,
+              unselectedLabelColor: tokens.textMuted,
+              indicatorColor: tokens.accent,
               indicatorWeight: 3,
               labelStyle: const TextStyle(
                 fontWeight: FontWeight.w800,
@@ -1346,9 +1353,10 @@ class _MatchScreenState extends State<MatchScreen>
       ),
       floatingActionButton: _tabController.index == 0
           ? FloatingActionButton(
-              backgroundColor: AppColors.accentBlue,
+              backgroundColor: tokens.accent,
+              foregroundColor: tokens.onAccent,
               onPressed: _showActionSheet,
-              child: const Icon(Icons.add, color: AppColors.textWhite),
+              child: const Icon(Icons.add),
             )
           : null,
     );
@@ -1856,7 +1864,7 @@ class _MatchScreenState extends State<MatchScreen>
         ),
         action: SnackBarAction(
           label: 'Desfazer',
-          textColor: AppColors.goldAccent,
+          textColor: const Color(0xFFF59E0B),
           onPressed: () {
             setState(() {
               teamRed = prevRed;
@@ -2040,53 +2048,60 @@ class _MatchScreenState extends State<MatchScreen>
     teammates.removeWhere((p) => _pid(p) == _pid(player));
     showDialog(
       context: context,
-      builder: (ctx) => SimpleDialog(
-        backgroundColor: AppColors.headerBlue,
-        title: const Text(
-          "Assistência",
-          style: TextStyle(
-            color: AppColors.highlightBlue,
-            fontWeight: FontWeight.bold,
+      builder: (ctx) {
+        final tokens = ctx.appTokens;
+        return SimpleDialog(
+          backgroundColor: tokens.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(tokens.cardRadius),
+            side: BorderSide(color: tokens.border, width: tokens.borderWidth),
           ),
-        ),
-        children: [
-          SimpleDialogOption(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 24),
-            child: const Text(
-              "Jogada Individual",
-              style: TextStyle(color: AppColors.textWhite, fontSize: 16),
+          title: Text(
+            "Assistência",
+            style: TextStyle(
+              color: tokens.accentText,
+              fontWeight: FontWeight.bold,
             ),
-            onPressed: () {
-              Navigator.pop(ctx);
-              _confirmEventDialog("goal", player, isRedTeam, assist: null);
-            },
           ),
-          const Divider(color: Colors.white12),
-          ...teammates.map(
-            (teammate) => SimpleDialogOption(
+          children: [
+            SimpleDialogOption(
               padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 24),
-              child: PlayerNameText(
-                name: teammate['name'].toString(),
-                nameEffect: teammate['name_effect']?.toString(),
-                style: const TextStyle(
-                  color: AppColors.textWhite,
-                  fontSize: 16,
-                ),
+              child: Text(
+                "Jogada Individual",
+                style: TextStyle(color: tokens.textPrimary, fontSize: 16),
               ),
               onPressed: () {
                 Navigator.pop(ctx);
-                _confirmEventDialog(
-                  "goal",
-                  player,
-                  isRedTeam,
-                  assist: teammate['name'],
-                  assistId: _pid(teammate),
-                );
+                _confirmEventDialog("goal", player, isRedTeam, assist: null);
               },
             ),
-          ),
-        ],
-      ),
+            Divider(color: tokens.border),
+            ...teammates.map(
+              (teammate) => SimpleDialogOption(
+                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 24),
+                child: PlayerNameText(
+                  name: teammate['name'].toString(),
+                  nameEffect: teammate['name_effect']?.toString(),
+                  style: TextStyle(
+                    color: tokens.textPrimary,
+                    fontSize: 16,
+                  ),
+                ),
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  _confirmEventDialog(
+                    "goal",
+                    player,
+                    isRedTeam,
+                    assist: teammate['name'],
+                    assistId: _pid(teammate),
+                  );
+                },
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -2430,7 +2445,7 @@ class _MatchScreenState extends State<MatchScreen>
         popupTitle = winLimit > 0 && whiteWinStreak >= winLimit
             ? "🔥 BRANCO INVICTO!"
             : "Vitória do BRANCO!";
-        popupColor = Colors.white;
+        popupColor = context.appTokens.textPrimary;
       }
     }
 

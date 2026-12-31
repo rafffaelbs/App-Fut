@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../constants/app_colors.dart';
 import '../../services/team_style_manager.dart';
+import '../../theme/app_theme_tokens.dart';
 import '../../utils/overall_calculator.dart';
 import '../../utils/pitch_layout.dart';
 import '../../utils/player_identity.dart';
@@ -234,20 +235,21 @@ class _TacticalPitchState extends State<TacticalPitch> {
         itemCount: presets.length,
         separatorBuilder: (_, _) => const SizedBox(width: 6),
         itemBuilder: (context, i) {
+          final tokens = context.appTokens;
           final selected = i == _formationIndex;
           return ChoiceChip(
             label: Text(formationRowsLabel(presets[i])),
             labelStyle: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: selected ? AppColors.textWhite : AppColors.textMuted,
+              color: selected ? tokens.onAccent : tokens.textMuted,
             ),
             selected: selected,
             showCheckmark: false,
             visualDensity: VisualDensity.compact,
-            selectedColor: AppColors.accentBlue,
-            backgroundColor: AppColors.headerBlue,
-            side: const BorderSide(color: AppColors.borderSubtle),
+            selectedColor: tokens.accent,
+            backgroundColor: tokens.surface,
+            side: BorderSide(color: selected ? tokens.accent : tokens.border),
             onSelected: (_) => setState(() => _formationIndex = i),
           );
         },
@@ -270,13 +272,14 @@ class _TacticalPitchState extends State<TacticalPitch> {
   }
 
   Widget _pitch(double height) {
+    final tokens = context.appTokens;
     return Container(
       margin: const EdgeInsets.fromLTRB(10, 8, 10, 8),
       height: height,
       decoration: BoxDecoration(
         color: AppColors.pitchEdge,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.borderSubtle, width: 1.5),
+        border: Border.all(color: tokens.border, width: 1.5),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(14),
@@ -604,7 +607,7 @@ class _PitchCardState extends State<_PitchCard> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
             border: id == pid
-                ? Border.all(color: AppColors.highlightBlue, width: 2)
+                ? Border.all(color: context.appTokens.accent, width: 2)
                 : null,
           ),
           child: child,
@@ -632,17 +635,17 @@ class _PitchCardState extends State<_PitchCard> {
                   ? Container(
                       padding: const EdgeInsets.symmetric(horizontal: 3),
                       decoration: BoxDecoration(
-                        color: AppColors.headerBlue,
+                        color: const Color(0xFF1E293B),
                         borderRadius: BorderRadius.circular(4),
                         border: Border.all(
-                          color: AppColors.textMuted,
+                          color: const Color(0xFF94A3B8),
                           width: 1,
                         ),
                       ),
                       child: const Text(
                         'GK',
                         style: TextStyle(
-                          color: AppColors.textPrimary,
+                          color: Colors.white,
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
                         ),
@@ -654,7 +657,7 @@ class _PitchCardState extends State<_PitchCard> {
                       decoration: BoxDecoration(
                         color: teamColor,
                         shape: BoxShape.circle,
-                        border: Border.all(color: AppColors.deepBlue, width: 1),
+                        border: Border.all(color: const Color(0xFF0F172A), width: 1),
                       ),
                     ),
             ),
@@ -686,11 +689,11 @@ class _PitchCardState extends State<_PitchCard> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (nota > 0)
+            if (nota > 0)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 4),
               decoration: BoxDecoration(
-                color: AppColors.ratingPill(nota),
+                color: AppThemeTokens.ratingPillColor(nota),
                 borderRadius: BorderRadius.circular(5),
               ),
               child: Text(

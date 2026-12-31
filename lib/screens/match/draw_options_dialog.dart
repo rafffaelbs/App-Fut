@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../constants/app_colors.dart';
 import '../../models/team_style.dart';
+import '../../theme/app_theme_tokens.dart';
 import '../../utils/team_balancer.dart';
 
 void showSorteioOptionsDialog({
@@ -14,60 +14,67 @@ void showSorteioOptionsDialog({
   final int n = totalPlayersPerTeam * 2;
   showDialog(
     context: context,
-    builder: (ctx) => AlertDialog(
-      backgroundColor: AppColors.headerBlue,
-      title: const Text(
-        'Sorteio Nivelado',
-        style: TextStyle(color: Colors.white),
-      ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListTile(
-            leading: const Icon(Icons.people, color: Colors.orangeAccent),
-            title: const Text(
-              'Sortear todos os jogadores',
-              style: TextStyle(color: Colors.white),
+    builder: (ctx) {
+      final tokens = ctx.appTokens;
+      return AlertDialog(
+        backgroundColor: tokens.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(tokens.cardRadius),
+          side: BorderSide(color: tokens.border, width: tokens.borderWidth),
+        ),
+        title: Text(
+          'Sorteio Nivelado',
+          style: TextStyle(color: tokens.textPrimary),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: Icon(Icons.people, color: tokens.warning),
+              title: Text(
+                'Sortear todos os jogadores',
+                style: TextStyle(color: tokens.textPrimary),
+              ),
+              subtitle: Text(
+                activePlayersCount > n
+                    ? 'Sorteia $n entre os $activePlayersCount presentes (quem desistiu fica de fora) e monta times equilibrados pelo Overall'
+                    : 'Distribui os $activePlayersCount jogadores (sem os desistentes) em dois times equilibrados pelo Overall',
+                style: TextStyle(color: tokens.textMuted, fontSize: 12),
+              ),
+              onTap: () {
+                Navigator.pop(ctx);
+                onDrawAll();
+              },
             ),
-            subtitle: Text(
-              activePlayersCount > n
-                  ? 'Sorteia $n entre os $activePlayersCount presentes (quem desistiu fica de fora) e monta times equilibrados pelo Overall'
-                  : 'Distribui os $activePlayersCount jogadores (sem os desistentes) em dois times equilibrados pelo Overall',
-              style: const TextStyle(color: Colors.white54, fontSize: 12),
+            Divider(color: tokens.border),
+            ListTile(
+              leading: Icon(Icons.filter_list, color: tokens.success),
+              title: Text(
+                'Sortear os $n primeiros',
+                style: TextStyle(color: tokens.textPrimary),
+              ),
+              subtitle: Text(
+                'Apenas os $n primeiros da chegada serão sorteados ($totalPlayersPerTeam por time)',
+                style: TextStyle(color: tokens.textMuted, fontSize: 12),
+              ),
+              onTap: () {
+                Navigator.pop(ctx);
+                onDrawFirst();
+              },
             ),
-            onTap: () {
-              Navigator.pop(ctx);
-              onDrawAll();
-            },
-          ),
-          const Divider(color: Colors.white24),
-          ListTile(
-            leading: const Icon(Icons.filter_list, color: Colors.greenAccent),
-            title: Text(
-              'Sortear os $n primeiros',
-              style: const TextStyle(color: Colors.white),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(
+              'Cancelar',
+              style: TextStyle(color: tokens.textMuted),
             ),
-            subtitle: Text(
-              'Apenas os $n primeiros da chegada serão sorteados ($totalPlayersPerTeam por time)',
-              style: const TextStyle(color: Colors.white54, fontSize: 12),
-            ),
-            onTap: () {
-              Navigator.pop(ctx);
-              onDrawFirst();
-            },
           ),
         ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx),
-          child: const Text(
-            'Cancelar',
-            style: TextStyle(color: Colors.white54),
-          ),
-        ),
-      ],
-    ),
+      );
+    },
   );
 }
 
@@ -99,102 +106,121 @@ void showSplitSuggestionsDialog({
   showDialog(
     context: context,
     builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setSt) => AlertDialog(
-        backgroundColor: AppColors.headerBlue,
-        title: const Text(
-          'Sugestões de times',
-          style: TextStyle(color: Colors.white),
-        ),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: ListView.builder(
-            shrinkWrap: true,
-            itemCount: suggestions.length,
-            itemBuilder: (c, i) {
-              final s = suggestions[i];
-              return Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: AppColors.deepBlue,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.white12),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Opção ${i + 1} · ${quality(s.diff)} (dif. ${s.diff.toStringAsFixed(1)})',
-                      style: const TextStyle(
-                        color: Colors.orangeAccent,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '${leftStyle.dot} ${leftStyle.shortLabel} ${s.meanA.toStringAsFixed(1)}  (${s.eliteA} elite${s.eliteA == 1 ? '' : 's'})',
-                      style: TextStyle(
-                        color: leftStyle.accent,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                      ),
-                    ),
-                    Text(
-                      firstNames(s.a),
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 12,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '${rightStyle.dot} ${rightStyle.shortLabel} ${s.meanB.toStringAsFixed(1)}  (${s.eliteB} elite${s.eliteB == 1 ? '' : 's'})',
-                      style: TextStyle(
-                        color: rightStyle.accent,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                      ),
-                    ),
-                    Text(
-                      firstNames(s.b),
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 12,
-                      ),
-                    ),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: () {
-                          Navigator.pop(ctx);
-                          onApply(s);
-                        },
-                        child: const Text('Usar esta'),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
+      builder: (ctx, setSt) {
+        final tokens = ctx.appTokens;
+        return AlertDialog(
+          backgroundColor: tokens.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(tokens.cardRadius),
+            side: BorderSide(color: tokens.border, width: tokens.borderWidth),
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text(
-              'Cancelar',
-              style: TextStyle(color: Colors.white54),
+          title: Text(
+            'Sugestões de times',
+            style: TextStyle(color: tokens.textPrimary),
+          ),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView.builder(
+              shrinkWrap: true,
+              itemCount: suggestions.length,
+              itemBuilder: (c, i) {
+                final s = suggestions[i];
+                final leftColor = leftStyle.color.computeLuminance() > 0.8 && !tokens.isDark
+                    ? tokens.textPrimary
+                    : leftStyle.accent;
+                final rightColor = rightStyle.color.computeLuminance() > 0.8 && !tokens.isDark
+                    ? tokens.textPrimary
+                    : rightStyle.accent;
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: tokens.surfaceAlt,
+                    borderRadius: BorderRadius.circular(tokens.cardRadius),
+                    border: Border.all(color: tokens.border, width: tokens.borderWidth),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Opção ${i + 1} · ${quality(s.diff)} (dif. ${s.diff.toStringAsFixed(1)})',
+                        style: TextStyle(
+                          color: tokens.warning,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        '${leftStyle.dot} ${leftStyle.shortLabel} ${s.meanA.toStringAsFixed(1)}  (${s.eliteA} elite${s.eliteA == 1 ? '' : 's'})',
+                        style: TextStyle(
+                          color: leftColor,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
+                      ),
+                      Text(
+                        firstNames(s.a),
+                        style: TextStyle(
+                          color: tokens.textMuted,
+                          fontSize: 12,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        '${rightStyle.dot} ${rightStyle.shortLabel} ${s.meanB.toStringAsFixed(1)}  (${s.eliteB} elite${s.eliteB == 1 ? '' : 's'})',
+                        style: TextStyle(
+                          color: rightColor,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
+                      ),
+                      Text(
+                        firstNames(s.b),
+                        style: TextStyle(
+                          color: tokens.textMuted,
+                          fontSize: 12,
+                        ),
+                      ),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            onApply(s);
+                          },
+                          child: Text(
+                            'Usar esta',
+                            style: TextStyle(color: tokens.accentText),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
             ),
           ),
-          TextButton(
-            onPressed: () => setSt(() {
-              suggestions = onRegenerate();
-            }),
-            child: const Text('Outras opções'),
-          ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(
+                'Cancelar',
+                style: TextStyle(color: tokens.textMuted),
+              ),
+            ),
+            TextButton(
+              onPressed: () => setSt(() {
+                suggestions = onRegenerate();
+              }),
+              child: Text(
+                'Outras opções',
+                style: TextStyle(color: tokens.accentText),
+              ),
+            ),
+          ],
+        );
+      },
     ),
   );
 }
@@ -210,72 +236,78 @@ void showTeamDisbalanceDialog({
   showDialog(
     context: context,
     barrierDismissible: false,
-    builder: (ctx) => AlertDialog(
-      backgroundColor: AppColors.headerBlue,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: const Row(
-        children: [
-          Icon(Icons.warning_amber_rounded, color: Colors.orangeAccent, size: 28),
-          SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              "Times Desbalanceados",
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-                fontSize: 18,
+    builder: (ctx) {
+      final tokens = ctx.appTokens;
+      return AlertDialog(
+        backgroundColor: tokens.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(tokens.cardRadius),
+          side: BorderSide(color: tokens.border, width: tokens.borderWidth),
+        ),
+        title: Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: tokens.warning, size: 28),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                "Times Desbalanceados",
+                style: TextStyle(
+                  color: tokens.textPrimary,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                ),
               ),
             ),
-          ),
-        ],
-      ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            "A diferença de força entre os times é muito grande: ${diff.toStringAsFixed(1)} pontos (${ratingRed.toStringAsFixed(1)} vs ${ratingWhite.toStringAsFixed(1)}).",
-            style: const TextStyle(color: Colors.white70, fontSize: 14),
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            "Você gostaria de misturar os times para equilibrar a partida?",
-            style: TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w600,
-              fontSize: 15,
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              "A diferença de força entre os times é muito grande: ${diff.toStringAsFixed(1)} pontos (${ratingRed.toStringAsFixed(1)} vs ${ratingWhite.toStringAsFixed(1)}).",
+              style: TextStyle(color: tokens.textMuted, fontSize: 14),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              "Você gostaria de misturar os times para equilibrar a partida?",
+              style: TextStyle(
+                color: tokens.textPrimary,
+                fontWeight: FontWeight.w600,
+                fontSize: 15,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              onProceed?.call();
+            },
+            child: Text(
+              "Não, manter assim",
+              style: TextStyle(color: tokens.textMuted),
             ),
           ),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFD97706),
+              foregroundColor: Colors.white,
+            ),
+            icon: const Icon(Icons.shuffle_rounded, size: 18),
+            label: const Text(
+              "Sim, misturar times",
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            onPressed: () {
+              Navigator.pop(ctx);
+              onRebalance();
+              onProceed?.call();
+            },
+          ),
         ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () {
-            Navigator.pop(ctx);
-            onProceed?.call();
-          },
-          child: const Text(
-            "Não, manter assim",
-            style: TextStyle(color: Colors.white54),
-          ),
-        ),
-        ElevatedButton.icon(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.amber,
-            foregroundColor: Colors.black,
-          ),
-          icon: const Icon(Icons.shuffle_rounded, size: 18),
-          label: const Text(
-            "Sim, misturar times",
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
-          onPressed: () {
-            Navigator.pop(ctx);
-            onRebalance();
-            onProceed?.call();
-          },
-        ),
-      ],
-    ),
+      );
+    },
   );
 }

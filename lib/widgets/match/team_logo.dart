@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/app_theme_tokens.dart';
+
 class TeamLogo extends StatelessWidget {
   final String label;
   final String assetPath;
@@ -14,6 +16,7 @@ class TeamLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     return Column(
       children: [
         Image.asset(
@@ -22,14 +25,14 @@ class TeamLogo extends StatelessWidget {
           height: size,
           opacity: const AlwaysStoppedAnimation(0.7),
           errorBuilder: (context, error, stackTrace) {
-            return Icon(Icons.checkroom, color: Colors.white54, size: size * 0.8);
+            return Icon(Icons.checkroom, color: tokens.textMuted, size: size * 0.8);
           },
         ),
         const SizedBox(height: 4),
         Text(
           label,
           style: TextStyle(
-            color: const Color(0xffe0e1dd).withOpacity(0.9),
+            color: tokens.textPrimary.withValues(alpha: 0.9),
             fontSize: 12,
           ),
         ),

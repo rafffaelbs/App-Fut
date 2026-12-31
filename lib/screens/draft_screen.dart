@@ -1,7 +1,9 @@
-import 'package:app_do_fut/constants/app_colors.dart';
 import 'package:flutter/material.dart';
+import '../theme/app_theme_tokens.dart';
 import '../utils/overall_calculator.dart';
 import '../utils/player_identity.dart';
+import '../widgets/shared/app_card.dart';
+import '../widgets/shared/app_state_views.dart';
 
 /// ============================================================
 /// draft_screen.dart
@@ -146,8 +148,14 @@ class _DraftScreenState extends State<DraftScreen> {
 
   // ─── Helpers visuais ──────────────────────────────────────
 
-  Color _teamColor(int index) {
-    const colors = [Colors.redAccent, Colors.white, Colors.blueAccent, Colors.greenAccent, Colors.orangeAccent];
+  Color _teamColor(int index, AppThemeTokens tokens) {
+    final colors = [
+      const Color(0xFFDC2626),
+      tokens.isDark ? Colors.white : const Color(0xFF475569),
+      const Color(0xFF2563EB),
+      const Color(0xFF16A34A),
+      const Color(0xFFEA580C),
+    ];
     return colors[index % colors.length];
   }
 
@@ -156,15 +164,25 @@ class _DraftScreenState extends State<DraftScreen> {
     return names[index % names.length];
   }
 
-  Widget _playerAvatar(Map<String, dynamic> p, {double radius = 18}) {
+  Widget _playerAvatar(
+    Map<String, dynamic> p,
+    AppThemeTokens tokens, {
+    double radius = 18,
+  }) {
     return CircleAvatar(
       radius: radius,
-      backgroundColor: AppColors.deepBlue,
+      backgroundColor: tokens.surfaceAlt,
       backgroundImage: p['icon'] != null ? AssetImage(p['icon']) : null,
       child: p['icon'] == null
           ? Text(
-              (p['name'] as String).isNotEmpty ? (p['name'] as String)[0].toUpperCase() : '?',
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: radius * 0.8),
+              (p['name'] as String).isNotEmpty
+                  ? (p['name'] as String)[0].toUpperCase()
+                  : '?',
+              style: TextStyle(
+                color: tokens.textPrimary,
+                fontWeight: FontWeight.bold,
+                fontSize: radius * 0.8,
+              ),
             )
           : null,
     );
@@ -174,24 +192,32 @@ class _DraftScreenState extends State<DraftScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     return Scaffold(
-      backgroundColor: AppColors.deepBlue,
+      backgroundColor: tokens.bg,
       appBar: AppBar(
-        backgroundColor: AppColors.headerBlue,
-        iconTheme: const IconThemeData(color: AppColors.textWhite),
-        title: const Text('Draft — Escolha dos Times', style: TextStyle(color: AppColors.textWhite)),
+        backgroundColor: tokens.headerBg,
+        iconTheme: IconThemeData(color: tokens.headerText),
+        title: Text(
+          'Draft — Escolha dos Times',
+          style: tokens.displayStyle(fontSize: 20, color: tokens.headerText),
+        ),
         centerTitle: true,
         elevation: 0,
       ),
       body: Column(
         children: [
           // ── Cabeçalho: quem está escolhendo ──────────────
-          if (_phase == 'picking') _buildPickingHeader(),
+          if (_phase == 'picking') _buildPickingHeader(tokens),
           // ── Times formados ───────────────────────────────
-          _buildTeamsSummary(),
-          const Divider(color: Colors.white12, height: 1),
+          _buildTeamsSummary(tokens),
+          Divider(color: tokens.border, height: 1),
           // ── Available players ────────────────────────
-          Expanded(child: _phase == 'picking' ? _buildAvailablePlayers() : _buildDoneView()),
+          Expanded(
+            child: _phase == 'picking'
+                ? _buildAvailablePlayers(tokens)
+                : _buildDoneView(tokens),
+          ),
         ],
       ),
       bottomNavigationBar: _phase == 'done'
@@ -200,12 +226,18 @@ class _DraftScreenState extends State<DraftScreen> {
                 padding: const EdgeInsets.all(16),
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.green,
+                    backgroundColor: tokens.success,
+                    foregroundColor: Colors.white,
                     minimumSize: const Size.fromHeight(52),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(tokens.controlRadius),
+                    ),
                   ),
-                  icon: const Icon(Icons.sports_soccer, color: Colors.white),
-                  label: const Text('Sortear Confronto e Iniciar', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+                  icon: const Icon(Icons.sports_soccer),
+                  label: const Text(
+                    'Sortear Confronto e Iniciar',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
                   onPressed: _confirmDraft,
                 ),
               ),
@@ -214,17 +246,17 @@ class _DraftScreenState extends State<DraftScreen> {
     );
   }
 
-  Widget _buildPickingHeader() {
+  Widget _buildPickingHeader(AppThemeTokens tokens) {
     final cap = captains[_currentPickIndex];
-    final color = _teamColor(_currentPickIndex);
+    final color = _teamColor(_currentPickIndex, tokens);
     final teamName = _teamName(_currentPickIndex);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      color: color.withValues(alpha: 0.15),
+      color: color.withValues(alpha: 0.12),
       child: Row(
         children: [
-          _playerAvatar(cap, radius: 22),
+          _playerAvatar(cap, tokens, radius: 22),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -236,14 +268,17 @@ class _DraftScreenState extends State<DraftScreen> {
                 ),
                 Text(
                   'Capitão do time $teamName — toque em um jogador para escolher',
-                  style: const TextStyle(color: Colors.white54, fontSize: 12),
+                  style: TextStyle(color: tokens.textMuted, fontSize: 12),
                 ),
               ],
             ),
           ),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(color: color.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(8)),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(tokens.chipRadius),
+            ),
             child: Text(
               '${teams[_currentPickIndex].length}/${widget.playersPerTeam}',
               style: TextStyle(color: color, fontWeight: FontWeight.bold),
@@ -254,14 +289,14 @@ class _DraftScreenState extends State<DraftScreen> {
     );
   }
 
-  Widget _buildTeamsSummary() {
+  Widget _buildTeamsSummary(AppThemeTokens tokens) {
     return Container(
-      color: AppColors.headerBlue.withValues(alpha: 0.5),
+      color: tokens.surface,
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: List.generate(numTeams, (i) {
-          final color = _teamColor(i);
+          final color = _teamColor(i, tokens);
           final isActive = _phase == 'picking' && _currentPickIndex == i;
           return Expanded(
             child: AnimatedContainer(
@@ -269,9 +304,12 @@ class _DraftScreenState extends State<DraftScreen> {
               margin: const EdgeInsets.symmetric(horizontal: 4),
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: isActive ? color.withValues(alpha: 0.18) : Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: isActive ? color : Colors.white12, width: isActive ? 1.5 : 0.5),
+                color: isActive ? color.withValues(alpha: 0.14) : Colors.transparent,
+                borderRadius: BorderRadius.circular(tokens.cardRadius),
+                border: Border.all(
+                  color: isActive ? color : tokens.border,
+                  width: isActive ? 1.5 : tokens.borderWidth,
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -287,13 +325,13 @@ class _DraftScreenState extends State<DraftScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 2),
                       child: Row(
                         children: [
-                          _playerAvatar(p, radius: 10),
+                          _playerAvatar(p, tokens, radius: 10),
                           const SizedBox(width: 4),
                           Flexible(
                             child: Text(
                               p['name'],
                               style: TextStyle(
-                                color: isCap ? color : Colors.white70,
+                                color: isCap ? color : tokens.textPrimary,
                                 fontSize: 11,
                                 fontWeight: isCap ? FontWeight.bold : FontWeight.normal,
                               ),
@@ -317,9 +355,12 @@ class _DraftScreenState extends State<DraftScreen> {
     );
   }
 
-  Widget _buildAvailablePlayers() {
+  Widget _buildAvailablePlayers(AppThemeTokens tokens) {
     if (available.isEmpty) {
-      return const Center(child: Text('Todos escolhidos!', style: TextStyle(color: Colors.white54)));
+      return const AppEmptyState(
+        icon: Icons.check_circle_outline,
+        title: 'Todos escolhidos!',
+      );
     }
     return ListView.builder(
       padding: const EdgeInsets.all(12),
@@ -327,55 +368,69 @@ class _DraftScreenState extends State<DraftScreen> {
       itemBuilder: (context, index) {
         final player = available[index];
         final double rating = playerOverallOf(player);
-        final color = _teamColor(_currentPickIndex);
-        return Card(
-          color: AppColors.headerBlue,
+        final color = _teamColor(_currentPickIndex, tokens);
+        return AppCard(
           margin: const EdgeInsets.only(bottom: 8),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          child: ListTile(
-            leading: _playerAvatar(player, radius: 20),
-            title: Text(player['name'], style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+          padding: EdgeInsets.zero,
+          child: Material(
+            color: Colors.transparent,
+            child: ListTile(
+            leading: _playerAvatar(player, tokens, radius: 20),
+            title: Text(
+              player['name'],
+              style: TextStyle(
+                color: tokens.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   rating.round().toString(),
-                  style: TextStyle(color: overallColor(rating), fontWeight: FontWeight.bold, fontSize: 16),
+                  style: TextStyle(
+                    color: overallColor(rating),
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Icon(Icons.add_circle, color: color, size: 28),
               ],
             ),
             onTap: () => _pick(player),
+            ),
           ),
         );
       },
     );
   }
 
-  Widget _buildDoneView() {
+  Widget _buildDoneView(AppThemeTokens tokens) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Center(
+          Center(
             child: Text(
               '✅ Draft Concluído!',
-              style: TextStyle(color: Colors.greenAccent, fontSize: 20, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                color: tokens.success,
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
           const SizedBox(height: 16),
           ...List.generate(numTeams, (i) {
-            final color = _teamColor(i);
-            return Container(
+            final color = _teamColor(i, tokens);
+            return AppCard(
               margin: const EdgeInsets.only(bottom: 16),
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: color.withValues(alpha: 0.4)),
-              ),
+              color: color.withValues(alpha: 0.08),
+              borderColor: color.withValues(alpha: 0.4),
+              boxShadow: const [],
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -387,20 +442,23 @@ class _DraftScreenState extends State<DraftScreen> {
                   ...teams[i].map((p) {
                     final bool isCap = _pid(p) == _pid(captains[i]);
                     final double rating = playerOverallOf(p);
-                    return ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      leading: _playerAvatar(p, radius: 16),
-                      title: Text(
-                        p['name'] + (isCap ? ' ★' : ''),
-                        style: TextStyle(
-                          color: isCap ? color : Colors.white,
-                          fontWeight: isCap ? FontWeight.bold : FontWeight.normal,
+                    return Material(
+                      color: Colors.transparent,
+                      child: ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: _playerAvatar(p, tokens, radius: 16),
+                        title: Text(
+                          p['name'] + (isCap ? ' ★' : ''),
+                          style: TextStyle(
+                            color: isCap ? color : tokens.textPrimary,
+                            fontWeight: isCap ? FontWeight.bold : FontWeight.normal,
+                          ),
                         ),
-                      ),
-                      trailing: Text(
-                        rating.round().toString(),
-                        style: TextStyle(color: overallColor(rating), fontWeight: FontWeight.bold),
+                        trailing: Text(
+                          rating.round().toString(),
+                          style: TextStyle(color: overallColor(rating), fontWeight: FontWeight.bold),
+                        ),
                       ),
                     );
                   }),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import '../../constants/app_colors.dart';
+import '../../theme/app_theme_tokens.dart';
 import '../../utils/overall_calculator.dart';
+import '../shared/app_card.dart';
 import '../shared/player_name_text.dart';
 
 class WaitlistCard extends StatelessWidget {
@@ -19,46 +20,50 @@ class WaitlistCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool isNextTeam = index < (totalPlayers * 2); 
+    final tokens = context.appTokens;
+    final bool isNextTeam = index < (totalPlayers * 2);
     final iconPath = player['icon'] as String?;
     final rating = playerOverallOf(player);
 
-    return Container(
+    return AppCard(
       margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: AppColors.headerBlue,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: isNextTeam ? AppColors.accentBlue : AppColors.borderSubtle,
-          width: isNextTeam ? 1.5 : 1,
-        ),
-      ),
-      child: ListTile(
+      padding: EdgeInsets.zero,
+      borderColor: isNextTeam ? tokens.accent : tokens.border,
+      borderWidth: isNextTeam ? 1.5 : tokens.borderWidth,
+      child: Material(
+        color: Colors.transparent,
+        child: ListTile(
         leading: CircleAvatar(
           backgroundColor: isNextTeam
-              ? AppColors.accentBlue.withValues(alpha: 0.20)
-              : AppColors.surfaceSubtle,
+              ? tokens.accentSoft
+              : tokens.surfaceAlt,
           backgroundImage: iconPath != null ? AssetImage(iconPath) : null,
           child: iconPath == null
-              ? Text("${index + 1}º", style: const TextStyle(color: AppColors.textWhite))
+              ? Text(
+                  "${index + 1}º",
+                  style: TextStyle(
+                    color: isNextTeam ? tokens.accentText : tokens.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                )
               : null,
         ),
         title: PlayerNameText(
           name: player['name'].toString(),
           nameEffect: player['name_effect']?.toString(),
-          style: const TextStyle(color: AppColors.textWhite, fontWeight: FontWeight.bold),
+          style: TextStyle(color: tokens.textPrimary, fontWeight: FontWeight.bold),
         ),
-        subtitle: isNextTeam 
-            ? const Text(
+        subtitle: isNextTeam
+            ? Text(
                 "Próximo Time",
                 style: TextStyle(
-                  color: AppColors.accentBlueLight,
+                  color: tokens.accentText,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
-              ) 
+              )
             : null,
-        trailing: rating > 0 
+        trailing: rating > 0
             ? Text(
                 rating.round().toString(),
                 style: TextStyle(
@@ -66,8 +71,9 @@ class WaitlistCard extends StatelessWidget {
                   fontWeight: FontWeight.bold,
                 ),
               )
-            : const Icon(Icons.more_vert, color: AppColors.textDim),
+            : Icon(Icons.more_vert, color: tokens.textMuted),
         onTap: onTap,
+        ),
       ),
     );
   }

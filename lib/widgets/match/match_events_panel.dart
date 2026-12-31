@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../constants/app_colors.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/app_theme_tokens.dart';
 import '../../services/team_style_manager.dart';
 import '../shared/team_kit_icon.dart';
 
@@ -19,6 +18,7 @@ class MatchEventsPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     return LayoutBuilder(
       builder: (context, c) {
         final minSize = (peekHeight / c.maxHeight).clamp(0.05, 0.9);
@@ -29,10 +29,10 @@ class MatchEventsPanel extends StatelessWidget {
           snap: true,
           snapSizes: const [0.7],
           builder: (context, controller) => Container(
-            decoration: const BoxDecoration(
-              color: AppColors.surfaceElevated,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-              border: Border(top: BorderSide(color: AppColors.borderSubtle)),
+            decoration: BoxDecoration(
+              color: tokens.surface,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+              border: Border(top: BorderSide(color: tokens.border, width: tokens.borderWidth)),
             ),
             child: ListView(
               controller: controller,
@@ -48,15 +48,15 @@ class MatchEventsPanel extends StatelessWidget {
                         height: 4,
                         margin: const EdgeInsets.only(bottom: 6),
                         decoration: BoxDecoration(
-                          color: AppColors.textDim,
+                          color: tokens.border,
                           borderRadius: BorderRadius.circular(2),
                         ),
                       ),
                       if (events.isEmpty)
-                        const Text(
+                        Text(
                           'Nenhum evento ainda',
                           style: TextStyle(
-                            color: AppColors.textMuted,
+                            color: tokens.textMuted,
                             fontSize: 12,
                           ),
                         )
@@ -89,10 +89,11 @@ class _EventRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     final type = event['type']?.toString() ?? '';
     final teamStyle = TeamStyleManager.instance.styleOf(event['team']?.toString());
     final icon = _iconFor(type);
-    final color = _colorFor(type);
+    final color = _colorFor(type, tokens);
     final assist = event['assist']?.toString();
     final subtitle = type == 'goal'
         ? (assist != null && assist.isNotEmpty ? 'Assistência: $assist' : 'Gol')
@@ -103,6 +104,12 @@ class _EventRow extends StatelessWidget {
         : type == 'red_card'
         ? 'Cartão vermelho'
         : type;
+
+    final isDarkTeam = teamStyle.color.computeLuminance() < 0.12;
+    final isLightTeam = teamStyle.color.computeLuminance() > 0.8;
+    final badgeTextColor = isDarkTeam
+        ? (tokens.isDark ? Colors.white : tokens.textPrimary)
+        : (isLightTeam && !tokens.isDark ? tokens.textPrimary : teamStyle.color);
 
     return InkWell(
       onTap: onTap == null ? null : () => onTap!(event),
@@ -116,10 +123,9 @@ class _EventRow extends StatelessWidget {
               width: 42,
               child: Text(
                 event['time']?.toString() ?? '',
-                style: const TextStyle(
-                  color: AppColors.textMuted,
+                style: tokens.numberStyle(
+                  color: tokens.textMuted,
                   fontSize: 11,
-                  fontFamily: AppTheme.numberFont,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -130,8 +136,8 @@ class _EventRow extends StatelessWidget {
                 children: [
                   Text(
                     event['player']?.toString() ?? '',
-                    style: const TextStyle(
-                      color: AppColors.textWhite,
+                    style: TextStyle(
+                      color: tokens.textPrimary,
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                     ),
@@ -139,8 +145,8 @@ class _EventRow extends StatelessWidget {
                   ),
                   Text(
                     subtitle,
-                    style: const TextStyle(
-                      color: AppColors.textMuted,
+                    style: TextStyle(
+                      color: tokens.textMuted,
                       fontSize: 11,
                     ),
                   ),
@@ -151,7 +157,10 @@ class _EventRow extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
                 color: teamStyle.color.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(tokens.chipRadius),
+                border: isLightTeam
+                    ? Border.all(color: tokens.whiteTeamBorder, width: 1)
+                    : null,
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -161,9 +170,7 @@ class _EventRow extends StatelessWidget {
                   Text(
                     teamStyle.abbr,
                     style: TextStyle(
-                      color: teamStyle.color.computeLuminance() < 0.12
-                          ? AppColors.textWhite
-                          : teamStyle.color,
+                      color: badgeTextColor,
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
                     ),
@@ -191,18 +198,18 @@ class _EventRow extends StatelessWidget {
     }
   }
 
-  Color _colorFor(String type) {
+  Color _colorFor(String type, AppThemeTokens tokens) {
     switch (type) {
       case 'goal':
-        return AppColors.success;
+        return tokens.success;
       case 'own_goal':
-        return AppColors.redTeam;
+        return const Color(0xFFDC2626);
       case 'yellow_card':
-        return AppColors.yellowWarning;
+        return const Color(0xFFEAB308);
       case 'red_card':
-        return AppColors.danger;
+        return tokens.error;
       default:
-        return AppColors.textMuted;
+        return tokens.textMuted;
     }
   }
 }
