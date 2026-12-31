@@ -1,0 +1,216 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-31T15:18:00Z",
+  "title": "Design System: App do Fut / Peladex",
+  "extensions": {
+    "colorMeta": {
+      "accent-azul": {
+        "role": "primary",
+        "displayName": "Azul Placar",
+        "canonical": "#1d4ed8",
+        "tonalRamp": [
+          "#0f172a",
+          "#172554",
+          "#1e3a8a",
+          "#1d4ed8",
+          "#3b82f6",
+          "#60a5fa",
+          "#93c5fd",
+          "#dbeafe"
+        ]
+      },
+      "accent-verde": {
+        "role": "primary",
+        "displayName": "Verde Gramado",
+        "canonical": "#047857",
+        "tonalRamp": [
+          "#022c22",
+          "#052e22",
+          "#064e3b",
+          "#047857",
+          "#10b981",
+          "#34d399",
+          "#6ee7b7",
+          "#d1fae5"
+        ]
+      },
+      "accent-vermelho": {
+        "role": "primary",
+        "displayName": "Vermelho Framboesa",
+        "canonical": "#be123c",
+        "tonalRamp": [
+          "#2d0612",
+          "#3f0a1a",
+          "#881337",
+          "#be123c",
+          "#e11d48",
+          "#fb7185",
+          "#fda4af",
+          "#ffe4e6"
+        ]
+      },
+      "dark-bg": {
+        "role": "neutral",
+        "displayName": "Fundo Escuro",
+        "canonical": "#0c1016",
+        "tonalRamp": [
+          "#0c1016",
+          "#151b24",
+          "#1c2430",
+          "#273142",
+          "#475569",
+          "#9aa8bc",
+          "#d7dde6",
+          "#f3f5f8"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display-sumula": {
+        "displayName": "Display Súmula (Oswald)",
+        "purpose": "Títulos e números no estilo padrão limpo."
+      },
+      "display-estadio": {
+        "displayName": "Display Estádio (Barlow Condensed)",
+        "purpose": "Cabeçalhos esportivos em caixa alta e itálico."
+      },
+      "display-suave": {
+        "displayName": "Display Suave (Plus Jakarta Sans)",
+        "purpose": "Títulos arredondados e amigáveis."
+      },
+      "display-varzea": {
+        "displayName": "Display Várzea (Archivo Black)",
+        "purpose": "Títulos de cartaz em caixa alta de alto impacto."
+      },
+      "body-default": {
+        "displayName": "Corpo Padrão (Inter)",
+        "purpose": "Leitura geral em Súmula e Estádio."
+      },
+      "body-suave": {
+        "displayName": "Corpo Suave (Plus Jakarta Sans)",
+        "purpose": "Leitura geral no estilo Suave."
+      },
+      "body-varzea": {
+        "displayName": "Corpo Várzea (Space Grotesk)",
+        "purpose": "Leitura geométrica no estilo Várzea."
+      }
+    },
+    "shadows": [
+      {
+        "name": "suave-light-card",
+        "value": "0 6px 18px rgba(15, 23, 42, 0.08)",
+        "purpose": "Elevação ambiente em cartões do estilo Suave no modo claro."
+      },
+      {
+        "name": "varzea-hard-card",
+        "value": "3px 3px 0px #1c1917",
+        "purpose": "Sombra dura sem desfoque do estilo Várzea."
+      }
+    ],
+    "motion": [
+      {
+        "name": "material-standard",
+        "value": "cubic-bezier(0.2, 0, 0, 1)",
+        "purpose": "Transições padrão Material 3 em Flutter."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone-reference",
+        "value": "390px"
+      },
+      {
+        "name": "tablet-expanded",
+        "value": "600px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "AppCard",
+      "kind": "card",
+      "refersTo": "app-card",
+      "description": "Cartão padrão que aplica superfície, borda, raio e sombra do estilo ativo.",
+      "html": "<div class=\"ds-card\"><strong>Pelada de Quinta</strong><p>14 jogadores · 6 partidas</p></div>",
+      "css": ".ds-card { background: #151b24; color: #f1f5f9; border: 1px solid #273142; border-radius: 12px; padding: 14px; font-family: Inter, sans-serif; } .ds-card p { color: #9aa8bc; margin: 4px 0 0; font-size: 12px; }"
+    },
+    {
+      "name": "AppPageHeader",
+      "kind": "nav",
+      "refersTo": "app-page-header",
+      "description": "Cabeçalho padronizado de página adaptável aos 4 estilos.",
+      "html": "<header class=\"ds-header\"><h1>ESTATÍSTICAS</h1><span>Temporada 2026</span></header>",
+      "css": ".ds-header { background: #151b24; color: #f1f5f9; border-bottom: 1px solid #273142; padding: 16px 16px 14px; font-family: Inter, sans-serif; } .ds-header h1 { font-family: Oswald, sans-serif; font-size: 22px; margin: 0; } .ds-header span { font-size: 12px; color: #9aa8bc; }"
+    },
+    {
+      "name": "AppSegmentedTabs",
+      "kind": "nav",
+      "refersTo": "app-segmented-tab-active",
+      "description": "Seletor segmentado de abas com estado ativo em destaque.",
+      "html": "<div class=\"ds-tabs\"><button class=\"ds-tab ds-tab-active\">Partida</button><button class=\"ds-tab\">Próximos</button><button class=\"ds-tab\">Chegada</button></div>",
+      "css": ".ds-tabs { display: flex; gap: 4px; background: #151b24; border: 1px solid #273142; border-radius: 8px; padding: 4px; } .ds-tab { flex: 1; height: 40px; border: none; border-radius: 8px; background: transparent; color: #9aa8bc; font-family: Inter, sans-serif; font-size: 13px; font-weight: 600; cursor: pointer; } .ds-tab-active { background: #1d4ed8; color: #ffffff; font-weight: 700; }"
+    },
+    {
+      "name": "AppRatingPill",
+      "kind": "chip",
+      "refersTo": "app-rating-pill",
+      "description": "Pílula de nota com cor fixa por faixa de desempenho e algarismos tabulares.",
+      "html": "<span class=\"ds-pill\">8.7</span>",
+      "css": ".ds-pill { display: inline-block; min-width: 42px; text-align: center; padding: 4px 8px; border-radius: 6px; background: #1d4ed8; color: #ffffff; font-family: Oswald, sans-serif; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Botão primário de ação com cor de destaque e contraste garantido.",
+      "html": "<button class=\"ds-btn-primary\">Iniciar partida</button>",
+      "css": ".ds-btn-primary { background: #1d4ed8; color: #ffffff; border: none; border-radius: 8px; padding: 12px 16px; font-family: Inter, sans-serif; font-size: 14px; font-weight: 700; cursor: pointer; } .ds-btn-primary:hover { background: #1e3a8a; } .ds-btn-primary:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; } .ds-btn-primary:active { opacity: 0.9; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "O Placar de Beira de Quadra",
+    "overview": "O sistema visual do App do Fut (e sua variante offline Peladex) combina a precisão instantânea de um placar esportivo com a flexibilidade de quatro atmosferas intercambiáveis — Súmula, Estádio, Suave e Várzea — em três cores de destaque (Azul, Verde, Vermelho) e dois modos (Escuro e Claro), totalizando 24 combinações governadas por um único contrato de tokens (AppThemeTokens em lib/theme/app_theme_tokens.dart).\n\nA estrutura, a hierarquia de informação e a posição dos controles permanecem idênticas em todos os temas. O que muda entre os estilos é a materialidade: raio de cantos, espessura de borda, uso de sombra ou degradê, tratamento de cabeçalho e família tipográfica — tudo empacotado localmente em assets/fonts/ para funcionamento 100% offline.",
+    "keyCharacteristics": [
+      "Mesma estrutura, quatro atmosferas: Súmula (placar limpo), Estádio (transmissão esportiva com degradê e itálico), Suave (cartões arredondados e sombra leve) e Várzea (cartaz brutalista com borda forte de 2dp e sombra dura sem desfoque).",
+      "Números em primeiro plano: placares, cronômetro, OVR, posições e notas usam fonte display com algarismos tabulares (FontFeature.tabularFigures()) para leitura instantânea sem salto horizontal.",
+      "Cores semânticas inegociáveis: verde de sucesso, amarelo de alerta, vermelho de erro/cartão, azul informativo e as 4 faixas da pílula de nota nunca mudam de cor ao trocar o tema.",
+      "100% offline: todas as 6 famílias tipográficas são locais (OFL), sem qualquer chamada de rede para fontes."
+    ],
+    "rules": [
+      {
+        "name": "The Semantic Lock Rule",
+        "body": "Nenhuma cor com significado esportivo ou de estado (cartões, vitórias, pílula de nota, erros) pode herdar tokens.accent; elas usam exclusivamente os tokens semânticos fixos ou AppThemeTokens.ratingPillColor().",
+        "section": "colors"
+      },
+      {
+        "name": "The Crimson Separation Rule",
+        "body": "O destaque Vermelho usa tom vinho/framboesa (#BE123C) para jamais ser confundido com erro ou cartão vermelho (#DC2626 / #EF4444).",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Scoreboard Rule",
+        "body": "Todo número dinâmico ou comparável (placar, cronômetro, nota, OVR, posição em ranking) deve usar tokens.numberStyle() com FontFeature.tabularFigures() para manter alinhamento vertical perfeito.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "Do ler cores, raios, bordas, sombras e fontes sempre via context.appTokens (AppThemeTokens).",
+      "Do usar tokens.numberStyle() para qualquer placar, nota, OVR, cronômetro ou contador alinhado.",
+      "Do usar AppThemeTokens.ratingPillColor(rating) e os tokens semânticos (success, warning, error, info) para qualquer indicador de significado fixo.",
+      "Do testar novas telas ou componentes tanto no modo Claro quanto no Escuro e nos 4 estilos (especialmente Várzea com borda 2dp + sombra dura e Suave com raio 20dp).",
+      "Do manter textos legíveis com tamanho mínimo de 11sp para metadados (10sp piso absoluto) e contraste >= 4.5:1."
+    ],
+    "donts": [
+      "Don't usar cores hardcoded (Colors.white, Colors.black, Color(0xFF...)) para fundos, superfícies ou textos que precisam adaptar entre modo claro, modo escuro e Várzea.",
+      "Don't baixar fontes da internet em runtime (google_fonts é proibido); toda fonte deve ser empacotada em assets/fonts/.",
+      "Don't alterar a estrutura ou ordem de informações entre estilos; o estilo muda a pele visual, não o fluxo da tela.",
+      "Don't usar tokens.accent para comunicar erro, cartão vermelho ou vitória/derrota.",
+      "Don't criar novos componentes de cartão, cabeçalho ou abas segmentadas duplicando lib/widgets/shared/app_*.dart."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "0e53e820922028b6a591360ecf51429e98a84bcf4f8c217a13d21f19e3a345ae"
+  }
+}
