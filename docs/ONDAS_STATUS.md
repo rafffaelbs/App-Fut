@@ -2,6 +2,7 @@
 
 Base: `feat/sh1-temas` (`dffb465`, intacta).
 Branch de trabalho: `feat/pacote-final`.
+Versão: `1.2.0+15` (inalterada).
 
 ## Concluído
 
@@ -23,29 +24,26 @@ Branch de trabalho: `feat/pacote-final`.
 - **R2:** "Trocar goleiro" (A → B) + "Substituir" (B → C) mantém o jogo de A e exibe `A → B → C`.
 - **R3:** retorno de jogador no histórico exibe `A → B → A`.
 
-### Onda 2 — Trocas, coringas e "Fila de agora" na nuvem + Peladex (drift v2)
-1. **Partida finalizada (`matches.extras`):**
-   - `lib/models/match_extras.dart` (`MatchExtras` e `LiveSessionExtras`) e `MatchModel.extras`.
-   - `match_screen.dart` monta `{"v":1,"subs":[...],"coringas":[...]}` (lido antes das regras de fim de partida; sem coringa pendente; omitido se vazio) e envia em `job['match']['extras']`.
-   - `SupabaseMatchesRepository.savePendingMatch` trata `PostgrestException` `PGRST204` citando `extras` reenviando sem `extras` (app não trava nem perde partida se a coluna não existir).
-   - `HistoryScreen` e `HistoryMatchCard` usam `TrocaStore` local com fallback para `match.extraSubstitutions`, e exibem selo `Coringa` na escalação.
-2. **Pelada em andamento (`sessions.live_extras`):**
-   - `SessionsRepository.updateLiveExtras` e `getLiveExtras` separados de `updateRuntimeState` / `getRuntimeState`.
-   - `_syncToCloud` envia `live_extras` em `try/catch` próprio; `_loadMatchState` (recuperação sem estado local) lê em `try/catch` separado e restaura coringas, descanso, pendentes, goleiros e `CoringaConfigStore`, ignorando IDs fora das chegadas.
-3. **"Fila de agora" (somente leitura, app pessoal e site; `null` no Peladex):**
-   - Interface opcional `LiveQueueService` em `AppServices.liveQueue`.
-   - `SupabaseLiveQueueService` (app pessoal) e `TokenLiveQueueService` (site, chama somente a RPC `get_group_live`).
-   - Tela `lib/screens/live_queue_screen.dart` e botão na `SessionsScreen` usando `AppCard`, `AppStateViews`, `RankAvatar` e `context.appTokens` (4 estilos, claro e escuro), com pull-to-refresh e mensagens amigáveis.
-4. **Peladex (SQLite/drift v2):**
-   - Coluna `extras` (TEXT JSON) em `Matches`, `AppDatabase.schemaVersion = 2` com `onUpgrade` (`from < 2 -> addColumn`), `app_database.g.dart` regenerado, leitura/escrita em `LocalMatchesRepository`.
-   - Migração 1 → 2 e importação de backup v1 verificadas por testes.
-5. **Validação:**
-   - Isolamento do Supabase: limpo (saída vazia).
-   - `flutter analyze`: **0 erros** (0 issues nos arquivos novos; 168 infos/warnings pré-existentes no repo).
-   - `flutter test`: **773/773 passando** (+14 novos testes da Onda 2).
+### Onda 2 — Trocas, coringas e "Fila de agora" na nuvem + Peladex (`e919484`)
+- `matches.extras` (`MatchExtras`, `MatchModel.extras`, fallback `PGRST204`, histórico com fallback + selo `Coringa`).
+- `sessions.live_extras` (`updateLiveExtras` / `getLiveExtras` separados, recuperação em outro celular).
+- "Fila de agora" (`LiveQueueService`, `SupabaseLiveQueueService`, `TokenLiveQueueService` via `get_group_live`, `LiveQueueScreen` e botão na `SessionsScreen`).
+- Peladex offline: drift `schemaVersion = 2`, coluna `matches.extras`, migração 1 → 2 e importação de backup v1 testadas.
+
+### Onda 4 — Revisão final, segurança e builds
+- **`security-audit` (`git diff main...HEAD`):** **0 achados Críticos, Altos ou Médios**. 1 item de conferência baixa (`group_share_tokens` revogação em `get_group_live`), 1 item informativo já conhecido (`session_arrivals` RLS para SH6) e 1 script somente leitura para conferência do `get_group_snapshot` (`docs/nuvem/003_conferir_snapshot_extras.sql`).
+- **`validar-projeto` (pós-`flutter clean` + `flutter pub get`):**
+  - Isolamento do Supabase: **limpo** (saída vazia).
+  - `flutter analyze`: **0 erros** (168 infos/warnings pré-existentes).
+  - `flutter test`: **773/773 passando** (0 falhas).
+- **Builds de produção gerados:**
+  - APKs split `personal` e `public` copiados para `apks/1.2.0+15-e919484/` (fora do git).
+  - Build do site gerado em `build/web/` (`lib/main_web.dart`).
 
 ## O que falta
-- **Onda 4 (revisão final):** `security-audit` sobre `git diff main...HEAD` (com atenção à função `get_group_live`), `validar-projeto`, `flutter clean`, `flutter pub get`, APKs `personal` e `public` com `--split-per-abi` (e build web) — agente único, sem swarm.
+- Conferir `docs/nuvem/003_conferir_snapshot_extras.sql` no SQL Editor do Supabase (para confirmar se `get_group_snapshot` já devolve `matches.extras`).
+- Revisão do relatório pelo Enzo e teste único nos celulares (instalando por cima, sem desinstalar).
+- Após aprovação no celular: merge na `main` e push para o GitHub.
 
 ## Próxima onda
-- **Onda 4 (revisão final)** — agente único, sem swarm.
+- **Teste único no celular pelo Enzo** (todas as 4 ondas concluídas em `feat/pacote-final`).

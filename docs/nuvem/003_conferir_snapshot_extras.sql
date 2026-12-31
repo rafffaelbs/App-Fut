@@ -1,0 +1,22 @@
+-- 003: conferência de get_group_snapshot para matches.extras (somente leitura)
+-- O código de get_group_snapshot (F2_T6_share_link.sql) não está no repositório.
+-- No site (SnapshotSource + MatchModel), o app já lê e exibe `matches.extras`
+-- (trocas "A → B" e selo "Coringa") assim que a função devolver essa coluna.
+--
+-- PASSO 1 (somente leitura — rode no SQL Editor do Supabase):
+select pg_get_functiondef('public.get_group_snapshot(text)'::regprocedure);
+
+-- O QUE CONFERIR NO RESULTADO:
+-- 1) Se o bloco de `matches` usar `to_jsonb(m)` ou `row_to_json(m)`:
+--    NÃO precisa alterar nada — `matches.extras` já vem automaticamente!
+--
+-- 2) Se o bloco de `matches` usar `jsonb_build_object(...)` listando colunas uma a uma
+--    (ex.: 'id', m.id, 'session_id', m.session_id, 'score_red', m.score_red, ...):
+--    então `extras` ainda NÃO vem no site. Nesse caso, faça backup antes e adicione
+--    `'extras', m.extras` dentro do `jsonb_build_object(...)` de `matches` na função
+--    `public.get_group_snapshot(text)` (mantendo `security definer`, `search_path`
+--    e as mesmas regras de validação do token).
+--
+-- 3) Aproveite também para conferir se `group_share_tokens` apaga a linha ao revogar
+--    (DELETE) ou usa uma coluna de revogação (ex.: `revoked_at`). Se usar coluna de
+--    revogação, adicione o mesmo filtro em `public.get_group_live(text)`.
