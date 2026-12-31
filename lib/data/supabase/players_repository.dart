@@ -120,11 +120,26 @@ class SupabasePlayersRepository implements PlayersRepository, PlayerAccountRepos
   String? get _currentUserId =>
       _currentUserIdProvider != null ? _currentUserIdProvider() : _client.auth.currentUser?.id;
 
+  @override
+  Future<List<PlayerModel>?> getCachedPlayersByGroup(String groupId) async {
+    final cacheKey = 'players:group:$groupId';
+    final cached = await _cache.read(cacheKey);
+    if (cached != null) {
+      final fromCache =
+          cached.asMapList().map((m) => PlayerModel.fromMap(m)).toList();
+      return _withPendingPlayers(groupId, fromCache);
+    }
+    final pendingOnly = await _withPendingPlayers(groupId, const []);
+    if (pendingOnly.isNotEmpty) return pendingOnly;
+    return null;
+  }
+
   /// Returns every player linked to a given group.
   ///
   /// Supabase is always the source of truth. The local cache only kicks in
   /// if the network call fails (e.g. no connection) -- in that case we
   /// return the last known good result instead of an empty list.
+  @override
   Future<List<PlayerModel>> getPlayersByGroup(String groupId) async {
     final list = await _fetchPlayersByGroup(groupId);
     return _withPendingPlayers(groupId, list);

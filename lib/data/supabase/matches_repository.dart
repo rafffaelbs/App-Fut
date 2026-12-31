@@ -20,6 +20,10 @@ class SupabaseMatchesRepository implements MatchesRepository {
         _cache = cache ?? CacheStore();
 
   static const Duration _netTimeout = Duration(seconds: 8);
+  bool _lastLoadFromCache = false;
+
+  @override
+  bool get lastLoadFromCache => _lastLoadFromCache;
 
   // --- Memória curta do histórico do grupo -------------------------------
   // Ao entrar no grupo, várias partes do app pedem "todas as partidas" quase
@@ -117,21 +121,44 @@ class SupabaseMatchesRepository implements MatchesRepository {
     return out;
   }
 
+  @override
+  Future<List<MatchModel>?> getCachedMatchesBySession(String sessionId) async {
+    final cacheKey = 'matches:session:$sessionId';
+    final cached = await _cache.read(cacheKey);
+    if (cached != null) {
+      final fromCache = cached.asMapList().map(MatchModel.fromMap).toList();
+      return _mergePendingSession(sessionId, fromCache);
+    }
+    final pending = await _pendingMatches(sessionId: sessionId);
+    if (pending.isNotEmpty) return pending;
+    return null;
+  }
+
   /// Fetches all matches for a session with lineups (including players) and events.
   /// Cache-first em caso de falha de rede + partidas pendentes de upload.
+  @override
   Future<List<MatchModel>> getMatchesBySession(String sessionId) async {
     final cacheKey = 'matches:session:$sessionId';
     List<MatchModel> remote = [];
     bool loaded = false;
+    Object? lastError;
     // Já sabemos que está sem internet: mostra o cache na hora, sem esperar
     // os 8 s de timeout de cada tentativa (e sem o caminho antigo, que faz
     // uma consulta de rede por partida).
     if (OfflineCooldown.isOffline) {
       final cached = await _cache.read(cacheKey);
       if (cached != null) {
+        _lastLoadFromCache = true;
         final fromCache = cached.asMapList().map(MatchModel.fromMap).toList();
         return _mergePendingSession(sessionId, fromCache);
       }
+      final pending = await _pendingMatches(sessionId: sessionId);
+      if (pending.isNotEmpty) {
+        _lastLoadFromCache = true;
+        return pending;
+      }
+      _lastLoadFromCache = false;
+      throw Exception('Sem conexão.');
     }
     try {
       final matchesResp = await _client
@@ -147,13 +174,16 @@ class SupabaseMatchesRepository implements MatchesRepository {
       await _cache.write(cacheKey, raw);
       remote = raw.map(MatchModel.fromMap).toList();
       loaded = true;
+      _lastLoadFromCache = false;
       OfflineCooldown.markOnline();
     } catch (e) {
+      lastError = e;
       OfflineCooldown.recordError(e);
       final cached = await _cache.read(cacheKey);
       if (cached != null) {
         remote = cached.asMapList().map(MatchModel.fromMap).toList();
         loaded = true;
+        _lastLoadFromCache = true;
       }
     }
 
@@ -178,7 +208,22 @@ class SupabaseMatchesRepository implements MatchesRepository {
               await _client.from("match_events").select().eq("match_id", matchId).timeout(_netTimeout);
           remote.add(MatchModel.fromMap(matchMap));
         }
-      } catch (_) {}
+        loaded = true;
+        _lastLoadFromCache = false;
+      } catch (e) {
+        lastError = e;
+        OfflineCooldown.recordError(e);
+      }
+    }
+
+    if (!loaded) {
+      final pending = await _pendingMatches(sessionId: sessionId);
+      if (pending.isNotEmpty) {
+        _lastLoadFromCache = true;
+        return pending;
+      }
+      _lastLoadFromCache = false;
+      if (lastError != null) throw lastError;
     }
 
     return _mergePendingSession(sessionId, remote);

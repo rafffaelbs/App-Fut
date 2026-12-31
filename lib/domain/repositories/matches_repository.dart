@@ -3,6 +3,14 @@ import '../../models/match_lineup_model.dart';
 import '../../models/match_model.dart';
 
 abstract class MatchesRepository {
+  /// Indica se a última chamada a [getMatchesBySession] precisou recorrer ao
+  /// cache local por indisponibilidade de rede.
+  bool get lastLoadFromCache;
+
+  /// Lê imediatamente o cache local das partidas da pelada (sem rede), ou
+  /// `null` quando não há cache disponível.
+  Future<List<MatchModel>?> getCachedMatchesBySession(String sessionId);
+
   Future<List<MatchModel>> getMatchesBySession(String sessionId);
 
   Future<List<MatchModel>> getMatchesByGroup(String groupId);

@@ -88,14 +88,20 @@ class StubPermissionService implements PermissionService {
 
 class StubPlayersRepository implements PlayersRepository {
   List<PlayerModel> players;
+  List<PlayerModel>? cachedPlayers;
   PlayerModel Function(PlayerModel)? onUpdatePlayer;
   bool shouldThrow;
 
   StubPlayersRepository({
     this.players = const [],
+    this.cachedPlayers,
     this.onUpdatePlayer,
     this.shouldThrow = false,
   });
+
+  @override
+  Future<List<PlayerModel>?> getCachedPlayersByGroup(String groupId) async =>
+      cachedPlayers;
 
   @override
   Future<List<PlayerModel>> getPlayersByGroup(String groupId) async {
@@ -336,8 +342,22 @@ class StubSessionsRepository implements SessionsRepository {
 
 class StubMatchesRepository implements MatchesRepository {
   final List<MatchModel> _matches;
+  final List<MatchModel>? cachedMatches;
+  final bool _lastLoadFromCache;
 
-  StubMatchesRepository({List<MatchModel> matches = const []}) : _matches = matches;
+  StubMatchesRepository({
+    List<MatchModel> matches = const [],
+    this.cachedMatches,
+    bool lastLoadFromCache = false,
+  })  : _matches = matches,
+        _lastLoadFromCache = lastLoadFromCache;
+
+  @override
+  bool get lastLoadFromCache => _lastLoadFromCache;
+
+  @override
+  Future<List<MatchModel>?> getCachedMatchesBySession(String sessionId) async =>
+      cachedMatches;
 
   @override
   Future<void> deleteMatch(String matchId) async {}

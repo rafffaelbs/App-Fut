@@ -74,6 +74,10 @@ class LocalPlayersRepository implements PlayersRepository {
   }
 
   @override
+  Future<List<PlayerModel>?> getCachedPlayersByGroup(String groupId) async =>
+      null;
+
+  @override
   Future<List<PlayerModel>> getPlayersByGroup(String groupId) async {
     final query = _db.select(_db.players).join([
       innerJoin(
