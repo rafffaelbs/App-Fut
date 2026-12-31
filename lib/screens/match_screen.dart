@@ -154,10 +154,19 @@ class _MatchScreenState extends State<MatchScreen>
     super.dispose();
   }
 
-  bool get _isReadyToStart =>
-      teamRed.length == widget.totalPlayers &&
-      teamWhite.length == widget.totalPlayers &&
-      (!_requireGk || (activeGkRed != null && activeGkWhite != null));
+  int _matchGeneration = 0;
+
+  bool get _isReadyToStart {
+    final redCount = _coringaEnabled
+        ? CoringaCalculator.normalCount(teamRed, coringaEnabled: true)
+        : teamRed.length;
+    final whiteCount = _coringaEnabled
+        ? CoringaCalculator.normalCount(teamWhite, coringaEnabled: true)
+        : teamWhite.length;
+    return redCount == widget.totalPlayers &&
+        whiteCount == widget.totalPlayers &&
+        (!_requireGk || (activeGkRed != null && activeGkWhite != null));
+  }
 
   String _formatTime(int totalSeconds) {
     int min = totalSeconds ~/ 60;
@@ -818,9 +827,13 @@ class _MatchScreenState extends State<MatchScreen>
   }
 
   /// Quem entra no sorteio. Desistentes NUNCA entram (um único ponto de
-  /// verdade: [activePlayers]).
+  /// verdade: [activePlayers]). Com coringa ligado, coringas ficam de fora
+  /// antes de selecionar os [widget.totalPlayers] * 2 jogadores normais.
   List<Map<String, dynamic>> _drawPool({required bool useAllPlayers}) {
-    final eligible = activePlayers(presentPlayers);
+    final active = activePlayers(presentPlayers);
+    final eligible = _coringaEnabled
+        ? CoringaCalculator.normalPlayers(active, coringaEnabled: true)
+        : active;
     final int needed = widget.totalPlayers * 2;
     if (useAllPlayers) {
       final shuffled = List<Map<String, dynamic>>.from(eligible)
@@ -1624,19 +1637,12 @@ class _MatchScreenState extends State<MatchScreen>
       coringaEnabled: _coringaEnabled,
     );
     if (next == null) return;
-    final pid = _pid(player);
-    setState(() {
-      final team = isRedTeam ? teamRed : teamWhite;
-      final idx = team.indexWhere((p) => _pid(p) == pid);
-      if (idx != -1) {
-        team[idx] = next;
-      }
-      presentPlayers = CoringaCalculator.sendCoringasToQueueEnd(
-        presentPlayers,
-        [player],
-      );
-    });
-    _saveMatchState();
+    _performOneStepSubstitution(
+      player,
+      next,
+      isRedTeam: isRedTeam,
+      isGk: false,
+    );
   }
 
   /// Marca como desistente (sai dos times/fila, continua na lista). Devolve
@@ -1780,11 +1786,14 @@ class _MatchScreenState extends State<MatchScreen>
     required bool isRedTeam,
     required bool isGk,
   }) {
+    final int subGeneration = _matchGeneration;
     final prevRed = List<Map<String, dynamic>>.from(teamRed);
     final prevWhite = List<Map<String, dynamic>>.from(teamWhite);
     final prevPresent = List<Map<String, dynamic>>.from(presentPlayers);
     final prevGkRed = activeGkRed;
     final prevGkWhite = activeGkWhite;
+    final prevFirstGkRed = firstGkRed;
+    final prevFirstGkWhite = firstGkWhite;
     final prevSubbedOut = List<SubbedOutEntry>.from(_currentSubbedOut);
 
     final outId = _pid(outgoing);
@@ -1792,8 +1801,10 @@ class _MatchScreenState extends State<MatchScreen>
       if (isGk) {
         if (isRedTeam) {
           activeGkRed = incoming;
+          firstGkRed = incoming;
         } else {
           activeGkWhite = incoming;
+          firstGkWhite = incoming;
         }
       } else {
         final targetTeam = isRedTeam ? teamRed : teamWhite;
@@ -1829,6 +1840,7 @@ class _MatchScreenState extends State<MatchScreen>
     ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
+        persist: false,
         duration: const Duration(seconds: 5),
         content: Row(
           children: [
@@ -1866,12 +1878,15 @@ class _MatchScreenState extends State<MatchScreen>
           label: 'Desfazer',
           textColor: const Color(0xFFF59E0B),
           onPressed: () {
+            if (!mounted || _matchGeneration != subGeneration) return;
             setState(() {
               teamRed = prevRed;
               teamWhite = prevWhite;
               presentPlayers = prevPresent;
               activeGkRed = prevGkRed;
               activeGkWhite = prevGkWhite;
+              firstGkRed = prevFirstGkRed;
+              firstGkWhite = prevFirstGkWhite;
               _currentSubbedOut = prevSubbedOut;
             });
             _saveMatchState();
@@ -2283,16 +2298,21 @@ class _MatchScreenState extends State<MatchScreen>
   }
 
   Map<String, dynamic> _buildLocalMatchRecord({
+    required String matchId,
+    Map<String, dynamic>? gkRedSnap,
+    Map<String, dynamic>? gkWhiteSnap,
     List<SubbedOutEntry> subbedOutSnap = const [],
   }) {
     // SH8: inclui substituídos no registro local sem repetir jogador (último time vence).
     final redList = <Map<String, dynamic>>[];
     final whiteList = <Map<String, dynamic>>[];
+    final effectiveGkRed = gkRedSnap ?? firstGkRed;
+    final effectiveGkWhite = gkWhiteSnap ?? firstGkWhite;
     final finalIds = <String>{
       for (final p in teamRed) _pid(p),
       for (final p in teamWhite) _pid(p),
-      if (firstGkRed != null) _pid(firstGkRed!),
-      if (firstGkWhite != null) _pid(firstGkWhite!),
+      if (effectiveGkRed != null) _pid(effectiveGkRed),
+      if (effectiveGkWhite != null) _pid(effectiveGkWhite),
     };
     for (final entry in subbedOutSnap) {
       if (entry.isGoalkeeper || finalIds.contains(entry.playerId)) continue;
@@ -2306,7 +2326,7 @@ class _MatchScreenState extends State<MatchScreen>
     whiteList.addAll(teamWhite);
 
     return {
-      "match_id": DateTime.now().millisecondsSinceEpoch.toString(),
+      "match_id": matchId,
       "date": DateTime.now().toIso8601String(),
       "match_duration": _formatTime(totalSecondsElapsed),
       "scoreRed": scoreRed,
@@ -2315,8 +2335,8 @@ class _MatchScreenState extends State<MatchScreen>
       "players": {
         "red": redList,
         "white": whiteList,
-        "gk_red": firstGkRed,
-        "gk_white": firstGkWhite,
+        "gk_red": effectiveGkRed,
+        "gk_white": effectiveGkWhite,
       },
     };
   }
@@ -2735,11 +2755,15 @@ class _MatchScreenState extends State<MatchScreen>
   void _finishMatch() async {
     if (AppServices.instance.features.isReadOnly) return;
     _matchTimer?.cancel();
+    _matchGeneration++;
+    if (mounted) {
+      ScaffoldMessenger.of(context).clearSnackBars();
+    }
     // Snapshot ANTES de zerar goleiros/estado: o código antigo montava as
     // escalações do Supabase depois do setState que limpa firstGkRed/White,
     // então o flag is_goalkeeper nunca era gravado.
-    final Map<String, dynamic>? gkRedSnap = firstGkRed;
-    final Map<String, dynamic>? gkWhiteSnap = firstGkWhite;
+    final Map<String, dynamic>? gkRedSnap = firstGkRed ?? activeGkRed;
+    final Map<String, dynamic>? gkWhiteSnap = firstGkWhite ?? activeGkWhite;
     final List<Map<String, dynamic>> redSnap = List.from(teamRed);
     final List<Map<String, dynamic>> whiteSnap = List.from(teamWhite);
     final List<Map<String, dynamic>> eventsSnap = List.from(matchEvents);
@@ -2749,8 +2773,13 @@ class _MatchScreenState extends State<MatchScreen>
     final DateTime startedAtSnap = _lastStartTime ??
         DateTime.now().subtract(Duration(seconds: totalSecondsElapsed));
     final List<SubbedOutEntry> subbedOutSnap = List.from(_currentSubbedOut);
-    final Map<String, dynamic> matchRecord =
-        _buildLocalMatchRecord(subbedOutSnap: subbedOutSnap);
+    final String matchId = const Uuid().v4();
+    final Map<String, dynamic> matchRecord = _buildLocalMatchRecord(
+      matchId: matchId,
+      gkRedSnap: gkRedSnap,
+      gkWhiteSnap: gkWhiteSnap,
+      subbedOutSnap: subbedOutSnap,
+    );
 
     setState(() {
       activeGkRed = null;
@@ -2763,7 +2792,6 @@ class _MatchScreenState extends State<MatchScreen>
     unawaited(SubstitutionStore.clearCurrent(widget.tournamentId));
 
     // --- Persistência: nada aqui espera a rede ---------------------------
-    final String matchId = const Uuid().v4();
     if (subbedOutSnap.isNotEmpty) {
       final subbedIds = subbedOutSnap.map((e) => e.playerId).toSet();
       _subbedOutByMatch = await SubstitutionStore.recordMatchSubbedOut(
@@ -2998,11 +3026,12 @@ class _MatchScreenState extends State<MatchScreen>
       return const [];
     }
 
-    // 3. Descanso opcional (SH11 item 14): mantém a ordem na fila.
-    if (restCoringas) {
-      presentPlayers =
-          CoringaCalculator.setAllCoringasResting(presentPlayers, true);
-    }
+    // 3. Descanso opcional (SH11 item 14): vale só para a partida seguinte;
+    //    limpa coringa_descansando depois dela quando não marcado novamente.
+    presentPlayers = CoringaCalculator.setAllCoringasResting(
+      presentPlayers,
+      restCoringas,
+    );
 
     // 4. Coringas que saíram vão para o fim da fila de coringas (se não houver
     //    outro esperando, o que saiu volta, salvo se descansando).
@@ -3068,7 +3097,10 @@ class _MatchScreenState extends State<MatchScreen>
               totalPlayers: widget.totalPlayers,
               gameCounts: isDraftMode
                   ? null
-                  : FinishedMatchInfo.countOutfieldGames(_finishedMatches),
+                  : FinishedMatchInfo.countOutfieldGames(
+                      _finishedMatches,
+                      excludedByMatch: _subbedOutByMatch,
+                    ),
               excludedIds: _activeGkIds,
             );
 
