@@ -1896,49 +1896,81 @@ class _MatchScreenState extends State<MatchScreen>
     _saveMatchState();
   }
 
-  void _showMultiSelectDialog() async {
-    final prefs = await SharedPreferences.getInstance();
-    List<Map<String, dynamic>> loadedPlayers = [];
-    bool fetchedFromRepo = false;
+  Future<List<Map<String, dynamic>>> _fetchAndSavePlayersSnapshot(
+    SharedPreferences prefs,
+  ) async {
+    if (widget.groupId.isEmpty) return const [];
+    final fetched =
+        await AppServices.instance.players.getPlayersByGroup(widget.groupId);
+    if (fetched.isEmpty) return const [];
 
-    if (widget.groupId.isNotEmpty) {
+    final String? dbData = prefs.getString('players_${widget.groupId}');
+    final Map<String, double> existingRatings = {};
+    if (dbData != null) {
       try {
-        final fetched =
-            await AppServices.instance.players.getPlayersByGroup(widget.groupId);
-        if (fetched.isNotEmpty) {
-          final String? dbData = prefs.getString('players_${widget.groupId}');
-          Map<String, double> existingRatings = {};
-          if (dbData != null) {
-            try {
-              final list = jsonDecode(dbData) as List;
-              for (final item in list) {
-                if (item is Map && item['id'] != null && item['rating'] is num) {
-                  existingRatings[item['id'].toString()] =
-                      (item['rating'] as num).toDouble();
-                }
-              }
-            } catch (_) {}
+        final list = jsonDecode(dbData) as List;
+        for (final item in list) {
+          if (item is Map && item['id'] != null && item['rating'] is num) {
+            existingRatings[item['id'].toString()] =
+                (item['rating'] as num).toDouble();
           }
-
-          loadedPlayers = fetched
-              .map((p) => GroupBootstrap.playerSnapshotMap(
-                  p, existingRatings[p.id] ?? p.rating ?? kRatingBase))
-              .toList();
-          await prefs.setString(
-              'players_${widget.groupId}', jsonEncode(loadedPlayers));
-          fetchedFromRepo = true;
         }
       } catch (_) {}
     }
 
-    if (!fetchedFromRepo) {
-      final String? dbData = prefs.getString('players_${widget.groupId}');
-      if (dbData != null) {
-        try {
-          loadedPlayers = List<Map<String, dynamic>>.from(jsonDecode(dbData));
-        } catch (_) {}
-      }
+    final snapshot = fetched
+        .map((p) => GroupBootstrap.playerSnapshotMap(
+            p, existingRatings[p.id] ?? p.rating ?? kRatingBase))
+        .toList();
+    await prefs.setString('players_${widget.groupId}', jsonEncode(snapshot));
+    return snapshot;
+  }
+
+  void _showMultiSelectDialog() async {
+    final prefs = await SharedPreferences.getInstance();
+    List<Map<String, dynamic>> cachedPlayers = [];
+
+    final String? dbData = prefs.getString('players_${widget.groupId}');
+    if (dbData != null) {
+      try {
+        cachedPlayers = List<Map<String, dynamic>>.from(jsonDecode(dbData));
+      } catch (_) {}
     }
+    if (cachedPlayers.isEmpty && allSavedPlayers.isNotEmpty) {
+      cachedPlayers = List<Map<String, dynamic>>.from(allSavedPlayers);
+    }
+
+    // SH10 item 5: com cache salvo, abre na hora e atualiza em segundo plano
+    // (sem apagar a lista se a rede falhar).
+    if (cachedPlayers.isNotEmpty) {
+      if (!mounted) return;
+      setState(() {
+        allSavedPlayers = cachedPlayers;
+      });
+      showMultiSelectPlayersDialog(
+        context: context,
+        allSavedPlayers: cachedPlayers,
+        presentPlayers: presentPlayers,
+        pidOf: _pid,
+        onConfirm: _addPlayersToArrivalList,
+      );
+      unawaited(
+        _fetchAndSavePlayersSnapshot(prefs).then((fresh) {
+          if (fresh.isNotEmpty && mounted) {
+            setState(() {
+              allSavedPlayers = fresh;
+            });
+          }
+        }).catchError((_) {}),
+      );
+      return;
+    }
+
+    // Sem cache salvo: mantém o carregamento de hoje.
+    List<Map<String, dynamic>> loadedPlayers = [];
+    try {
+      loadedPlayers = await _fetchAndSavePlayersSnapshot(prefs);
+    } catch (_) {}
 
     if (mounted) {
       setState(() {
