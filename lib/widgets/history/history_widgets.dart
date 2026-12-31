@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../models/player_model.dart';
 import '../../services/avatar_style_manager.dart';
 import '../../services/team_style_manager.dart';
+import '../../services/troca_store.dart';
 import '../../theme/app_theme_tokens.dart';
 import '../../utils/history_match_view.dart';
 import '../shared/app_card.dart';
@@ -133,6 +135,8 @@ class HistorySummaryCard extends StatelessWidget {
 /// escalações e linha do tempo (gols, assistências, cartões).
 class HistoryMatchCard extends StatefulWidget {
   final HistoryMatch match;
+  final List<TrocaRecord> substitutions;
+  final Map<String, PlayerModel> playersById;
   final bool showAdminActions;
   final VoidCallback? onEdit;
   final VoidCallback? onLongPress;
@@ -140,6 +144,8 @@ class HistoryMatchCard extends StatefulWidget {
   const HistoryMatchCard({
     super.key,
     required this.match,
+    this.substitutions = const [],
+    this.playersById = const {},
     this.showAdminActions = false,
     this.onEdit,
     this.onLongPress,
@@ -437,7 +443,70 @@ class _HistoryMatchCardState extends State<HistoryMatchCard> {
     );
   }
 
+  HistoryPlayer? _resolveSubPlayer(String playerId, String fallbackName) {
+    final p = widget.playersById[playerId];
+    if (p != null) {
+      return HistoryPlayer(
+        id: p.id,
+        name: p.displayName,
+        icon: p.icon,
+      );
+    }
+    return null;
+  }
+
+  Map<String, String> _namesById(HistoryMatch m) => {
+        for (final p in m.red) p.id: p.name,
+        for (final p in m.white) p.id: p.name,
+        for (final entry in widget.playersById.entries)
+          entry.key: entry.value.displayName,
+      };
+
   Widget _details(AppThemeTokens tokens, HistoryMatch m) {
+    final redRows = buildHistoryLineupRows(
+      team: 'red',
+      lineup: m.red,
+      otherTeamLineup: m.white,
+      substitutions: widget.substitutions,
+      resolvePlayer: _resolveSubPlayer,
+    );
+    final whiteRows = buildHistoryLineupRows(
+      team: 'white',
+      lineup: m.white,
+      otherTeamLineup: m.red,
+      substitutions: widget.substitutions,
+      resolvePlayer: _resolveSubPlayer,
+    );
+
+    final timeline = <({
+      HistoryEvent? event,
+      TrocaRecord? sub,
+      int sortSeconds,
+      int order,
+    })>[];
+    int order = 0;
+    for (final e in m.events) {
+      timeline.add((
+        event: e,
+        sub: null,
+        sortSeconds: e.sortSeconds,
+        order: order++,
+      ));
+    }
+    for (final s in widget.substitutions) {
+      timeline.add((
+        event: null,
+        sub: s,
+        sortSeconds: s.sortSeconds,
+        order: order++,
+      ));
+    }
+    timeline.sort((a, b) {
+      final c = a.sortSeconds.compareTo(b.sortSeconds);
+      return c != 0 ? c : a.order.compareTo(b.order);
+    });
+    final namesById = _namesById(m);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -447,15 +516,15 @@ class _HistoryMatchCardState extends State<HistoryMatchCard> {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(child: _lineup(tokens, m.red)),
+            Expanded(child: _lineup(tokens, redRows)),
             const SizedBox(width: 12),
-            Expanded(child: _lineup(tokens, m.white)),
+            Expanded(child: _lineup(tokens, whiteRows)),
           ],
         ),
         const SizedBox(height: 14),
         _sectionTitle(tokens, 'Lances'),
         const SizedBox(height: 8),
-        if (m.events.isEmpty)
+        if (timeline.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: Text(
@@ -468,7 +537,11 @@ class _HistoryMatchCardState extends State<HistoryMatchCard> {
             ),
           )
         else
-          for (final e in m.events) _eventRow(tokens, e),
+          for (final item in timeline)
+            if (item.sub != null)
+              _substitutionRow(tokens, item.sub!, namesById)
+            else
+              _eventRow(tokens, item.event!),
         const SizedBox(height: 4),
       ],
     );
@@ -485,40 +558,135 @@ class _HistoryMatchCardState extends State<HistoryMatchCard> {
         ),
       );
 
-  Widget _lineup(AppThemeTokens tokens, List<HistoryPlayer> players) {
-    if (players.isEmpty) {
+  Widget _lineup(AppThemeTokens tokens, List<HistoryLineupRow> rows) {
+    if (rows.isEmpty) {
       return Text('—', style: TextStyle(color: tokens.textMuted));
     }
+    final nameStyle = TextStyle(
+      fontFamily: tokens.bodyFontFamily,
+      color: tokens.textPrimary,
+      fontSize: 12,
+    );
     return Column(
       children: [
-        for (final p in players)
+        for (final row in rows)
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
             child: Row(
               children: [
                 RankAvatar(
-                  player: {'name': p.name, 'icon': p.icon},
+                  player: {
+                    'name': row.starter.name,
+                    'icon': row.starter.icon,
+                  },
                   size: 24,
                   ratingStyle: AvatarRatingStyle.off,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(
-                    p.name,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: tokens.bodyFontFamily,
-                      color: tokens.textPrimary,
-                      fontSize: 12,
-                    ),
-                  ),
+                  child: row.hasSubstitution
+                      ? Text.rich(
+                          TextSpan(
+                            style: nameStyle,
+                            children: [
+                              for (int i = 0; i < row.chain.length; i++) ...[
+                                if (i > 0)
+                                  WidgetSpan(
+                                    alignment: PlaceholderAlignment.middle,
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 3),
+                                      child: Icon(
+                                        Icons.arrow_forward,
+                                        size: 12,
+                                        color: tokens.textMuted,
+                                      ),
+                                    ),
+                                  ),
+                                TextSpan(text: row.chain[i].name),
+                              ],
+                            ],
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        )
+                      : Text(
+                          row.starter.name,
+                          overflow: TextOverflow.ellipsis,
+                          style: nameStyle,
+                        ),
                 ),
-                if (p.isGoalkeeper)
+                if (row.isGoalkeeper)
                   const Text('🧤', style: TextStyle(fontSize: 12)),
               ],
             ),
           ),
       ],
+    );
+  }
+
+  Widget _substitutionRow(
+    AppThemeTokens tokens,
+    TrocaRecord sub,
+    Map<String, String> namesById,
+  ) {
+    final outName = sub.resolvedOutName(namesById);
+    final inName = sub.resolvedInName(namesById);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 44,
+            child: Text(
+              sub.minute.isEmpty ? '' : "${sub.minute}'",
+              style: TextStyle(
+                fontFamily: tokens.bodyFontFamily,
+                color: tokens.textMuted,
+                fontSize: 11,
+              ),
+            ),
+          ),
+          Container(
+            width: 3,
+            height: 30,
+            decoration: BoxDecoration(
+              color: sub.team == 'white' && !tokens.isDark
+                  ? tokens.whiteTeamBorder
+                  : _teamColor(sub.team),
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Icon(Icons.swap_horiz, size: 18, color: tokens.accentText),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '$outName → $inName',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: tokens.bodyFontFamily,
+                    color: tokens.textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  sub.isGoalkeeper ? 'Troca de goleiro' : 'Substituição',
+                  style: TextStyle(
+                    fontFamily: tokens.bodyFontFamily,
+                    color: tokens.textMuted,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 

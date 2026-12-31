@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../../app/app_services.dart';
 import '../../models/team_style.dart';
+import '../../services/troca_store.dart';
 import '../../theme/app_theme_tokens.dart';
 import '../../widgets/shared/app_confirm_dialog.dart';
 import '../../widgets/shared/player_name_text.dart';
@@ -102,10 +103,18 @@ void showMatchSummaryDialog({
   required int Function() getScoreRed,
   required int Function() getScoreWhite,
   required List<Map<String, dynamic>> matchEvents,
+  List<TrocaRecord> substitutions = const [],
   required void Function(int eventIndex, StateSetter setDialogState) onEditAssist,
   required void Function(int eventIndex) onDeleteEvent,
   required VoidCallback onFinishMatch,
 }) {
+  int parseTimeSeconds(String? raw) {
+    if (raw == null || raw.isEmpty) return 1 << 30;
+    final m = RegExp(r'^(\d+):(\d{1,2})').firstMatch(raw);
+    if (m == null) return 1 << 30;
+    return int.parse(m.group(1)!) * 60 + int.parse(m.group(2)!);
+  }
+
   showDialog(
     context: context,
     barrierDismissible: false,
@@ -113,6 +122,34 @@ void showMatchSummaryDialog({
       return StatefulBuilder(
         builder: (context, setDialogState) {
           final tokens = context.appTokens;
+          final items = <({
+            int? eventIndex,
+            TrocaRecord? sub,
+            int sortSeconds,
+            int order,
+          })>[];
+          int order = 0;
+          for (int i = 0; i < matchEvents.length; i++) {
+            items.add((
+              eventIndex: i,
+              sub: null,
+              sortSeconds: parseTimeSeconds(matchEvents[i]['time']?.toString()),
+              order: order++,
+            ));
+          }
+          for (final sub in substitutions) {
+            items.add((
+              eventIndex: null,
+              sub: sub,
+              sortSeconds: sub.sortSeconds,
+              order: order++,
+            ));
+          }
+          items.sort((a, b) {
+            final c = a.sortSeconds.compareTo(b.sortSeconds);
+            return c != 0 ? c : a.order.compareTo(b.order);
+          });
+
           return AlertDialog(
             backgroundColor: tokens.surface,
             shape: RoundedRectangleBorder(
@@ -142,7 +179,7 @@ void showMatchSummaryDialog({
             content: SizedBox(
               width: double.maxFinite,
               height: MediaQuery.of(context).size.height * 0.5,
-              child: matchEvents.isEmpty
+              child: items.isEmpty
                   ? Center(
                       child: Text(
                         "Nenhum evento registrado.",
@@ -151,8 +188,45 @@ void showMatchSummaryDialog({
                     )
                   : ListView.builder(
                       shrinkWrap: true,
-                      itemCount: matchEvents.length,
-                      itemBuilder: (c, i) {
+                      itemCount: items.length,
+                      itemBuilder: (c, idx) {
+                        final item = items[idx];
+                        if (item.sub != null) {
+                          final sub = item.sub!;
+                          final teamLabel =
+                              sub.team == 'white' ? 'Branco' : 'Vermelho';
+                          return ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            dense: true,
+                            leading: Icon(
+                              Icons.swap_horiz,
+                              color: tokens.accentText,
+                              size: 20,
+                            ),
+                            title: Text(
+                              "${sub.outName} → ${sub.inName}",
+                              style: TextStyle(color: tokens.textPrimary),
+                            ),
+                            subtitle: Text(
+                              "${sub.isGoalkeeper ? 'Troca de goleiro' : 'Substituição'} ($teamLabel)",
+                              style: TextStyle(
+                                color: tokens.textMuted,
+                                fontSize: 12,
+                              ),
+                            ),
+                            trailing: sub.minute.isNotEmpty
+                                ? Text(
+                                    sub.minute,
+                                    style: tokens.numberStyle(
+                                      color: tokens.textMuted,
+                                      fontSize: 12,
+                                    ),
+                                  )
+                                : null,
+                          );
+                        }
+
+                        final i = item.eventIndex!;
                         final ev = matchEvents[i];
                         IconData icon = Icons.circle;
                         Color iconColor = tokens.textMuted;
