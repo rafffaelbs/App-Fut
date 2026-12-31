@@ -1,6 +1,6 @@
 # TESTES_PENDENTES.md — o que já está na main e ainda falta testar no aparelho
 
-> Atualizado em 31/12/2026 (`feat/bloco-1`, base `main` `522301e`, versão `1.2.0+15`). **Suíte de testes: 674/674 passando**, 0 erros no `flutter analyze`, isolamento do Supabase limpo. O Bloco 1 (**SH9**, **SH11**, **SH8** e **resto da SH10**) foi integrado em `feat/bloco-1` aguardando revisão e testes manuais nos dois apps (`personal` e `Peladex`). Nenhum teste manual abaixo é marcado como feito sem confirmação do Enzo.
+> Atualizado em 31/12/2026 (`feat/sh1-temas`, unificando Bloco 1 + Design SH1/SH2, base `main` `522301e`, versão `1.2.0+15`). **Suíte de testes: 689/689 passando**, 0 erros no `flutter analyze`, isolamento do Supabase limpo, APKs split (`personal` e `public`) gerados. Nenhum teste manual abaixo é marcado como feito sem confirmação do Enzo.
 
 ## 1. C1 — preview "Entra:" · na main (commit `c45bbc7`)
 - **O que mudou:** cálculo de quem entra em `lib/utils/entering_players_calculator.dart` (função pura). `_processMatchExit`, fila offline e estado da partida não foram alterados. Corrigido também o "Dividir o time vencedor".
@@ -159,3 +159,18 @@ Vale para os dois apps.
 - [ ] Abrir Peladas, Jogadores, Estatísticas da temporada, Carta do jogador, Comparação e a janela de **Adicionar jogadores** à pelada com internet (para aquecer o cache).
 - [ ] Ativar **modo avião** e abrir cada uma dessas 6 telas/janelas: todas devem abrir imediatamente com os dados salvos, sem apagar a lista quando a atualização em segundo plano falha.
 - [ ] Religar a internet: todas atualizam normalmente em segundo plano.
+
+## 16. Design — SH1 (Temas) e SH2 (Padronização) (`feat/sh1-temas`)
+
+> Testar nos dois APKs (`personal` e `public` / Peladex). Não marcar sem confirmação do Enzo no celular.
+
+### SH1 — 24 combinações de tema (Estilo × Cor × Modo)
+- [ ] **Padrões iniciais:** abrir o app **pessoal** (deve abrir em **Súmula · Azul · Escuro**) e o **Peladex** (deve abrir em **Súmula · Verde · Escuro**, sem nenhum azul vazando em botões, bordas ou abas).
+- [ ] **Configurações > Aparência:** trocar **Estilo** (**Súmula**, **Estádio**, **Suave**, **Várzea**), **Cor** (**Azul**, **Verde**, **Vermelho**) e **Modo** (**Claro**, **Escuro**). Confirmar que aplica na hora e que **fechar e reabrir o app mantém a escolha**.
+- [ ] **Modo Claro (legibilidade):** percorrer Início, Peladas, Partida (3 abas + diálogos de sorteio, substituição e fim de partida), Ranking, Estatísticas (Individual + Times & Parcerias), Histórico, Jogadores, Carta, Comparação e Configurações — confirmar que nenhum texto fica branco em fundo branco ou ilegível.
+- [ ] **Cores com significado fixas:** confirmar que pílulas de nota, cartas FIFA, cartões amarelo/vermelho, gramado do campo, gráficos, verde de sucesso e vermelho de erro continuam iguais em todos os temas; no modo claro, conferir que o uniforme **Branco** tem contorno legível e que o **tema Vermelho** não se confunde com o vermelho de erro/cartão.
+
+### SH2 — Padronização das telas
+- [ ] **Estatísticas × Ranking × Carta:** conferir que cabeçalhos, cartões, seletores de aba, filtros de período, caixas "Ordenar por", pódio e linhas de jogador seguem o mesmo padrão visual em cada estilo (e que a antiga borda azul da tela de Estatísticas sumiu).
+- [ ] **Estados de tela:** conferir que carregando, lista vazia e erro com "Tentar de novo" têm o mesmo visual em todas as telas.
+- [ ] **Regressão funcional:** confirmar que nenhum texto, cálculo ou ordem das informações mudou.
