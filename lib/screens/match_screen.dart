@@ -6,6 +6,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/constants.dart';
+import '../utils/coringa_calculator.dart';
 import '../utils/entering_players_calculator.dart';
 import '../utils/queue_balancer.dart';
 import '../utils/player_identity.dart';
@@ -15,8 +16,10 @@ import '../utils/team_balancer.dart';
 
 import '../utils/roster_utils.dart';
 import '../utils/match_lineup_builder.dart';
+import '../services/coringa_config_store.dart';
 import '../services/group_bootstrap.dart';
 import '../services/match_state_store.dart';
+import '../services/substitution_store.dart';
 import '../services/team_style_manager.dart';
 import '../models/team_style.dart';
 import 'package:uuid/uuid.dart';
@@ -78,6 +81,12 @@ class _MatchScreenState extends State<MatchScreen>
   DateTime? _sessionStartTime;
   bool _confirmTimerEnabled = true;
   bool _queueBalanceEnabled = kDefaultQueueBalanceEnabled; // fila equilibrada (ver _planEntering)
+  CoringaConfig _coringaConfig = CoringaConfig.disabled;
+  bool _pendingCoringaQueueDisable = false;
+  List<SubbedOutEntry> _currentSubbedOut = [];
+  Map<String, Set<String>> _subbedOutByMatch = {};
+  bool get _coringaEnabled => _coringaConfig.enabled;
+  int get _coringaMaxPerTeam => _coringaConfig.maxPerTeam;
   List<Map<String, dynamic>> teamRed = [];
   List<Map<String, dynamic>> teamWhite = [];
 
@@ -156,14 +165,18 @@ class _MatchScreenState extends State<MatchScreen>
     return "${min.toString().padLeft(2, '0')}:${sec.toString().padLeft(2, '0')}";
   }
 
-  /// Força média do time = média do OVERALL (0-99) dos jogadores.
+  /// Força média do time = média do OVERALL (0-99) dos jogadores normais.
+  /// No modo coringa (SH11), coringas nunca entram no cálculo de força.
   double _calculateTeamRating(List<Map<String, dynamic>> team) {
-    if (team.isEmpty) return 0.0;
+    final relevant = _coringaEnabled
+        ? CoringaCalculator.normalPlayers(team, coringaEnabled: true)
+        : team;
+    if (relevant.isEmpty) return 0.0;
     double total = 0.0;
-    for (var player in team) {
+    for (var player in relevant) {
       total += playerOverallOf(player);
     }
-    return total / team.length;
+    return total / relevant.length;
   }
 
   /// Converte um jogador da partida para o formato do balanceador.
@@ -406,14 +419,26 @@ class _MatchScreenState extends State<MatchScreen>
       sessionId: widget.tournamentId,
     );
 
+    final CoringaConfig loadedCoringa =
+        CoringaConfigStore.read(prefs, widget.tournamentId);
+    final loadedSubbedCurrent =
+        SubstitutionStore.readCurrent(prefs, widget.tournamentId);
+    final loadedSubbedByMatch =
+        SubstitutionStore.readByMatch(prefs, widget.tournamentId);
+
     setState(() {
       presentPlayers = snapshot.presentPlayers;
       teamRed = snapshot.teamRed;
       teamWhite = snapshot.teamWhite;
       matchEvents = snapshot.matchEvents;
 
+      _coringaConfig = loadedCoringa;
+      _currentSubbedOut = loadedSubbedCurrent;
+      _subbedOutByMatch = loadedSubbedByMatch;
       winLimit = legacy.winLimit;
-      if (legacy.draftMode != null) isDraftMode = legacy.draftMode!;
+      // SH11: modo draft desativado no app todo (código mantido, pelada antiga
+      // roda como normal com a regra da SH9).
+      isDraftMode = false;
       if (legacy.streakAction != null) streakAction = legacy.streakAction!;
       if (cachedSession != null) _applySessionSettings(cachedSession);
 
@@ -465,7 +490,8 @@ class _MatchScreenState extends State<MatchScreen>
     winLimit = s.winLimit ?? 0; // null = sem limite
     matchDurationSeconds = (s.durationMinutes ?? 8) * 60;
     streakAction = s.streakAction;
-    isDraftMode = s.draftMode;
+    // SH11 item 12: modo draft desativado no app todo sem apagar o código.
+    isDraftMode = false;
     _sessionStartTime = s.sessionDate;
   }
 
@@ -602,8 +628,12 @@ class _MatchScreenState extends State<MatchScreen>
   }
 
   /// Mistura e rebalanceia os times atuais em campo usando o TeamBalancer.
+  /// No modo coringa (SH11), equilibra só os normais e redistribui os coringas.
   void _rebalanceCurrentTeams() {
-    final pool = [...teamRed, ...teamWhite];
+    final fullPool = [...teamRed, ...teamWhite];
+    final pool = _coringaEnabled
+        ? CoringaCalculator.normalPlayers(fullPool, coringaEnabled: true)
+        : fullPool;
     if (pool.length < 2) return;
     final byId = {for (final p in pool) _pid(p): p};
     final balancePool = pool.map(_balancePlayer).toList();
@@ -796,7 +826,10 @@ class _MatchScreenState extends State<MatchScreen>
 
   void _sortearTeams({bool useAllPlayers = false}) {
     if (activePlayers(presentPlayers).length < 2) return;
-    final pool = _drawPool(useAllPlayers: useAllPlayers);
+    final rawPool = _drawPool(useAllPlayers: useAllPlayers);
+    final pool = _coringaEnabled
+        ? CoringaCalculator.normalPlayers(rawPool, coringaEnabled: true)
+        : rawPool;
     if (pool.length < 2) return;
     _showSplitSuggestions(pool);
   }
@@ -840,20 +873,41 @@ class _MatchScreenState extends State<MatchScreen>
         ..clear()
         ..addAll(white);
       _lastDrawKey = _splitKey(teamRed, teamWhite);
+      if (_coringaEnabled) {
+        final dist = CoringaCalculator.planCoringasForNextMatch(
+          presentPlayers: presentPlayers,
+          teamRed: teamRed,
+          teamWhite: teamWhite,
+          maxPerTeam: _coringaMaxPerTeam,
+          ratingOf: playerOverallOf,
+          coringaEnabled: true,
+        );
+        teamRed.addAll(dist.toRed);
+        teamWhite.addAll(dist.toWhite);
+      }
     });
     _saveMatchState();
   }
 
   /// Completa as vagas dos dois times com [entering] escolhendo a combinação
-  /// mais equilibrada por Overall (considerando quem já está em campo).
+  /// mais equilibrada por Overall (considerando apenas jogadores normais).
   void _fillTeamsBalanced(List<Map<String, dynamic>> entering) {
-    final byId = {for (final p in entering) _pid(p): p};
+    final normalEntering = _coringaEnabled
+        ? CoringaCalculator.normalPlayers(entering, coringaEnabled: true)
+        : entering;
+    final normalRed = _coringaEnabled
+        ? CoringaCalculator.normalPlayers(teamRed, coringaEnabled: true)
+        : teamRed;
+    final normalWhite = _coringaEnabled
+        ? CoringaCalculator.normalPlayers(teamWhite, coringaEnabled: true)
+        : teamWhite;
+    final byId = {for (final p in normalEntering) _pid(p): p};
     final res = TeamBalancer.fill(
-      stayersA: teamRed.map(_balancePlayer).toList(),
-      stayersB: teamWhite.map(_balancePlayer).toList(),
-      entering: entering.map(_balancePlayer).toList(),
-      capA: max(0, widget.totalPlayers - teamRed.length),
-      capB: max(0, widget.totalPlayers - teamWhite.length),
+      stayersA: normalRed.map(_balancePlayer).toList(),
+      stayersB: normalWhite.map(_balancePlayer).toList(),
+      entering: normalEntering.map(_balancePlayer).toList(),
+      capA: max(0, widget.totalPlayers - normalRed.length),
+      capB: max(0, widget.totalPlayers - normalWhite.length),
     );
     for (final bp in res.toA) {
       final p = byId[bp.id];
@@ -930,7 +984,26 @@ class _MatchScreenState extends State<MatchScreen>
         );
         return;
       }
-      if (target.length >= widget.totalPlayers) {
+      if (_coringaEnabled && CoringaCalculator.isCoringa(player, coringaEnabled: true)) {
+        if (!CoringaCalculator.canAddCoringaToTeam(
+          target,
+          maxPerTeam: _coringaMaxPerTeam,
+          coringaEnabled: true,
+        )) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                "Limite de $_coringaMaxPerTeam coringa(s) por time atingido!",
+              ),
+            ),
+          );
+          return;
+        }
+      } else if (CoringaCalculator.normalCount(
+            target,
+            coringaEnabled: _coringaEnabled,
+          ) >=
+          widget.totalPlayers) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text("O time já está cheio!")));
@@ -1114,7 +1187,40 @@ class _MatchScreenState extends State<MatchScreen>
           setState(() => _confirmTimerEnabled = val),
       onSetQueueBalanceEnabled: (val) =>
           setState(() => _queueBalanceEnabled = val),
+      coringaEnabled: _coringaEnabled,
+      coringaMaxPerTeam: _coringaMaxPerTeam,
+      onSetCoringaConfig: _updateCoringaConfig,
     );
+  }
+
+  Future<void> _updateCoringaConfig(bool enabled, int maxPerTeam) async {
+    final next = CoringaConfig(enabled: enabled, maxPerTeam: maxPerTeam);
+    final wasEnabled = _coringaConfig.enabled;
+    await CoringaConfigStore.save(widget.tournamentId, next);
+    if (!mounted) return;
+    setState(() {
+      if (wasEnabled && !enabled && isMatchRunning) {
+        // SH11 item 16: desativar durante a partida só vale ao fim dela.
+        _pendingCoringaQueueDisable = true;
+      } else {
+        _pendingCoringaQueueDisable = false;
+        _coringaConfig = next;
+        if (wasEnabled && !enabled) {
+          presentPlayers =
+              CoringaCalculator.deactivateCoringaQueueForSession(presentPlayers);
+        }
+      }
+    });
+    _saveMatchState();
+    if (wasEnabled && !enabled && isMatchRunning && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'A fila de coringa será desativada no fim desta partida.',
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -1362,9 +1468,24 @@ class _MatchScreenState extends State<MatchScreen>
   Widget _buildNextTeamsTab() {
     // O goleiro ativo continua na fila (só fica marcado): no fim da partida
     // ele concorre às vagas na posição em que está.
-    final waiting = waitingPlayers(presentPlayers, teamRed, teamWhite, _pid);
+    final allWaiting = waitingPlayers(presentPlayers, teamRed, teamWhite, _pid);
+    final waiting = _coringaEnabled
+        ? CoringaCalculator.normalPlayers(allWaiting, coringaEnabled: true)
+        : allWaiting;
+    final coringaWaiting = _coringaEnabled
+        ? CoringaCalculator.coringaQueue(
+            presentPlayers,
+            teamRed: teamRed,
+            teamWhite: teamWhite,
+            coringaEnabled: true,
+          )
+        : const <Map<String, dynamic>>[];
     return NextTeamsTab(
       waitingPlayers: waiting,
+      coringaWaiting: coringaWaiting,
+      coringaEnabled: _coringaEnabled,
+      coringaMaxPerTeam: _coringaMaxPerTeam,
+      excludedByMatch: _subbedOutByMatch,
       teamSize: widget.totalPlayers,
       finishedMatches: _finishedMatches,
       sessionStartTime: _sessionStartTime,
@@ -1399,6 +1520,11 @@ class _MatchScreenState extends State<MatchScreen>
   }
 
   void _showChegadaOptions(Map<String, dynamic> player) {
+    final pid = _pid(player);
+    final isInField = teamRed.any((p) => _pid(p) == pid) ||
+        teamWhite.any((p) => _pid(p) == pid);
+    final isCoringa = CoringaCalculator.isCoringaMarked(player);
+    final isResting = CoringaCalculator.isCoringaResting(player);
     showChegadaOptionsSheet(
       context: context,
       player: player,
@@ -1408,7 +1534,101 @@ class _MatchScreenState extends State<MatchScreen>
       onAddLeft: () => _addToTeam(player, true),
       onAddRight: () => _addToTeam(player, false),
       onGiveUp: () => _confirmGiveUp(player),
+      coringaEnabled: _coringaEnabled,
+      isCoringa: isCoringa,
+      isCoringaResting: isResting,
+      onToggleCoringa: () => _toggleCoringaForPlayer(
+        player,
+        value: !isCoringa,
+        isInField: isInField,
+      ),
+      onToggleCoringaResting: () => _toggleCoringaResting(player, !isResting),
     );
+  }
+
+  void _toggleCoringaForPlayer(
+    Map<String, dynamic> player, {
+    required bool value,
+    required bool isInField,
+    bool allowDeactivateInField = false,
+  }) {
+    final res = CoringaCalculator.toggleCoringa(
+      presentPlayers: presentPlayers,
+      playerId: _pid(player),
+      value: value,
+      isInField: isInField,
+      allowDeactivateInField: allowDeactivateInField,
+    );
+    if (res.blocked) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Só é possível desativar o coringa de quem está na fila ou no fim da partida.',
+          ),
+        ),
+      );
+      return;
+    }
+    setState(() {
+      presentPlayers = res.presentPlayers;
+    });
+    _saveMatchState();
+    if (!res.appliedImmediately && value && isInField && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${player['name']} será coringa a partir do fim desta partida.',
+          ),
+        ),
+      );
+    }
+  }
+
+  void _toggleCoringaResting(Map<String, dynamic> player, bool resting) {
+    setState(() {
+      presentPlayers = CoringaCalculator.setCoringaResting(
+        presentPlayers,
+        _pid(player),
+        resting,
+      );
+    });
+    _saveMatchState();
+  }
+
+  void _removeCoringaFromField(Map<String, dynamic> player) {
+    final pid = _pid(player);
+    setState(() {
+      teamRed.removeWhere((p) => _pid(p) == pid);
+      teamWhite.removeWhere((p) => _pid(p) == pid);
+      presentPlayers = CoringaCalculator.sendCoringasToQueueEnd(
+        presentPlayers,
+        [player],
+      );
+    });
+    _saveMatchState();
+  }
+
+  void _swapCoringaWithNext(Map<String, dynamic> player, bool isRedTeam) {
+    final next = CoringaCalculator.nextWaitingCoringa(
+      presentPlayers,
+      teamRed: teamRed,
+      teamWhite: teamWhite,
+      coringaEnabled: _coringaEnabled,
+    );
+    if (next == null) return;
+    final pid = _pid(player);
+    setState(() {
+      final team = isRedTeam ? teamRed : teamWhite;
+      final idx = team.indexWhere((p) => _pid(p) == pid);
+      if (idx != -1) {
+        team[idx] = next;
+      }
+      presentPlayers = CoringaCalculator.sendCoringasToQueueEnd(
+        presentPlayers,
+        [player],
+      );
+    });
+    _saveMatchState();
   }
 
   /// Marca como desistente (sai dos times/fila, continua na lista). Devolve
@@ -1473,10 +1693,189 @@ class _MatchScreenState extends State<MatchScreen>
   }
 
   void _showRemovePopup(Map<String, dynamic> player) {
-    showRemovePlayerDialog(
+    final pid = _pid(player);
+    final bool isRed = teamRed.any((p) => _pid(p) == pid) ||
+        (activeGkRed != null && _pid(activeGkRed!) == pid);
+    final bool isGk = (activeGkRed != null && _pid(activeGkRed!) == pid) ||
+        (activeGkWhite != null && _pid(activeGkWhite!) == pid);
+    _showSubstituteSheet(player, isRedTeam: isRed, isGk: isGk);
+  }
+
+  /// SH8: Troca de jogador em 1 passo (estilo Sofascore).
+  /// Normal só troca por normal; coringa só por coringa não descansando.
+  void _showSubstituteSheet(
+    Map<String, dynamic> outgoing, {
+    required bool isRedTeam,
+    bool isGk = false,
+  }) {
+    final bool outgoingIsCoringa =
+        CoringaCalculator.isCoringa(outgoing, coringaEnabled: _coringaEnabled);
+    final List<Map<String, dynamic>> candidates;
+    if (outgoingIsCoringa) {
+      candidates = CoringaCalculator.coringaQueue(
+        presentPlayers,
+        teamRed: teamRed,
+        teamWhite: teamWhite,
+        coringaEnabled: true,
+        excludeResting: true,
+      );
+    } else {
+      final inField = {
+        for (final p in teamRed) _pid(p),
+        for (final p in teamWhite) _pid(p),
+        ..._activeGkIds,
+      };
+      candidates = presentPlayers
+          .where((p) =>
+              p['desistiu'] != true &&
+              !inField.contains(_pid(p)) &&
+              CoringaCalculator.isNormalPlayer(
+                p,
+                coringaEnabled: _coringaEnabled,
+              ))
+          .toList();
+    }
+
+    showSubstitutePlayerSheet(
       context: context,
-      player: player,
-      onConfirmRemove: () => _removePlayerFromMatch(player),
+      outgoing: outgoing,
+      candidates: candidates,
+      isCoringa: outgoingIsCoringa,
+      onSelectIncoming: (incoming) => _performOneStepSubstitution(
+        outgoing,
+        incoming,
+        isRedTeam: isRedTeam,
+        isGk: isGk,
+      ),
+      onRemoveOnly: () {
+        if (isGk) {
+          setState(() {
+            if (activeGkRed != null && _pid(activeGkRed!) == _pid(outgoing)) {
+              activeGkRed = null;
+            }
+            if (activeGkWhite != null &&
+                _pid(activeGkWhite!) == _pid(outgoing)) {
+              activeGkWhite = null;
+            }
+          });
+          _saveMatchState();
+        } else {
+          _removePlayerFromMatch(outgoing);
+        }
+      },
+    );
+  }
+
+  void _performOneStepSubstitution(
+    Map<String, dynamic> outgoing,
+    Map<String, dynamic> incoming, {
+    required bool isRedTeam,
+    required bool isGk,
+  }) {
+    final prevRed = List<Map<String, dynamic>>.from(teamRed);
+    final prevWhite = List<Map<String, dynamic>>.from(teamWhite);
+    final prevPresent = List<Map<String, dynamic>>.from(presentPlayers);
+    final prevGkRed = activeGkRed;
+    final prevGkWhite = activeGkWhite;
+    final prevSubbedOut = List<SubbedOutEntry>.from(_currentSubbedOut);
+
+    final outId = _pid(outgoing);
+    setState(() {
+      if (isGk) {
+        if (isRedTeam) {
+          activeGkRed = incoming;
+        } else {
+          activeGkWhite = incoming;
+        }
+      } else {
+        final targetTeam = isRedTeam ? teamRed : teamWhite;
+        final idx = targetTeam.indexWhere((p) => _pid(p) == outId);
+        if (idx != -1) {
+          targetTeam[idx] = incoming;
+        }
+      }
+
+      // Quem sai vai para o fim da fila.
+      final pIdx = presentPlayers.indexWhere((p) => _pid(p) == outId);
+      if (pIdx != -1) {
+        final moved = presentPlayers.removeAt(pIdx);
+        presentPlayers.add(moved);
+      }
+
+      // Registra quem foi substituído para a escalação gravada no fim (SH8).
+      _currentSubbedOut = [
+        ..._currentSubbedOut.where((e) => e.playerId != outId),
+        SubbedOutEntry(
+          player: outgoing,
+          team: isRedTeam ? 'red' : 'white',
+          isGoalkeeper: isGk,
+        ),
+      ];
+    });
+    _saveMatchState();
+    unawaited(
+      SubstitutionStore.saveCurrent(widget.tournamentId, _currentSubbedOut),
+    );
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 5),
+        content: Row(
+          children: [
+            const Icon(Icons.arrow_downward, color: Colors.redAccent, size: 16),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                '${outgoing['name']}',
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.redAccent,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 6),
+              child: Icon(Icons.swap_horiz, color: Colors.white54, size: 16),
+            ),
+            const Icon(Icons.arrow_upward, color: Colors.greenAccent, size: 16),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                '${incoming['name']}',
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.greenAccent,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+        action: SnackBarAction(
+          label: 'Desfazer',
+          textColor: AppColors.goldAccent,
+          onPressed: () {
+            setState(() {
+              teamRed = prevRed;
+              teamWhite = prevWhite;
+              presentPlayers = prevPresent;
+              activeGkRed = prevGkRed;
+              activeGkWhite = prevGkWhite;
+              _currentSubbedOut = prevSubbedOut;
+            });
+            _saveMatchState();
+            unawaited(
+              SubstitutionStore.saveCurrent(
+                widget.tournamentId,
+                _currentSubbedOut,
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 
@@ -1497,49 +1896,81 @@ class _MatchScreenState extends State<MatchScreen>
     _saveMatchState();
   }
 
-  void _showMultiSelectDialog() async {
-    final prefs = await SharedPreferences.getInstance();
-    List<Map<String, dynamic>> loadedPlayers = [];
-    bool fetchedFromRepo = false;
+  Future<List<Map<String, dynamic>>> _fetchAndSavePlayersSnapshot(
+    SharedPreferences prefs,
+  ) async {
+    if (widget.groupId.isEmpty) return const [];
+    final fetched =
+        await AppServices.instance.players.getPlayersByGroup(widget.groupId);
+    if (fetched.isEmpty) return const [];
 
-    if (widget.groupId.isNotEmpty) {
+    final String? dbData = prefs.getString('players_${widget.groupId}');
+    final Map<String, double> existingRatings = {};
+    if (dbData != null) {
       try {
-        final fetched =
-            await AppServices.instance.players.getPlayersByGroup(widget.groupId);
-        if (fetched.isNotEmpty) {
-          final String? dbData = prefs.getString('players_${widget.groupId}');
-          Map<String, double> existingRatings = {};
-          if (dbData != null) {
-            try {
-              final list = jsonDecode(dbData) as List;
-              for (final item in list) {
-                if (item is Map && item['id'] != null && item['rating'] is num) {
-                  existingRatings[item['id'].toString()] =
-                      (item['rating'] as num).toDouble();
-                }
-              }
-            } catch (_) {}
+        final list = jsonDecode(dbData) as List;
+        for (final item in list) {
+          if (item is Map && item['id'] != null && item['rating'] is num) {
+            existingRatings[item['id'].toString()] =
+                (item['rating'] as num).toDouble();
           }
-
-          loadedPlayers = fetched
-              .map((p) => GroupBootstrap.playerSnapshotMap(
-                  p, existingRatings[p.id] ?? p.rating ?? kRatingBase))
-              .toList();
-          await prefs.setString(
-              'players_${widget.groupId}', jsonEncode(loadedPlayers));
-          fetchedFromRepo = true;
         }
       } catch (_) {}
     }
 
-    if (!fetchedFromRepo) {
-      final String? dbData = prefs.getString('players_${widget.groupId}');
-      if (dbData != null) {
-        try {
-          loadedPlayers = List<Map<String, dynamic>>.from(jsonDecode(dbData));
-        } catch (_) {}
-      }
+    final snapshot = fetched
+        .map((p) => GroupBootstrap.playerSnapshotMap(
+            p, existingRatings[p.id] ?? p.rating ?? kRatingBase))
+        .toList();
+    await prefs.setString('players_${widget.groupId}', jsonEncode(snapshot));
+    return snapshot;
+  }
+
+  void _showMultiSelectDialog() async {
+    final prefs = await SharedPreferences.getInstance();
+    List<Map<String, dynamic>> cachedPlayers = [];
+
+    final String? dbData = prefs.getString('players_${widget.groupId}');
+    if (dbData != null) {
+      try {
+        cachedPlayers = List<Map<String, dynamic>>.from(jsonDecode(dbData));
+      } catch (_) {}
     }
+    if (cachedPlayers.isEmpty && allSavedPlayers.isNotEmpty) {
+      cachedPlayers = List<Map<String, dynamic>>.from(allSavedPlayers);
+    }
+
+    // SH10 item 5: com cache salvo, abre na hora e atualiza em segundo plano
+    // (sem apagar a lista se a rede falhar).
+    if (cachedPlayers.isNotEmpty) {
+      if (!mounted) return;
+      setState(() {
+        allSavedPlayers = cachedPlayers;
+      });
+      showMultiSelectPlayersDialog(
+        context: context,
+        allSavedPlayers: cachedPlayers,
+        presentPlayers: presentPlayers,
+        pidOf: _pid,
+        onConfirm: _addPlayersToArrivalList,
+      );
+      unawaited(
+        _fetchAndSavePlayersSnapshot(prefs).then((fresh) {
+          if (fresh.isNotEmpty && mounted) {
+            setState(() {
+              allSavedPlayers = fresh;
+            });
+          }
+        }).catchError((_) {}),
+      );
+      return;
+    }
+
+    // Sem cache salvo: mantém o carregamento de hoje.
+    List<Map<String, dynamic>> loadedPlayers = [];
+    try {
+      loadedPlayers = await _fetchAndSavePlayersSnapshot(prefs);
+    } catch (_) {}
 
     if (mounted) {
       setState(() {
@@ -1777,6 +2208,17 @@ class _MatchScreenState extends State<MatchScreen>
     final bool isLinePlayer =
         teamRed.any((p) => _pid(p) == _pid(player)) ||
         teamWhite.any((p) => _pid(p) == _pid(player));
+    final bool isCoringaPlayer =
+        CoringaCalculator.isCoringa(player, coringaEnabled: _coringaEnabled);
+    final bool isCoringaPending = CoringaCalculator.isCoringaPending(player);
+    final Map<String, dynamic>? nextCoringa = _coringaEnabled && isCoringaPlayer
+        ? CoringaCalculator.nextWaitingCoringa(
+            presentPlayers,
+            teamRed: teamRed,
+            teamWhite: teamWhite,
+            coringaEnabled: true,
+          )
+        : null;
 
     showInGameOptionsSheet(
       context: context,
@@ -1799,11 +2241,55 @@ class _MatchScreenState extends State<MatchScreen>
           _saveMatchState();
         });
       },
-      onSubstitute: () => _showRemovePopup(player),
+      onSubstitute: () => _showSubstituteSheet(
+        player,
+        isRedTeam: isRedTeam,
+        isGk: isGk,
+      ),
+      coringaEnabled: _coringaEnabled,
+      isCoringaPlayer: isCoringaPlayer,
+      isCoringaPending: isCoringaPending,
+      onActivateCoringaAfterMatch: () => _toggleCoringaForPlayer(
+        player,
+        value: true,
+        isInField: true,
+      ),
+      onDeactivateCoringaBlocked: () => _toggleCoringaForPlayer(
+        player,
+        value: false,
+        isInField: true,
+        allowDeactivateInField: false,
+      ),
+      onRemoveCoringaWithoutSub: () => _removeCoringaFromField(player),
+      onSwapWithNextCoringa: nextCoringa == null
+          ? null
+          : () => _swapCoringaWithNext(player, isRedTeam),
     );
   }
 
-  Map<String, dynamic> _buildLocalMatchRecord() {
+  Map<String, dynamic> _buildLocalMatchRecord({
+    List<SubbedOutEntry> subbedOutSnap = const [],
+  }) {
+    // SH8: inclui substituídos no registro local sem repetir jogador (último time vence).
+    final redList = <Map<String, dynamic>>[];
+    final whiteList = <Map<String, dynamic>>[];
+    final finalIds = <String>{
+      for (final p in teamRed) _pid(p),
+      for (final p in teamWhite) _pid(p),
+      if (firstGkRed != null) _pid(firstGkRed!),
+      if (firstGkWhite != null) _pid(firstGkWhite!),
+    };
+    for (final entry in subbedOutSnap) {
+      if (entry.isGoalkeeper || finalIds.contains(entry.playerId)) continue;
+      if (entry.team == 'white') {
+        whiteList.add(entry.player);
+      } else {
+        redList.add(entry.player);
+      }
+    }
+    redList.addAll(teamRed);
+    whiteList.addAll(teamWhite);
+
     return {
       "match_id": DateTime.now().millisecondsSinceEpoch.toString(),
       "date": DateTime.now().toIso8601String(),
@@ -1812,8 +2298,8 @@ class _MatchScreenState extends State<MatchScreen>
       "scoreWhite": scoreWhite,
       "events": List.from(matchEvents),
       "players": {
-        "red": List.from(teamRed),
-        "white": List.from(teamWhite),
+        "red": redList,
+        "white": whiteList,
         "gk_red": firstGkRed,
         "gk_white": firstGkWhite,
       },
@@ -1852,12 +2338,21 @@ class _MatchScreenState extends State<MatchScreen>
     required int whiteScoreSnap,
     required int durationSnap,
     required DateTime startedAtSnap,
+    List<SubbedOutEntry> subbedOutSnap = const [],
   }) async {
     final List<Map<String, dynamic>> lineupMaps = buildMatchLineupMaps(
       redPlayers: redSnap,
       whitePlayers: whiteSnap,
       gkRed: gkRedSnap,
       gkWhite: gkWhiteSnap,
+      extraPlayers: [
+        for (final entry in subbedOutSnap)
+          (
+            player: entry.player,
+            team: entry.team,
+            isGoalkeeper: entry.isGoalkeeper,
+          ),
+      ],
     );
     final List<Map<String, dynamic>> eventMaps =
         _buildOutboxEventMaps(eventsSnap);
@@ -1971,20 +2466,28 @@ class _MatchScreenState extends State<MatchScreen>
           l,
           playerOverallOf,
         );
-    final whiteLeavers = orderLeavers(teamWhite);
-    final redLeavers = orderLeavers(teamRed);
-    final bothLeavers = orderLeavers([...teamRed, ...teamWhite]);
+    // SH11: no modo coringa, vagas, fila e equilíbrio contam só os normais.
+    // Coringas sempre saem no fim da partida e seguem a fila própria.
+    final normalWhite = _coringaEnabled
+        ? CoringaCalculator.normalPlayers(teamWhite, coringaEnabled: true)
+        : teamWhite;
+    final normalRed = _coringaEnabled
+        ? CoringaCalculator.normalPlayers(teamRed, coringaEnabled: true)
+        : teamRed;
+    final whiteLeavers = orderLeavers(normalWhite);
+    final redLeavers = orderLeavers(normalRed);
+    final bothLeavers = orderLeavers([...normalRed, ...normalWhite]);
 
     final planWhite = _planEntering(whiteLeavers);
     final planRed = _planEntering(redLeavers);
     final planBoth = _planEntering(bothLeavers);
 
     final winners = redWon
-        ? List<Map<String, dynamic>>.from(teamRed)
-        : List<Map<String, dynamic>>.from(teamWhite);
+        ? List<Map<String, dynamic>>.from(normalRed)
+        : List<Map<String, dynamic>>.from(normalWhite);
     final losers = redWon
-        ? List<Map<String, dynamic>>.from(teamWhite)
-        : List<Map<String, dynamic>>.from(teamRed);
+        ? List<Map<String, dynamic>>.from(normalWhite)
+        : List<Map<String, dynamic>>.from(normalRed);
 
     String leavingText(
       String defaultLabel,
@@ -2061,13 +2564,21 @@ class _MatchScreenState extends State<MatchScreen>
     );
 
     final enteringForSplit = EnteringPlayersCalculator.forSplit(
-      presentPlayers: presentPlayers,
+      presentPlayers: _coringaEnabled
+          ? CoringaCalculator.normalPlayers(
+              presentPlayers,
+              coringaEnabled: true,
+            )
+          : presentPlayers,
       winners: winners,
       losers: losers,
       totalPlayers: widget.totalPlayers,
       gameCounts: isDraftMode
           ? null
-          : FinishedMatchInfo.countOutfieldGames(_finishedMatches),
+          : FinishedMatchInfo.countOutfieldGames(
+              _finishedMatches,
+              excludedByMatch: _subbedOutByMatch,
+            ),
       excludedIds: _activeGkIds,
     );
     final splitEnteringIds = enteringForSplit.map(_pid).toSet();
@@ -2138,15 +2649,20 @@ class _MatchScreenState extends State<MatchScreen>
     required Map<MatchExitType, _EnteringPlan> plans,
     required List<Map<String, dynamic>> splitEntering,
   }) {
-    void confirmExit(MatchExitAction action, bool mixAll) {
+    void confirmExit(
+      MatchExitAction action,
+      bool mixAll, {
+      bool restCoringas = false,
+    }) {
       if (action.type == MatchExitType.splitWinner) {
         if (isTie) {
-          _showChooseWinnerForSplitDialog();
+          _showChooseWinnerForSplitDialog(restCoringas: restCoringas);
         } else {
           _splitWinner(
             action.splitWinners ?? winners,
             action.splitLosers ?? losers,
             precomputedEntering: splitEntering,
+            restCoringas: restCoringas,
           );
         }
       } else {
@@ -2154,11 +2670,24 @@ class _MatchScreenState extends State<MatchScreen>
         _processMatchExit(
           plan?.originalLeavers ?? action.leavers,
           precomputedPlan: plan,
+          restCoringas: restCoringas,
         );
         // "Misturar todos": refaz os dois times em campo, equilibrados.
         if (mixAll) _rebalanceCurrentTeams();
       }
     }
+
+    final bool hasAnyCoringa = _coringaEnabled &&
+        (CoringaCalculator.coringaPlayers(teamRed, coringaEnabled: true)
+                .isNotEmpty ||
+            CoringaCalculator.coringaPlayers(teamWhite, coringaEnabled: true)
+                .isNotEmpty ||
+            CoringaCalculator.coringaQueue(
+              presentPlayers,
+              teamRed: teamRed,
+              teamWhite: teamWhite,
+              coringaEnabled: true,
+            ).isNotEmpty);
 
     if (!mounted) return;
     showDialog(
@@ -2178,6 +2707,12 @@ class _MatchScreenState extends State<MatchScreen>
         // "ganhou o direito de ficar": empate ou limite de vitórias atingido.
         // Depois de uma vitória só, quem ganhou fica como está.
         onConfirmMix: (isTie || thresholdMet) ? confirmExit : null,
+        showCoringasRestOption: hasAnyCoringa,
+        onConfirmFull: (action, mixAll, restCoringas) => confirmExit(
+          action,
+          (isTie || thresholdMet) ? mixAll : false,
+          restCoringas: restCoringas,
+        ),
       ),
     );
   }
@@ -2198,18 +2733,30 @@ class _MatchScreenState extends State<MatchScreen>
     final int durationSnap = totalSecondsElapsed;
     final DateTime startedAtSnap = _lastStartTime ??
         DateTime.now().subtract(Duration(seconds: totalSecondsElapsed));
-    final Map<String, dynamic> matchRecord = _buildLocalMatchRecord();
+    final List<SubbedOutEntry> subbedOutSnap = List.from(_currentSubbedOut);
+    final Map<String, dynamic> matchRecord =
+        _buildLocalMatchRecord(subbedOutSnap: subbedOutSnap);
 
     setState(() {
       activeGkRed = null;
       activeGkWhite = null;
       firstGkRed = null;
       firstGkWhite = null;
+      _currentSubbedOut = [];
     });
     _saveMatchState();
+    unawaited(SubstitutionStore.clearCurrent(widget.tournamentId));
 
     // --- Persistência: nada aqui espera a rede ---------------------------
     final String matchId = const Uuid().v4();
+    if (subbedOutSnap.isNotEmpty) {
+      final subbedIds = subbedOutSnap.map((e) => e.playerId).toSet();
+      _subbedOutByMatch = await SubstitutionStore.recordMatchSubbedOut(
+        widget.tournamentId,
+        matchId,
+        subbedIds,
+      );
+    }
     await _enqueueFinishedMatch(
       matchId: matchId,
       redSnap: redSnap,
@@ -2221,6 +2768,7 @@ class _MatchScreenState extends State<MatchScreen>
       whiteScoreSnap: whiteScoreSnap,
       durationSnap: durationSnap,
       startedAtSnap: startedAtSnap,
+      subbedOutSnap: subbedOutSnap,
     );
 
     // Backup local do histórico: em segundo plano.
@@ -2286,11 +2834,17 @@ class _MatchScreenState extends State<MatchScreen>
       );
     }
 
+    final normalRed = _coringaEnabled
+        ? CoringaCalculator.normalPlayers(teamRed, coringaEnabled: true)
+        : teamRed;
+    final normalWhite = _coringaEnabled
+        ? CoringaCalculator.normalPlayers(teamWhite, coringaEnabled: true)
+        : teamWhite;
     final leavingIds = leavers.map(_pid).toSet();
     final stayRed =
-        teamRed.where((p) => !leavingIds.contains(_pid(p))).toList();
+        normalRed.where((p) => !leavingIds.contains(_pid(p))).toList();
     final stayWhite =
-        teamWhite.where((p) => !leavingIds.contains(_pid(p))).toList();
+        normalWhite.where((p) => !leavingIds.contains(_pid(p))).toList();
     final capRed = max(0, widget.totalPlayers - stayRed.length);
     final capWhite = max(0, widget.totalPlayers - stayWhite.length);
     final needed = capRed + capWhite;
@@ -2301,15 +2855,25 @@ class _MatchScreenState extends State<MatchScreen>
       ..._activeGkIds,
     };
     final queue = presentPlayers
-        .where((p) => p['desistiu'] != true && !inField.contains(_pid(p)))
+        .where((p) =>
+            p['desistiu'] != true &&
+            !inField.contains(_pid(p)) &&
+            CoringaCalculator.isNormalPlayer(p, coringaEnabled: _coringaEnabled))
         .toList();
 
     // SH9: quando a fila não basta, entram todos da fila e quem acabou de sair
     // completa as vagas (priorizando menos jogos na linha; empate por sorteio).
+    // SH11: coringa nunca entra na conta da SH9.
+    final normalLeavers = _coringaEnabled
+        ? CoringaCalculator.normalPlayers(leavers, coringaEnabled: true)
+        : leavers;
     if (queue.length < needed) {
-      final gameCounts = FinishedMatchInfo.countOutfieldGames(_finishedMatches);
+      final gameCounts = FinishedMatchInfo.countOutfieldGames(
+        _finishedMatches,
+        excludedByMatch: _subbedOutByMatch,
+      );
       final returning = EnteringPlayersCalculator.pickReturning(
-        candidates: leavers,
+        candidates: normalLeavers,
         count: needed - queue.length,
         gameCounts: gameCounts,
         excludedIds: {
@@ -2320,7 +2884,7 @@ class _MatchScreenState extends State<MatchScreen>
       );
       final returningIds = returning.map(_pid).toSet();
       final actualLeavers =
-          leavers.where((p) => !returningIds.contains(_pid(p))).toList();
+          normalLeavers.where((p) => !returningIds.contains(_pid(p))).toList();
       final entering = [...queue, ...returning];
       FillEvaluation? evaluation;
       if (entering.isNotEmpty) {
@@ -2398,18 +2962,94 @@ class _MatchScreenState extends State<MatchScreen>
     );
   }
 
+  /// Efetiva regras de fim de partida da SH11 (coringas sempre saem,
+  /// pendências ativadas em campo, descanso opcional e desativação pendente)
+  /// e redistribui os coringas da próxima partida sobre os times normais.
+  List<Map<String, dynamic>> _applyCoringaEndOfMatch({
+    required List<Map<String, dynamic>> exitingCoringas,
+    required bool restCoringas,
+  }) {
+    if (!_coringaEnabled) return const [];
+
+    // 1. Efetiva quem virou coringa enquanto jogava (suposição c).
+    presentPlayers = CoringaCalculator.applyPendingCoringas(presentPlayers);
+
+    // 2. Desativação pendente da fila de coringa (SH11 item 16).
+    if (_pendingCoringaQueueDisable) {
+      _pendingCoringaQueueDisable = false;
+      _coringaConfig = _coringaConfig.copyWith(enabled: false);
+      presentPlayers =
+          CoringaCalculator.deactivateCoringaQueueForSession(presentPlayers);
+      return const [];
+    }
+
+    // 3. Descanso opcional (SH11 item 14): mantém a ordem na fila.
+    if (restCoringas) {
+      presentPlayers =
+          CoringaCalculator.setAllCoringasResting(presentPlayers, true);
+    }
+
+    // 4. Coringas que saíram vão para o fim da fila de coringas (se não houver
+    //    outro esperando, o que saiu volta, salvo se descansando).
+    if (exitingCoringas.isNotEmpty) {
+      presentPlayers = CoringaCalculator.sendCoringasToQueueEnd(
+        presentPlayers,
+        exitingCoringas,
+      );
+    }
+
+    // 5. Distribui os próximos coringas sobre os times normais já equilibrados.
+    final dist = CoringaCalculator.planCoringasForNextMatch(
+      presentPlayers: presentPlayers,
+      teamRed: teamRed,
+      teamWhite: teamWhite,
+      maxPerTeam: _coringaMaxPerTeam,
+      ratingOf: playerOverallOf,
+      coringaEnabled: true,
+    );
+    teamRed.addAll(dist.toRed);
+    teamWhite.addAll(dist.toWhite);
+    return dist.entering;
+  }
+
   void _splitWinner(
     List<Map<String, dynamic>> winners,
     List<Map<String, dynamic>> losers, {
     List<Map<String, dynamic>>? precomputedEntering,
+    bool restCoringas = false,
   }) {
     setState(() {
+      final exitingCoringas = _coringaEnabled
+          ? [
+              ...CoringaCalculator.extractCoringasFromTeam(
+                teamRed,
+                coringaEnabled: true,
+              ),
+              ...CoringaCalculator.extractCoringasFromTeam(
+                teamWhite,
+                coringaEnabled: true,
+              ),
+            ]
+          : const <Map<String, dynamic>>[];
+
+      final normalWinners = _coringaEnabled
+          ? CoringaCalculator.normalPlayers(winners, coringaEnabled: true)
+          : winners;
+      final normalLosers = _coringaEnabled
+          ? CoringaCalculator.normalPlayers(losers, coringaEnabled: true)
+          : losers;
+
       final List<Map<String, dynamic>> bench = precomputedEntering != null
           ? List<Map<String, dynamic>>.from(precomputedEntering)
           : EnteringPlayersCalculator.forSplit(
-              presentPlayers: presentPlayers,
-              winners: winners,
-              losers: losers,
+              presentPlayers: _coringaEnabled
+                  ? CoringaCalculator.normalPlayers(
+                      presentPlayers,
+                      coringaEnabled: true,
+                    )
+                  : presentPlayers,
+              winners: normalWinners,
+              losers: normalLosers,
               totalPlayers: widget.totalPlayers,
               gameCounts: isDraftMode
                   ? null
@@ -2420,7 +3060,7 @@ class _MatchScreenState extends State<MatchScreen>
       // Só vão para o fim da fila (e para o aviso de saída) quem não voltou.
       final returningIds = bench.map(_pid).toSet();
       final actualLosers =
-          losers.where((p) => !returningIds.contains(_pid(p))).toList();
+          normalLosers.where((p) => !returningIds.contains(_pid(p))).toList();
       for (var p in actualLosers) {
         int index = presentPlayers.indexWhere((e) => _pid(e) == _pid(p));
         if (index != -1) {
@@ -2433,10 +3073,10 @@ class _MatchScreenState extends State<MatchScreen>
       // (antes era "primeiros pra um lado, últimos pro outro", sem olhar nota).
       final List<Map<String, dynamic>> half1 = [];
       final List<Map<String, dynamic>> half2 = [];
-      if (winners.length >= 2) {
-        final winnersById = {for (final p in winners) _pid(p): p};
+      if (normalWinners.length >= 2) {
+        final winnersById = {for (final p in normalWinners) _pid(p): p};
         final split = TeamBalancer.suggest(
-          winners.map(_balancePlayer).toList(),
+          normalWinners.map(_balancePlayer).toList(),
           count: 1,
           tolerance: 1.0,
         ).first;
@@ -2449,7 +3089,7 @@ class _MatchScreenState extends State<MatchScreen>
           if (p != null) half2.add(p);
         }
       } else {
-        half1.addAll(winners);
+        half1.addAll(normalWinners);
       }
 
       teamRed = List.from(half1);
@@ -2457,6 +3097,12 @@ class _MatchScreenState extends State<MatchScreen>
 
       // Distribui o banco de forma balanceada (por Overall)
       _fillTeamsBalanced(bench);
+
+      // SH11: coringas saem e a fila deles define quem entra na próxima.
+      final enteringCoringas = _applyCoringaEndOfMatch(
+        exitingCoringas: exitingCoringas,
+        restCoringas: restCoringas,
+      );
 
       // Reseta sequências
       redWinStreak = 0;
@@ -2471,25 +3117,50 @@ class _MatchScreenState extends State<MatchScreen>
       _disbalanceWarned = false;
 
       _saveMatchState();
-      _showLeaversPopup(actualLosers, bench);
+      _showLeaversPopup(
+        [...actualLosers],
+        [...bench, ...enteringCoringas],
+      );
     });
   }
 
-  void _showChooseWinnerForSplitDialog() {
+  void _showChooseWinnerForSplitDialog({bool restCoringas = false}) {
     showChooseWinnerForSplitDialog(
       context: context,
       leftStyle: _ls,
       rightStyle: _rs,
-      onChooseLeft: () => _splitWinner(List.from(teamRed), List.from(teamWhite)),
-      onChooseRight: () => _splitWinner(List.from(teamWhite), List.from(teamRed)),
+      onChooseLeft: () => _splitWinner(
+        List.from(teamRed),
+        List.from(teamWhite),
+        restCoringas: restCoringas,
+      ),
+      onChooseRight: () => _splitWinner(
+        List.from(teamWhite),
+        List.from(teamRed),
+        restCoringas: restCoringas,
+      ),
     );
   }
 
   void _processMatchExit(
     List<Map<String, dynamic>> leavers, {
     _EnteringPlan? precomputedPlan,
+    bool restCoringas = false,
   }) {
     setState(() {
+      final exitingCoringas = _coringaEnabled
+          ? [
+              ...CoringaCalculator.extractCoringasFromTeam(
+                teamRed,
+                coringaEnabled: true,
+              ),
+              ...CoringaCalculator.extractCoringasFromTeam(
+                teamWhite,
+                coringaEnabled: true,
+              ),
+            ]
+          : const <Map<String, dynamic>>[];
+
       final plan = precomputedPlan ?? _planEntering(leavers);
       final originalLeavers =
           plan.originalLeavers.isNotEmpty ? plan.originalLeavers : leavers;
@@ -2527,10 +3198,20 @@ class _MatchScreenState extends State<MatchScreen>
         }
       }
 
-      teamRed.removeWhere((p) => originalLeavers.any((l) => _pid(l) == _pid(p)));
-      teamWhite.removeWhere((p) => originalLeavers.any((l) => _pid(l) == _pid(p)));
+      // Remove quem saiu E remove todos os coringas (regra 5 SH11).
+      final exitingCoringaIds = exitingCoringas.map(_pid).toSet();
+      teamRed.removeWhere(
+        (p) =>
+            originalLeavers.any((l) => _pid(l) == _pid(p)) ||
+            exitingCoringaIds.contains(_pid(p)),
+      );
+      teamWhite.removeWhere(
+        (p) =>
+            originalLeavers.any((l) => _pid(l) == _pid(p)) ||
+            exitingCoringaIds.contains(_pid(p)),
+      );
 
-      // --- BALANCEAMENTO por OVERALL ---
+      // --- BALANCEAMENTO por OVERALL (apenas jogadores normais) ---
       if (isDraftMode) {
         // Modo draft: o organizador escolhe depois; só preenche as vagas.
         for (var p in entering) {
@@ -2544,6 +3225,12 @@ class _MatchScreenState extends State<MatchScreen>
         _fillTeamsBalanced(entering);
       }
 
+      // SH11: coringas saem e a fila deles define quem entra na próxima.
+      final enteringCoringas = _applyCoringaEndOfMatch(
+        exitingCoringas: exitingCoringas,
+        restCoringas: restCoringas,
+      );
+
       isMatchRunning = false;
       isOvertime = false;
       scoreRed = 0;
@@ -2554,7 +3241,10 @@ class _MatchScreenState extends State<MatchScreen>
       _disbalanceWarned = false;
 
       _saveMatchState();
-      _showLeaversPopup(actualLeavers, entering);
+      _showLeaversPopup(
+        actualLeavers,
+        [...entering, ...enteringCoringas],
+      );
     });
   }
 

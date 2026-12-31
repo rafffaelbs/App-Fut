@@ -11,33 +11,65 @@ import 'player_identity.dart';
 ///   [gkWhite] (`'white'`) com `is_goalkeeper: true`.
 /// - Se o goleiro já estiver em `lineupMaps` (por exemplo, também constava na
 ///   linha), apenas marca `is_goalkeeper: true` na linha existente, sem duplicar.
+/// - Se [extraPlayers] (ex.: substituídos SH8) for informado, inclui quem
+///   saiu trocado sem repetir `player_id`; se o mesmo jogador voltar a campo
+///   ou mudar de time, prevalece uma única linha do último time em campo.
 List<Map<String, dynamic>> buildMatchLineupMaps({
   required List<Map<String, dynamic>> redPlayers,
   required List<Map<String, dynamic>> whitePlayers,
   Map<String, dynamic>? gkRed,
   Map<String, dynamic>? gkWhite,
+  List<({Map<String, dynamic> player, String team, bool isGoalkeeper})>
+      extraPlayers = const [],
 }) {
   final List<Map<String, dynamic>> lineupMaps = [];
 
-  void addLineup(Map<String, dynamic> p, String team, Map<String, dynamic>? gk) {
+  void addLineup(
+    Map<String, dynamic> p,
+    String team,
+    bool isGk,
+  ) {
     final pid = playerIdFromObject(p);
     if (pid.isEmpty) return;
+    final existingIndex =
+        lineupMaps.indexWhere((row) => row['player_id'] == pid);
+    if (existingIndex != -1) {
+      // Último time prevalece (sem duplicar o jogador).
+      lineupMaps[existingIndex]['team'] = team;
+      if (isGk) lineupMaps[existingIndex]['is_goalkeeper'] = true;
+      return;
+    }
     lineupMaps.add(
       MatchLineupModel(
         matchId: '',
         playerId: pid,
         team: team,
-        isGoalkeeper: gk != null && pid == playerIdFromObject(gk),
+        isGoalkeeper: isGk,
       ).toMap(includeId: false)
         ..remove('match_id'),
     );
   }
 
+  // Substituídos entram primeiro; quem terminou em campo sobrescreve o time.
+  for (final extra in extraPlayers) {
+    addLineup(extra.player, extra.team, extra.isGoalkeeper);
+  }
+
   for (final p in redPlayers) {
-    addLineup(p, 'red', gkRed);
+    final pid = playerIdFromObject(p);
+    addLineup(
+      p,
+      'red',
+      gkRed != null && pid == playerIdFromObject(gkRed),
+    );
   }
   for (final p in whitePlayers) {
-    addLineup(p, 'white', gkWhite);
+    final pid = playerIdFromObject(p);
+    addLineup(
+      p,
+      'white',
+      gkWhite != null && pid == playerIdFromObject(gkWhite),
+    );
   }
 
   void ensureGoalkeeper(Map<String, dynamic>? gk, String team) {

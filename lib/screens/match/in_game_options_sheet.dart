@@ -143,6 +143,13 @@ void showInGameOptionsSheet({
   required VoidCallback onRedCard,
   required VoidCallback onSwapGoalkeeper,
   required VoidCallback onSubstitute,
+  bool coringaEnabled = false,
+  bool isCoringaPlayer = false,
+  bool isCoringaPending = false,
+  VoidCallback? onActivateCoringaAfterMatch,
+  VoidCallback? onDeactivateCoringaBlocked,
+  VoidCallback? onRemoveCoringaWithoutSub,
+  VoidCallback? onSwapWithNextCoringa,
 }) {
   Widget chip(
     IconData icon,
@@ -203,10 +210,47 @@ void showInGameOptionsSheet({
                   chip(Icons.swap_horiz_rounded, AppColors.orangeStreak,
                       'Trocar goleiro', onSwapGoalkeeper,
                       ctx: ctx),
-                if (isLinePlayer)
+                if (isLinePlayer || isGk)
                   chip(Icons.sync_alt, AppColors.textMuted, 'Substituir',
                       onSubstitute,
                       ctx: ctx),
+                if (coringaEnabled && isLinePlayer && !isCoringaPlayer)
+                  chip(
+                    Icons.auto_awesome,
+                    isCoringaPending
+                        ? AppColors.textMuted
+                        : AppColors.goldAccent,
+                    isCoringaPending
+                        ? 'Coringa após o jogo'
+                        : 'Ativar coringa (após jogo)',
+                    () => onActivateCoringaAfterMatch?.call(),
+                    ctx: ctx,
+                  ),
+                if (coringaEnabled && isLinePlayer && isCoringaPlayer) ...[
+                  if (onSwapWithNextCoringa != null)
+                    chip(
+                      Icons.swap_horiz,
+                      AppColors.goldAccent,
+                      'Trocar coringa',
+                      onSwapWithNextCoringa,
+                      ctx: ctx,
+                    ),
+                  if (onRemoveCoringaWithoutSub != null)
+                    chip(
+                      Icons.person_remove_outlined,
+                      AppColors.orangeStreak,
+                      'Tirar coringa',
+                      onRemoveCoringaWithoutSub,
+                      ctx: ctx,
+                    ),
+                  chip(
+                    Icons.block,
+                    AppColors.textMuted,
+                    'Desativar coringa (bloqueado)',
+                    () => onDeactivateCoringaBlocked?.call(),
+                    ctx: ctx,
+                  ),
+                ],
               ],
             ),
           ],
@@ -230,6 +274,9 @@ void showMatchSettingsSheet({
   required void Function(bool value) onSetRequireGk,
   required void Function(bool value) onSetConfirmTimerEnabled,
   required void Function(bool value) onSetQueueBalanceEnabled,
+  bool coringaEnabled = false,
+  int coringaMaxPerTeam = 1,
+  Future<void> Function(bool enabled, int maxPerTeam)? onSetCoringaConfig,
 }) {
   bool localShowTacticalPitch = showTacticalPitch;
   bool localPitchHorizontal = pitchHorizontal;
@@ -237,12 +284,17 @@ void showMatchSettingsSheet({
   bool localRequireGk = requireGk;
   bool localConfirmTimerEnabled = confirmTimerEnabled;
   bool localQueueBalanceEnabled = queueBalanceEnabled;
+  bool localCoringaEnabled = coringaEnabled;
+  int localCoringaMax = coringaMaxPerTeam < 1 ? 1 : coringaMaxPerTeam;
 
   showModalBottomSheet(
     context: context,
+    isScrollControlled: true,
     backgroundColor: AppColors.deepBlue,
     builder: (ctx) => StatefulBuilder(
-      builder: (context, setModalState) => Wrap(
+      builder: (context, setModalState) => SafeArea(
+        child: SingleChildScrollView(
+          child: Wrap(
         children: [
           const Padding(
             padding: EdgeInsets.all(16.0),
@@ -364,8 +416,75 @@ void showMatchSettingsSheet({
               await prefs.setBool(kPrefQueueBalanceEnabled, val);
             },
           ),
+          if (onSetCoringaConfig != null) ...[
+            const Divider(color: Colors.white12),
+            SwitchListTile(
+              activeColor: AppColors.goldAccent,
+              title: const Text(
+                "Fila de coringa",
+                style: TextStyle(color: Colors.white),
+              ),
+              subtitle: const Text(
+                "Coringas entram como jogador a mais, com fila própria. Desativar vale a partir do fim da partida em andamento.",
+                style: TextStyle(color: Colors.white54, fontSize: 12),
+              ),
+              value: localCoringaEnabled,
+              onChanged: (val) async {
+                setModalState(() => localCoringaEnabled = val);
+                await onSetCoringaConfig(val, localCoringaMax);
+              },
+            ),
+            if (localCoringaEnabled)
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        "Máximo de coringas por time",
+                        style: TextStyle(color: Colors.white70, fontSize: 13),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.remove_circle_outline,
+                          color: Colors.white70),
+                      onPressed: localCoringaMax <= 1
+                          ? null
+                          : () async {
+                              final next = localCoringaMax - 1;
+                              setModalState(() => localCoringaMax = next);
+                              await onSetCoringaConfig(
+                                localCoringaEnabled,
+                                next,
+                              );
+                            },
+                    ),
+                    Text(
+                      '$localCoringaMax',
+                      style: const TextStyle(
+                        color: AppColors.goldAccent,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.add_circle_outline,
+                          color: Colors.white70),
+                      onPressed: () async {
+                        final next = localCoringaMax + 1;
+                        setModalState(() => localCoringaMax = next);
+                        await onSetCoringaConfig(localCoringaEnabled, next);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+          ],
           const SizedBox(height: 20),
         ],
+          ),
+        ),
       ),
     ),
   );

@@ -12,6 +12,11 @@ void showChegadaOptionsSheet({
   required VoidCallback onAddLeft,
   required VoidCallback onAddRight,
   required VoidCallback onGiveUp,
+  bool coringaEnabled = false,
+  bool isCoringa = false,
+  bool isCoringaResting = false,
+  VoidCallback? onToggleCoringa,
+  VoidCallback? onToggleCoringaResting,
 }) {
   final bool desistiu = player['desistiu'] == true;
   showModalBottomSheet(
@@ -55,6 +60,42 @@ void showChegadaOptionsSheet({
                   onAddRight();
                 },
               ),
+              if (coringaEnabled && onToggleCoringa != null) ...[
+                const Divider(color: Colors.white24),
+                ListTile(
+                  leading: Icon(
+                    Icons.auto_awesome,
+                    color: isCoringa
+                        ? AppColors.textMuted
+                        : AppColors.goldAccent,
+                  ),
+                  title: Text(
+                    isCoringa ? "Desativar coringa" : "Ativar coringa",
+                    style: const TextStyle(color: AppColors.textWhite),
+                  ),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    onToggleCoringa();
+                  },
+                ),
+                if (isCoringa && onToggleCoringaResting != null)
+                  ListTile(
+                    leading: Icon(
+                      isCoringaResting ? Icons.play_arrow : Icons.hotel,
+                      color: AppColors.orangeStreak,
+                    ),
+                    title: Text(
+                      isCoringaResting
+                          ? "Voltar do descanso"
+                          : "Descansar na próxima",
+                      style: const TextStyle(color: AppColors.textWhite),
+                    ),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      onToggleCoringaResting();
+                    },
+                  ),
+              ],
               const Divider(color: Colors.white24),
               ListTile(
                 leading: const Icon(Icons.exit_to_app, color: Colors.red),
@@ -105,6 +146,134 @@ void showRemovePlayerDialog({
           },
         ),
       ],
+    ),
+  );
+}
+
+/// Bottom sheet de substituição em 1 passo (estilo Sofascore — SH8).
+/// Tocar em um nome da fila troca imediatamente; também mantém a opção de
+/// apenas tirar o jogador sem ninguém entrar.
+void showSubstitutePlayerSheet({
+  required BuildContext context,
+  required Map<String, dynamic> outgoing,
+  required List<Map<String, dynamic>> candidates,
+  required void Function(Map<String, dynamic> incoming) onSelectIncoming,
+  required VoidCallback onRemoveOnly,
+  bool isCoringa = false,
+}) {
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: AppColors.surfaceElevated,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+    ),
+    builder: (ctx) => SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(ctx).size.height * 0.7,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.arrow_downward,
+                    color: Colors.redAccent,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      "Substituir ${outgoing['name']}",
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(color: Colors.white12, height: 1),
+            if (candidates.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(20),
+                child: Text(
+                  isCoringa
+                      ? "Nenhum outro coringa disponível na fila."
+                      : "Nenhum jogador disponível na fila.",
+                  style: const TextStyle(color: Colors.white54, fontSize: 13),
+                ),
+              )
+            else
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: candidates.length,
+                  separatorBuilder: (_, _) =>
+                      const Divider(color: Colors.white12, height: 1),
+                  itemBuilder: (_, index) {
+                    final candidate = candidates[index];
+                    return ListTile(
+                      leading: CircleAvatar(
+                        radius: 14,
+                        backgroundColor: Colors.green.withValues(alpha: 0.2),
+                        child: Text(
+                          '${index + 1}',
+                          style: const TextStyle(
+                            color: Colors.greenAccent,
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      title: Text(
+                        candidate['name']?.toString() ?? '',
+                        style: const TextStyle(
+                          color: AppColors.textWhite,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      trailing: const Icon(
+                        Icons.arrow_upward,
+                        color: Colors.greenAccent,
+                        size: 18,
+                      ),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        onSelectIncoming(candidate);
+                      },
+                    );
+                  },
+                ),
+              ),
+            const Divider(color: Colors.white12, height: 1),
+            ListTile(
+              leading: const Icon(
+                Icons.person_remove_outlined,
+                color: Colors.redAccent,
+              ),
+              title: const Text(
+                "Apenas tirar de campo",
+                style: TextStyle(
+                  color: Colors.redAccent,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              onTap: () {
+                Navigator.pop(ctx);
+                onRemoveOnly();
+              },
+            ),
+          ],
+        ),
+      ),
     ),
   );
 }

@@ -62,6 +62,14 @@ class MatchFinishConfirmationDialog extends StatefulWidget {
   /// Se informado, o diálogo mostra a opção "Equilibrar os times em campo" e chama este callback (em vez de [onConfirm]) com a escolha.
   final void Function(MatchExitAction action, bool mixAll)? onConfirmMix;
 
+  /// Se verdadeiro, exibe a opção "Coringas descansam na próxima" (SH11 item 14).
+  final bool showCoringasRestOption;
+
+  /// Callback completo com `(action, mixAll, restCoringas)`. Se informado, tem
+  /// precedência sobre [onConfirmMix] e [onConfirm].
+  final void Function(MatchExitAction action, bool mixAll, bool restCoringas)?
+      onConfirmFull;
+
   const MatchFinishConfirmationDialog({
     super.key,
     required this.scoreRed,
@@ -74,6 +82,8 @@ class MatchFinishConfirmationDialog extends StatefulWidget {
     this.timerDurationSeconds = kMatchFinishConfirmationDelaySeconds,
     required this.onConfirm,
     this.onConfirmMix,
+    this.showCoringasRestOption = false,
+    this.onConfirmFull,
   });
 
   @override
@@ -85,6 +95,7 @@ class _MatchFinishConfirmationDialogState
     extends State<MatchFinishConfirmationDialog> {
   late MatchExitAction _currentAction;
   bool _mixAll = false;
+  bool _restCoringas = false;
   int _remainingSeconds = 0;
   Timer? _timer;
 
@@ -357,6 +368,24 @@ class _MatchFinishConfirmationDialogState
                     style: TextStyle(color: Colors.white54, fontSize: 11),
                   ),
                 ),
+              if (widget.showCoringasRestOption)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  activeColor: AppColors.goldAccent,
+                  value: _restCoringas,
+                  onChanged: (v) =>
+                      setState(() => _restCoringas = v ?? false),
+                  title: const Text(
+                    'Coringas descansam na próxima',
+                    style: TextStyle(color: Colors.white, fontSize: 13),
+                  ),
+                  subtitle: const Text(
+                    'Mantém a posição deles na fila de coringas sem desativar o estado.',
+                    style: TextStyle(color: Colors.white54, fontSize: 11),
+                  ),
+                ),
             ],
           ),
         ),
@@ -408,7 +437,13 @@ class _MatchFinishConfirmationDialogState
                         ? null
                         : () {
                             Navigator.pop(context);
-                            if (widget.onConfirmMix != null) {
+                            if (widget.onConfirmFull != null) {
+                              widget.onConfirmFull!(
+                                _currentAction,
+                                _mixAll,
+                                _restCoringas,
+                              );
+                            } else if (widget.onConfirmMix != null) {
                               widget.onConfirmMix!(_currentAction, _mixAll);
                             } else {
                               widget.onConfirm(_currentAction);
