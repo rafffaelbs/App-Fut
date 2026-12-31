@@ -1,6 +1,5 @@
 import 'package:collection/collection.dart';
 import 'dart:convert';
-import 'package:app_do_fut/constants/app_colors.dart';
 import 'package:app_do_fut/screens/player_detail.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -9,7 +8,12 @@ import 'package:screenshot/screenshot.dart';
 import '../utils/share_helper.dart';
 import '../utils/player_identity.dart';
 import '../utils/rating_calculator.dart';
-import '../theme/app_theme.dart';
+import '../theme/app_theme_tokens.dart';
+import '../widgets/shared/app_card.dart';
+import '../widgets/shared/app_page_header.dart';
+import '../widgets/shared/app_segmented_tabs.dart';
+import '../widgets/shared/app_sort_dropdown.dart';
+import '../widgets/shared/app_state_views.dart';
 import '../widgets/shared/ranking_player_bits.dart';
 import '../widgets/shared/stars_badge.dart';
 import 'package:app_do_fut/app/app_services.dart';
@@ -909,6 +913,7 @@ class _RankingScreenState extends State<RankingScreen> {
       setModal(() {});
     }
 
+    final sheetTokens = context.appTokens;
     Widget colHeader(
       String label,
       String col,
@@ -935,7 +940,7 @@ class _RankingScreenState extends State<RankingScreen> {
               Text(
                 label,
                 style: TextStyle(
-                  color: active ? Colors.white : Colors.white54,
+                  color: active ? sheetTokens.textPrimary : sheetTokens.textMuted,
                   fontWeight: FontWeight.w600,
                   fontSize: 10,
                 ),
@@ -947,7 +952,9 @@ class _RankingScreenState extends State<RankingScreen> {
                           : Icons.arrow_upward_rounded)
                     : Icons.unfold_more_rounded,
                 size: 10,
-                color: active ? Colors.white70 : Colors.white24,
+                color: active
+                    ? sheetTokens.accentText
+                    : sheetTokens.textMuted.withValues(alpha: 0.6),
               ),
             ],
           ),
@@ -958,13 +965,15 @@ class _RankingScreenState extends State<RankingScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.deepBlue,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      backgroundColor: sheetTokens.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius:
+            BorderRadius.vertical(top: Radius.circular(sheetTokens.cardRadius)),
       ),
       builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setModal) {
+            final t = context.appTokens;
             return DraggableScrollableSheet(
               expand: false,
               initialChildSize: 0.88,
@@ -980,9 +989,9 @@ class _RankingScreenState extends State<RankingScreen> {
                         horizontal: 16,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.headerBlue,
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(20),
+                        color: t.surface,
+                        borderRadius: BorderRadius.vertical(
+                          top: Radius.circular(t.cardRadius),
                         ),
                       ),
                       child: Column(
@@ -991,16 +1000,17 @@ class _RankingScreenState extends State<RankingScreen> {
                             width: 40,
                             height: 4,
                             decoration: BoxDecoration(
-                              color: Colors.white24,
+                              color: t.border,
                               borderRadius: BorderRadius.circular(2),
                             ),
                           ),
                           const SizedBox(height: 10),
-                          const Text(
+                          Text(
                             'Ranking Completo',
                             style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
+                              fontFamily: t.bodyFontFamily,
+                              color: t.textPrimary,
+                              fontWeight: FontWeight.w700,
                               fontSize: 16,
                             ),
                           ),
@@ -1009,7 +1019,7 @@ class _RankingScreenState extends State<RankingScreen> {
                     ),
                     // Cabeçalho das colunas
                     Container(
-                      color: AppColors.headerBlue.withValues(alpha: 0.7),
+                      color: t.surfaceAlt,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 6,
@@ -1022,8 +1032,8 @@ class _RankingScreenState extends State<RankingScreen> {
                           Expanded(
                             child: Text(
                               'Jogador',
-                              style: const TextStyle(
-                                color: Colors.white38,
+                              style: TextStyle(
+                                color: t.textMuted,
                                 fontSize: 10,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -1039,20 +1049,20 @@ class _RankingScreenState extends State<RankingScreen> {
                           const SizedBox(width: 6),
                           colHeader('V', 'wins', 22, setModal),
                           const SizedBox(width: 4),
-                          const Text(
+                          Text(
                             '/',
                             style: TextStyle(
-                              color: Colors.white12,
+                              color: t.border,
                               fontSize: 10,
                             ),
                           ),
                           const SizedBox(width: 4),
                           colHeader('E', 'draws', 22, setModal),
                           const SizedBox(width: 4),
-                          const Text(
+                          Text(
                             '/',
                             style: TextStyle(
-                              color: Colors.white12,
+                              color: t.border,
                               fontSize: 10,
                             ),
                           ),
@@ -1063,7 +1073,7 @@ class _RankingScreenState extends State<RankingScreen> {
                         ],
                       ),
                     ),
-                    const Divider(color: Colors.white12, height: 1),
+                    Divider(color: t.border, height: 1),
                     // Lista
                     Expanded(
                       child: ListView.builder(
@@ -1092,7 +1102,7 @@ class _RankingScreenState extends State<RankingScreen> {
                               ),
                               decoration: BoxDecoration(
                                 color: i.isOdd
-                                    ? Colors.white.withValues(alpha: 0.03)
+                                    ? t.surfaceAlt.withValues(alpha: 0.45)
                                     : Colors.transparent,
                               ),
                               child: Row(
@@ -1101,8 +1111,8 @@ class _RankingScreenState extends State<RankingScreen> {
                                     width: 28,
                                     child: Text(
                                       '${i + 1}',
-                                      style: const TextStyle(
-                                        color: Colors.white30,
+                                      style: TextStyle(
+                                        color: t.textMuted,
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
                                       ),
@@ -1121,8 +1131,8 @@ class _RankingScreenState extends State<RankingScreen> {
                                     width: 40,
                                     child: Text(
                                       '${player['ga']}',
-                                      style: const TextStyle(
-                                        color: AppColors.highlightGreen,
+                                      style: TextStyle(
+                                        color: t.success,
                                         fontWeight: FontWeight.bold,
                                         fontSize: 11,
                                       ),
@@ -1135,8 +1145,8 @@ class _RankingScreenState extends State<RankingScreen> {
                                     width: 22,
                                     child: Text(
                                       '${player['goals']}',
-                                      style: const TextStyle(
-                                        color: Colors.greenAccent,
+                                      style: TextStyle(
+                                        color: t.success,
                                         fontSize: 11,
                                         fontWeight: FontWeight.w600,
                                       ),
@@ -1149,8 +1159,8 @@ class _RankingScreenState extends State<RankingScreen> {
                                     width: 22,
                                     child: Text(
                                       '${player['assists']}',
-                                      style: const TextStyle(
-                                        color: Colors.lightBlueAccent,
+                                      style: TextStyle(
+                                        color: t.info,
                                         fontSize: 11,
                                         fontWeight: FontWeight.w600,
                                       ),
@@ -1163,8 +1173,8 @@ class _RankingScreenState extends State<RankingScreen> {
                                     width: 22,
                                     child: Text(
                                       '${player['wins']}',
-                                      style: const TextStyle(
-                                        color: Colors.greenAccent,
+                                      style: TextStyle(
+                                        color: t.success,
                                         fontSize: 11,
                                       ),
                                       textAlign: TextAlign.center,
@@ -1172,8 +1182,8 @@ class _RankingScreenState extends State<RankingScreen> {
                                   ),
                                   Text(
                                     '/',
-                                    style: const TextStyle(
-                                      color: Colors.white24,
+                                    style: TextStyle(
+                                      color: t.border,
                                       fontSize: 11,
                                     ),
                                   ),
@@ -1181,8 +1191,8 @@ class _RankingScreenState extends State<RankingScreen> {
                                     width: 22,
                                     child: Text(
                                       '${player['draws']}',
-                                      style: const TextStyle(
-                                        color: Colors.orangeAccent,
+                                      style: TextStyle(
+                                        color: t.warning,
                                         fontSize: 11,
                                       ),
                                       textAlign: TextAlign.center,
@@ -1190,8 +1200,8 @@ class _RankingScreenState extends State<RankingScreen> {
                                   ),
                                   Text(
                                     '/',
-                                    style: const TextStyle(
-                                      color: Colors.white24,
+                                    style: TextStyle(
+                                      color: t.border,
                                       fontSize: 11,
                                     ),
                                   ),
@@ -1199,8 +1209,8 @@ class _RankingScreenState extends State<RankingScreen> {
                                     width: 22,
                                     child: Text(
                                       '${player['losses']}',
-                                      style: const TextStyle(
-                                        color: Colors.redAccent,
+                                      style: TextStyle(
+                                        color: t.error,
                                         fontSize: 11,
                                       ),
                                       textAlign: TextAlign.center,
@@ -1212,8 +1222,8 @@ class _RankingScreenState extends State<RankingScreen> {
                                     width: 28,
                                     child: Text(
                                       '${player['games']}',
-                                      style: const TextStyle(
-                                        color: Colors.white38,
+                                      style: TextStyle(
+                                        color: t.textMuted,
                                         fontSize: 11,
                                       ),
                                       textAlign: TextAlign.right,
@@ -1249,6 +1259,7 @@ class _RankingScreenState extends State<RankingScreen> {
           builder: (context, scrollController) {
             return StatefulBuilder(
               builder: (ctx, setModalState) {
+                final t = ctx.appTokens;
                 void sort(String column) {
                   setModalState(() {
                     if (_gkSortColumn == column) {
@@ -1263,10 +1274,10 @@ class _RankingScreenState extends State<RankingScreen> {
                 }
 
                 return Container(
-                  decoration: const BoxDecoration(
-                    color: AppColors.deepBlue,
+                  decoration: BoxDecoration(
+                    color: t.surface,
                     borderRadius: BorderRadius.vertical(
-                      top: Radius.circular(24),
+                      top: Radius.circular(t.cardRadius),
                     ),
                   ),
                   child: Column(
@@ -1277,7 +1288,7 @@ class _RankingScreenState extends State<RankingScreen> {
                         width: 40,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: Colors.white24,
+                          color: t.border,
                           borderRadius: BorderRadius.circular(2),
                         ),
                       ),
@@ -1290,19 +1301,20 @@ class _RankingScreenState extends State<RankingScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
+                            Text(
                               'Ranking Completo (Goleiros)',
                               style: TextStyle(
-                                color: Colors.white,
+                                fontFamily: t.bodyFontFamily,
+                                color: t.textPrimary,
                                 fontSize: 18,
-                                fontWeight: FontWeight.bold,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                             IconButton(
                               onPressed: () => Navigator.pop(context),
-                              icon: const Icon(
+                              icon: Icon(
                                 Icons.close,
-                                color: Colors.white54,
+                                color: t.textMuted,
                               ),
                             ),
                           ],
@@ -1315,59 +1327,44 @@ class _RankingScreenState extends State<RankingScreen> {
                           vertical: 12,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.headerBlue.withValues(alpha: 0.5),
-                          border: const Border(
-                            bottom: BorderSide(color: Colors.white10),
+                          color: t.surfaceAlt,
+                          border: Border(
+                            bottom: BorderSide(color: t.border),
                           ),
                         ),
                         child: Row(
                           children: [
-                            const SizedBox(
+                            SizedBox(
                               width: 30,
                               child: Text(
                                 'Pos',
                                 style: TextStyle(
-                                  color: Colors.white54,
+                                  color: t.textMuted,
                                   fontSize: 10,
                                 ),
                               ),
                             ),
                             const SizedBox(width: 32), // Espaço avatar
-                            const Expanded(
+                            Expanded(
                               child: Text(
                                 'Jogador',
                                 style: TextStyle(
-                                  color: Colors.white54,
+                                  color: t.textMuted,
                                   fontSize: 10,
                                 ),
                               ),
                             ),
-                            _gkSortHeader(
-                              'Nota',
-                              'nota',
-                              Colors.greenAccent,
-                              sort,
-                            ),
+                            _gkSortHeader('Nota', 'nota', t.success, sort),
                             const SizedBox(width: 8),
-                            _gkSortHeader(
-                              'CS',
-                              'clean_sheets',
-                              Colors.blueAccent,
-                              sort,
-                            ),
+                            _gkSortHeader('CS', 'clean_sheets', t.info, sort),
                             const SizedBox(width: 8),
-                            _gkSortHeader(
-                              'GS',
-                              'conceded',
-                              Colors.redAccent,
-                              sort,
-                            ),
+                            _gkSortHeader('GS', 'conceded', t.error, sort),
                             const SizedBox(width: 8),
-                            _gkSortHeader('Jgs', 'games', Colors.white54, sort),
+                            _gkSortHeader('Jgs', 'games', t.textMuted, sort),
                             const SizedBox(width: 8),
-                            _gkSortHeader('G', 'goals', Colors.white54, sort),
+                            _gkSortHeader('G', 'goals', t.textMuted, sort),
                             const SizedBox(width: 8),
-                            _gkSortHeader('A', 'assists', Colors.white54, sort),
+                            _gkSortHeader('A', 'assists', t.textMuted, sort),
                           ],
                         ),
                       ),
@@ -1378,7 +1375,7 @@ class _RankingScreenState extends State<RankingScreen> {
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           itemCount: gkLeaderboard.length,
                           separatorBuilder: (c, i) =>
-                              const Divider(color: Colors.white10, height: 1),
+                              Divider(color: t.border, height: 1),
                           itemBuilder: (c, i) {
                             final player = gkLeaderboard[i];
                             return ListTile(
@@ -1392,8 +1389,8 @@ class _RankingScreenState extends State<RankingScreen> {
                                       '${i + 1}',
                                       style: TextStyle(
                                         color: i < 3
-                                            ? AppColors.accentBlue
-                                            : Colors.white38,
+                                            ? t.accentText
+                                            : t.textMuted,
                                         fontWeight: i < 3
                                             ? FontWeight.bold
                                             : FontWeight.normal,
@@ -1410,12 +1407,12 @@ class _RankingScreenState extends State<RankingScreen> {
                                 children: [
                                   // Nota
                                   SizedBox(width: 48, child: Center(child: RatingPill(rating: player['nota'] as double, fontSize: 12))),
-                                  for (final col in const [
-                                    ['clean_sheets', Colors.blueAccent],
-                                    ['conceded', Colors.redAccent],
-                                    ['games', Colors.white38],
-                                    ['goals', Colors.white38],
-                                    ['assists', Colors.white38],
+                                  for (final col in [
+                                    ['clean_sheets', t.info],
+                                    ['conceded', t.error],
+                                    ['games', t.textMuted],
+                                    ['goals', t.textMuted],
+                                    ['assists', t.textMuted],
                                   ]) ...[
                                     const SizedBox(width: 8),
                                     SizedBox(
@@ -1424,7 +1421,7 @@ class _RankingScreenState extends State<RankingScreen> {
                                         '${player[col[0] as String] ?? 0}',
                                         style: TextStyle(
                                           color: _gkSortColumn == col[0]
-                                              ? Colors.white
+                                              ? t.textPrimary
                                               : col[1] as Color,
                                           fontWeight: _gkSortColumn == col[0]
                                               ? FontWeight.bold
@@ -1458,6 +1455,7 @@ class _RankingScreenState extends State<RankingScreen> {
     Color color,
     Function(String) onSort,
   ) {
+    final tokens = context.appTokens;
     final bool active = _gkSortColumn == column;
     return GestureDetector(
       onTap: () => onSort(column),
@@ -1467,7 +1465,7 @@ class _RankingScreenState extends State<RankingScreen> {
           Text(
             label,
             style: TextStyle(
-              color: active ? Colors.white : color,
+              color: active ? tokens.textPrimary : color,
               fontWeight: FontWeight.w600,
               fontSize: 11,
             ),
@@ -1480,7 +1478,7 @@ class _RankingScreenState extends State<RankingScreen> {
                       : Icons.arrow_drop_up)
                 : Icons.unfold_more,
             size: 14,
-            color: active ? Colors.white : color.withValues(alpha: 0.5),
+            color: active ? tokens.accentText : color.withValues(alpha: 0.6),
           ),
         ],
       ),
@@ -1500,13 +1498,20 @@ class _RankingScreenState extends State<RankingScreen> {
       list.isEmpty ? const SizedBox.shrink() : _podiumRow(list, isGk: true);
 
   Widget _podiumRow(List<Map<String, dynamic>> list, {bool isGk = false}) {
+    final tokens = context.appTokens;
+    final silver =
+        tokens.isDark ? const Color(0xFFC0C0C0) : const Color(0xFF475569);
+    final gold =
+        tokens.isDark ? const Color(0xFFFFD700) : const Color(0xFFA16207);
+    final bronze =
+        tokens.isDark ? const Color(0xFFCD7F32) : const Color(0xFF9A3412);
     Map<String, dynamic>? at(int i) => list.length > i ? list[i] : null;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        Expanded(child: _podiumSlot(at(1), 2, 72, AppColors.tierSilver, isGk)),
-        Expanded(child: _podiumSlot(at(0), 1, 104, AppColors.tierGold, isGk)),
-        Expanded(child: _podiumSlot(at(2), 3, 52, AppColors.tierBronzeAccent, isGk)),
+        Expanded(child: _podiumSlot(at(1), 2, 72, silver, isGk)),
+        Expanded(child: _podiumSlot(at(0), 1, 104, gold, isGk)),
+        Expanded(child: _podiumSlot(at(2), 3, 52, bronze, isGk)),
       ],
     );
   }
@@ -1531,6 +1536,7 @@ class _RankingScreenState extends State<RankingScreen> {
     bool isGk,
   ) {
     if (player == null) return const SizedBox.shrink();
+    final tokens = context.appTokens;
 
     final bool first = position == 1;
     final double nota = player['nota'] as double;
@@ -1558,15 +1564,21 @@ class _RankingScreenState extends State<RankingScreen> {
               player: player,
               showStars: false,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: first ? 14 : 12),
+              style: TextStyle(
+                fontSize: first ? 14 : 12,
+                color: tokens.textPrimary,
+              ),
             ),
           ),
           const SizedBox(height: 6),
-          Text(metric, style: AppTheme.number(fontSize: 20)),
+          Text(
+            metric,
+            style: tokens.numberStyle(fontSize: 20, color: tokens.textPrimary),
+          ),
           Text(
             metricLabel,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.textMuted, fontSize: 10),
+            style: TextStyle(color: tokens.textMuted, fontSize: 10),
           ),
           if (!isGk) ...[
             const SizedBox(height: 4),
@@ -1579,7 +1591,7 @@ class _RankingScreenState extends State<RankingScreen> {
             Text(
               _gkDetail(player),
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 10),
+              style: TextStyle(color: tokens.textMuted, fontSize: 10),
             ),
           ],
           const SizedBox(height: 6),
@@ -1587,7 +1599,7 @@ class _RankingScreenState extends State<RankingScreen> {
           const SizedBox(height: 6),
           Text(
             _jogosLabel(player['games'] as int),
-            style: const TextStyle(color: AppColors.textMuted, fontSize: 10),
+            style: TextStyle(color: tokens.textMuted, fontSize: 10),
           ),
           WdlText(
             wins: player['wins'] as int,
@@ -1604,12 +1616,17 @@ class _RankingScreenState extends State<RankingScreen> {
                 end: Alignment.bottomCenter,
                 colors: [medal.withValues(alpha: 0.2), medal.withValues(alpha: 0)],
               ),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(tokens.controlRadius),
+              ),
               border: Border(top: BorderSide(color: medal, width: 2)),
             ),
             alignment: Alignment.topCenter,
             padding: const EdgeInsets.only(top: 8),
-            child: Text('$position', style: AppTheme.number(fontSize: 22, color: medal)),
+            child: Text(
+              '$position',
+              style: tokens.numberStyle(fontSize: 22, color: medal),
+            ),
           ),
         ],
       ),
@@ -1620,6 +1637,7 @@ class _RankingScreenState extends State<RankingScreen> {
 
   Widget _buildTop4To8(List<Map<String, dynamic>> items, {bool isGk = false}) {
     if (items.isEmpty) return const SizedBox.shrink();
+    final tokens = context.appTokens;
     return Column(
       children: List.generate(items.length, (i) {
         final player = items[i];
@@ -1630,84 +1648,90 @@ class _RankingScreenState extends State<RankingScreen> {
         final String metricLabel = isGk ? _gkMetric(player).$3 : 'G+A';
 
         return GestureDetector(
-          onTap: () => _openPlayer(player),
           onLongPress: () => showPlayerCardPeek(context, player),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 64),
+          child: AppCard(
             margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              color: AppColors.headerBlue,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.borderSubtle),
-            ),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 28,
-                  child: Text(
-                    '${i + 4}',
-                    style: AppTheme.number(fontSize: 14, color: AppColors.textDim),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            onTap: () => _openPlayer(player),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 28,
+                    child: Text(
+                      '${i + 4}',
+                      style: tokens.numberStyle(
+                        fontSize: 14,
+                        color: tokens.textMuted,
+                      ),
+                    ),
                   ),
-                ),
-                RankAvatar(player: player, size: 40),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
+                  RankAvatar(player: player, size: 40),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        RankName(player: player),
+                        const SizedBox(height: 2),
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            if (!isGk)
+                              Text(
+                                '⚽ ${player['goals']} · 👟 ${player['assists']} · ',
+                                style: TextStyle(
+                                  color: tokens.textMuted,
+                                  fontSize: 12,
+                                ),
+                              )
+                            else
+                              Text(
+                                '${_gkDetail(player)} · ',
+                                style: TextStyle(
+                                  color: tokens.textMuted,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            Text(
+                              '$games ${games == 1 ? 'jogo' : 'jogos'} · ',
+                              style: TextStyle(
+                                color: tokens.textMuted,
+                                fontSize: 12,
+                              ),
+                            ),
+                            WdlText(
+                              wins: player['wins'] as int,
+                              draws: player['draws'] as int,
+                              losses: player['losses'] as int,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  Column(
                     mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      RankName(player: player),
-                      const SizedBox(height: 2),
-                      Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          if (!isGk)
-                            Text(
-                              '⚽ ${player['goals']} · 👟 ${player['assists']} · ',
-                              style: const TextStyle(
-                                color: AppColors.textMuted,
-                                fontSize: 12,
-                              ),
-                            )
-                          else
-                            Text(
-                              '${_gkDetail(player)} · ',
-                              style: const TextStyle(
-                                color: AppColors.textMuted,
-                                fontSize: 12,
-                              ),
-                            ),
-                          Text(
-                            '$games ${games == 1 ? 'jogo' : 'jogos'} · ',
-                            style: const TextStyle(
-                              color: AppColors.textMuted,
-                              fontSize: 12,
-                            ),
-                          ),
-                          WdlText(
-                            wins: player['wins'] as int,
-                            draws: player['draws'] as int,
-                            losses: player['losses'] as int,
-                          ),
-                        ],
+                      Text(
+                        metric,
+                        style: tokens.numberStyle(
+                          fontSize: 20,
+                          color: tokens.textPrimary,
+                        ),
+                      ),
+                      Text(
+                        metricLabel,
+                        style: TextStyle(color: tokens.textMuted, fontSize: 10),
                       ),
                     ],
                   ),
-                ),
-                Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(metric, style: AppTheme.number(fontSize: 20)),
-                    Text(
-                      metricLabel,
-                      style: const TextStyle(color: AppColors.textMuted, fontSize: 10),
-                    ),
-                  ],
-                ),
-                const SizedBox(width: 10),
-                RatingPill(rating: player['nota'] as double),
-              ],
+                  const SizedBox(width: 10),
+                  RatingPill(rating: player['nota'] as double),
+                ],
+              ),
             ),
           ),
         );
@@ -1721,177 +1745,98 @@ class _RankingScreenState extends State<RankingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     return Scaffold(
-      backgroundColor: AppColors.deepBlue,
-      appBar: AppBar(
-        backgroundColor: AppColors.headerBlue,
-        iconTheme: const IconThemeData(color: AppColors.textWhite),
-        title: const Text(
-          'Ranking da Pelada',
-          style: TextStyle(color: AppColors.textWhite),
-        ),
-        centerTitle: true,
-        elevation: 0,
-        actions: [
-          if (!kIsWeb && !isLoading && leaderboard.isNotEmpty)
-            _isSharingScreenshot
-                ? const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 16),
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    ),
-                  )
-                : IconButton(
-                    icon: const Icon(
-                      Icons.share_rounded,
-                      color: AppColors.textWhite,
-                    ),
-                    tooltip: 'Compartilhar ranking',
-                    onPressed: _shareRanking,
-                  ),
-        ],
-      ),
-      body: Column(
-        children: [
-          // ── Linha / Goleiros / Melhor Time toggle ────────────
-          Container(
-            color: AppColors.headerBlue,
-            child: Row(
-              children: [
-                Expanded(
-                  child: InkWell(
-                    onTap: () => setState(() => _selectedTab = 0),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      decoration: BoxDecoration(
-                        border: Border(
-                          bottom: BorderSide(
-                            color: _selectedTab == 0
-                                ? AppColors.accentBlue
-                                : Colors.transparent,
-                            width: 2,
-                          ),
-                        ),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        'Linha',
-                        style: TextStyle(
-                          color: _selectedTab == 0
-                                ? AppColors.textWhite
-                                : Colors.white54,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: InkWell(
-                    onTap: () => setState(() => _selectedTab = 1),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      decoration: BoxDecoration(
-                        border: Border(
-                          bottom: BorderSide(
-                            color: _selectedTab == 1
-                                ? AppColors.accentBlue
-                                : Colors.transparent,
-                            width: 2,
-                          ),
-                        ),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        'Goleiros',
-                        style: TextStyle(
-                          color: _selectedTab == 1
-                                ? AppColors.textWhite
-                                : Colors.white54,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: InkWell(
-                    onTap: () => setState(() => _selectedTab = 2),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      decoration: BoxDecoration(
-                        border: Border(
-                          bottom: BorderSide(
-                            color: _selectedTab == 2
-                                ? AppColors.accentBlue
-                                : Colors.transparent,
-                            width: 2,
-                          ),
-                        ),
-                      ),
-                      alignment: Alignment.center,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.emoji_events,
-                            size: 15,
-                            color: _selectedTab == 2 ? Colors.amber : Colors.white54,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            'Melhor Time',
-                            style: TextStyle(
-                              color: _selectedTab == 2
-                                    ? AppColors.textWhite
-                                    : Colors.white54,
-                              fontWeight: FontWeight.bold,
+      backgroundColor: tokens.bg,
+      body: Container(
+        decoration: tokens.bgGradient != null
+            ? BoxDecoration(gradient: tokens.bgGradient)
+            : null,
+        child: SafeArea(
+          child: Column(
+            children: [
+              AppPageHeader(
+                title: 'Ranking da Pelada',
+                leading: Navigator.of(context).canPop()
+                    ? IconButton(
+                        icon: Icon(Icons.arrow_back, color: tokens.headerText),
+                        onPressed: () => Navigator.of(context).pop(),
+                      )
+                    : null,
+                actions: [
+                  if (!kIsWeb && !isLoading && leaderboard.isNotEmpty)
+                    _isSharingScreenshot
+                        ? Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: tokens.headerText,
+                              ),
                             ),
+                          )
+                        : IconButton(
+                            icon: Icon(
+                              Icons.share_rounded,
+                              color: tokens.headerText,
+                            ),
+                            tooltip: 'Compartilhar ranking',
+                            onPressed: _shareRanking,
                           ),
-                        ],
-                      ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                child: AppSegmentedTabs<int>(
+                  items: const [
+                    AppTabItem(value: 0, label: 'Linha'),
+                    AppTabItem(value: 1, label: 'Goleiros'),
+                    AppTabItem(
+                      value: 2,
+                      label: 'Melhor Time',
+                      icon: Icons.emoji_events,
                     ),
-                  ),
+                  ],
+                  selected: _selectedTab,
+                  onChanged: (v) => setState(() => _selectedTab = v),
                 ),
-              ],
-            ),
+              ),
+              if (_showingCachedData && !isLoading) _buildOfflineNotice(),
+              Expanded(
+                child: isLoading
+                    ? const AppLoadingState()
+                    : _errorMessage != null
+                        ? _buildErrorView()
+                        : _selectedTab == 0
+                            ? _buildFieldRankingView()
+                            : _selectedTab == 1
+                                ? _buildGkRankingView()
+                                : _buildBestTeamView(),
+              ),
+            ],
           ),
-          if (_showingCachedData && !isLoading) _buildOfflineNotice(),
-          Expanded(
-            child: isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _errorMessage != null
-                    ? _buildErrorView()
-                    : _selectedTab == 0
-                        ? _buildFieldRankingView()
-                        : _selectedTab == 1
-                            ? _buildGkRankingView()
-                            : _buildBestTeamView(),
-          ),
-        ],
+        ),
       ),
     );
   }
 
   Widget _buildOfflineNotice() {
+    final tokens = context.appTokens;
     return Container(
       width: double.infinity,
-      color: AppColors.headerBlue.withValues(alpha: 0.7),
+      color: tokens.surfaceAlt,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: const Row(
+      child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.cloud_off, color: Colors.white54, size: 14),
-          SizedBox(width: 6),
+          Icon(Icons.cloud_off, color: tokens.textMuted, size: 14),
+          const SizedBox(width: 6),
           Flexible(
             child: Text(
               'Sem conexão. Mostrando dados salvos.',
-              style: TextStyle(color: Colors.white60, fontSize: 12),
+              style: TextStyle(color: tokens.textMuted, fontSize: 12),
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -1901,88 +1846,48 @@ class _RankingScreenState extends State<RankingScreen> {
   }
 
   Widget _buildErrorView() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.cloud_off, color: Colors.white38, size: 40),
-            const SizedBox(height: 12),
-            Text(
-              _errorMessage!,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white54),
-            ),
-            const SizedBox(height: 16),
-            TextButton(
-              onPressed: _calculateRankings,
-              child: const Text(
-                'Tentar novamente',
-                style: TextStyle(color: AppColors.accentBlue),
-              ),
-            ),
-          ],
-        ),
-      ),
+    return AppErrorState(
+      message: _errorMessage!,
+      onRetry: _calculateRankings,
+      retryLabel: 'Tentar novamente',
     );
   }
 
   Widget _buildFieldRankingView() {
+    final tokens = context.appTokens;
     if (leaderboard.isEmpty) {
-      return const Center(
-        child: Text(
-          'Sem jogadores registrados.',
-          style: TextStyle(color: Colors.white54),
-        ),
+      return const AppEmptyState(
+        icon: Icons.leaderboard_outlined,
+        title: 'Sem jogadores registrados.',
       );
     }
     return Screenshot(
       controller: _screenshotController,
       child: Container(
-        color: AppColors.deepBlue,
+        color: tokens.bg,
         child: SingleChildScrollView(
           physics: const ClampingScrollPhysics(),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
-                color: AppColors.headerBlue.withValues(alpha: 0.6),
+              Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
-                  vertical: 10,
+                  vertical: 8,
                 ),
                 child: Row(
                   children: [
-                    const Text(
-                      'Ordenar por',
-                      style: TextStyle(color: Colors.white54, fontSize: 12),
-                    ),
-                    const SizedBox(width: 10),
                     Expanded(
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<String>(
-                          value: _sortColumn,
-                          dropdownColor: AppColors.headerBlue,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 13,
-                          ),
-                          icon: const Icon(
-                            Icons.arrow_drop_down,
-                            color: Colors.white54,
-                          ),
-                          isDense: true,
-                          items: _sortOptions
-                              .map(
-                                (opt) => DropdownMenuItem<String>(
-                                  value: opt['value'],
-                                  child: Text(opt['label']!),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: _onSortChanged,
-                        ),
+                      child: AppSortDropdown<String>(
+                        label: 'Ordenar por',
+                        value: _sortColumn,
+                        options: _sortOptions
+                            .map((opt) => AppSortOption<String>(
+                                  value: opt['value']!,
+                                  label: opt['label']!,
+                                ))
+                            .toList(),
+                        onChanged: _onSortChanged,
                       ),
                     ),
                     const SizedBox(width: 4),
@@ -1991,11 +1896,11 @@ class _RankingScreenState extends State<RankingScreen> {
                       child: InkWell(
                         onTap: _showFieldRatingInfoDialog,
                         borderRadius: BorderRadius.circular(20),
-                        child: const Padding(
-                          padding: EdgeInsets.all(6),
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
                           child: Icon(
                             Icons.info_outline_rounded,
-                            color: Colors.white38,
+                            color: tokens.textMuted,
                             size: 20,
                           ),
                         ),
@@ -2005,12 +1910,12 @@ class _RankingScreenState extends State<RankingScreen> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 24, 12, 0),
+                padding: const EdgeInsets.fromLTRB(12, 20, 12, 0),
                 child: _buildPodium(leaderboard.take(3).toList()),
               ),
               const SizedBox(height: 20),
-              const Divider(
-                color: Colors.white12,
+              Divider(
+                color: tokens.border,
                 height: 1,
                 indent: 12,
                 endIndent: 12,
@@ -2026,10 +1931,11 @@ class _RankingScreenState extends State<RankingScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white70,
-                      side: const BorderSide(color: Colors.white24),
+                      foregroundColor: tokens.accentText,
+                      side: BorderSide(color: tokens.border),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius:
+                            BorderRadius.circular(tokens.controlRadius),
                       ),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
@@ -2056,348 +1962,363 @@ class _RankingScreenState extends State<RankingScreen> {
   void _showFieldRatingInfoDialog() {
     showDialog(
       context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: Colors.transparent,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
-        child: Container(
-          decoration: BoxDecoration(
-            color: AppColors.deepBlue,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.white12),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Header
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                decoration: const BoxDecoration(
-                  color: AppColors.headerBlue,
-                  borderRadius: BorderRadius.only(
-                    topLeft: Radius.circular(20),
-                    topRight: Radius.circular(20),
+      builder: (ctx) {
+        final t = ctx.appTokens;
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
+          child: Container(
+            decoration: BoxDecoration(
+              color: t.surface,
+              borderRadius: BorderRadius.circular(t.cardRadius),
+              border: Border.all(color: t.border, width: t.borderWidth),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Header
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                  decoration: BoxDecoration(
+                    color: t.surfaceAlt,
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(t.cardRadius),
+                    ),
                   ),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: Colors.amber.withValues(alpha: 0.15),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.calculate_rounded, color: Colors.amber, size: 20),
-                    ),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Como a Nota é Calculada',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
-                            ),
-                          ),
-                          Text(
-                            'Fórmula do Jogador de Linha',
-                            style: TextStyle(color: Colors.white38, fontSize: 11),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      icon: const Icon(Icons.close, color: Colors.white38, size: 20),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
-                  ],
-                ),
-              ),
-              // Content
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  child: Row(
                     children: [
-                      _infoSection(
-                        '📊 Nota Base',
-                        'Toda partida começa com nota base de 6.5.',
-                        Colors.white70,
-                      ),
-                      const SizedBox(height: 14),
-                      _infoSection(
-                        '🏆 Resultado',
-                        'Vitória: +1.5\nEmpate: 0\nDerrota: −1.5',
-                        Colors.greenAccent,
-                      ),
-                      const SizedBox(height: 14),
-                      _infoSection(
-                        '⚽ Gols e Assistências',
-                        'Gol marcado: +0.9\nAssistência: +0.8\nGol Contra: −1.0\nHat-trick (3+ gols): +0.5 bônus\nPlaymaker (3+ assists): +0.5 bônus',
-                        AppColors.highlightGreen,
-                      ),
-                      const SizedBox(height: 14),
-                      _infoSection(
-                        '🛡️ Defesa',
-                        'Bônus se o time marcou pelo menos 1 gol: +0.3\nCada gol sofrido pelo time: −0.3\nBônus de Clean Sheet (vitória/empate): +0.5',
-                        Colors.blueAccent,
-                      ),
-                      const SizedBox(height: 14),
-                      _infoSection(
-                        '📊 Diferença de Gols',
-                        'Cada gol de diferença: +0.1 (vitória) ou −0.1 (derrota)',
-                        Colors.purpleAccent,
-                      ),
-                      const SizedBox(height: 14),
-                      _infoSection(
-                        '🟨 Disciplina',
-                        'Cartão Amarelo: −1.0\nCartão Vermelho: −2.0',
-                        Colors.orangeAccent,
-                      ),
-                      const SizedBox(height: 20),
                       Container(
-                        padding: const EdgeInsets.all(14),
+                        padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: AppColors.headerBlue,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.white10),
+                          color: t.warning.withValues(alpha: 0.15),
+                          shape: BoxShape.circle,
                         ),
+                        child: Icon(Icons.calculate_rounded,
+                            color: t.warning, size: 20),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              '💡 Exemplo',
+                            Text(
+                              'Como a Nota é Calculada',
                               style: TextStyle(
-                                color: Colors.amber,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13,
+                                color: t.textPrimary,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 15,
                               ),
                             ),
-                            const SizedBox(height: 8),
-                            const Text(
-                              'Jogador venceu, fez 1 gol, time marcou 2 e sofreu 1:',
-                              style: TextStyle(color: Colors.white70, fontSize: 12),
+                            Text(
+                              'Fórmula do Jogador de Linha',
+                              style:
+                                  TextStyle(color: t.textMuted, fontSize: 11),
                             ),
-                            const SizedBox(height: 4),
-                            _exampleRow('Base', '6.5'),
-                            _exampleRow('Vitória', '+1.5'),
-                            _exampleRow('1 Gol', '+0.9'),
-                            _exampleRow('Bônus Time Marcou', '+0.3'),
-                            _exampleRow('1 Gol Sofrido', '−0.3'),
-                            _exampleRow('Diferença (2−1=1)', '+0.1'),
-                            const Divider(color: Colors.white12, height: 16),
-                            _exampleRow('Nota Final', '9.0', highlight: true),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        '* A nota final é limitada entre 0.0 e 10.0.',
-                        style: TextStyle(color: Colors.white24, fontSize: 10),
+                      IconButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: Icon(Icons.close, color: t.textMuted, size: 20),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
                       ),
                     ],
                   ),
                 ),
-              ),
-            ],
+                // Content
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _infoSection(
+                          '📊 Nota Base',
+                          'Toda partida começa com nota base de 6.5.',
+                          t.textMuted,
+                        ),
+                        const SizedBox(height: 14),
+                        _infoSection(
+                          '🏆 Resultado',
+                          'Vitória: +1.5\nEmpate: 0\nDerrota: −1.5',
+                          t.success,
+                        ),
+                        const SizedBox(height: 14),
+                        _infoSection(
+                          '⚽ Gols e Assistências',
+                          'Gol marcado: +0.9\nAssistência: +0.8\nGol Contra: −1.0\nHat-trick (3+ gols): +0.5 bônus\nPlaymaker (3+ assists): +0.5 bônus',
+                          t.success,
+                        ),
+                        const SizedBox(height: 14),
+                        _infoSection(
+                          '🛡️ Defesa',
+                          'Bônus se o time marcou pelo menos 1 gol: +0.3\nCada gol sofrido pelo time: −0.3\nBônus de Clean Sheet (vitória/empate): +0.5',
+                          t.info,
+                        ),
+                        const SizedBox(height: 14),
+                        _infoSection(
+                          '📊 Diferença de Gols',
+                          'Cada gol de diferença: +0.1 (vitória) ou −0.1 (derrota)',
+                          t.accentText,
+                        ),
+                        const SizedBox(height: 14),
+                        _infoSection(
+                          '🟨 Disciplina',
+                          'Cartão Amarelo: −1.0\nCartão Vermelho: −2.0',
+                          t.warning,
+                        ),
+                        const SizedBox(height: 20),
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: t.surfaceAlt,
+                            borderRadius:
+                                BorderRadius.circular(t.controlRadius),
+                            border: Border.all(
+                                color: t.border, width: t.borderWidth),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '💡 Exemplo',
+                                style: TextStyle(
+                                  color: t.warning,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Jogador venceu, fez 1 gol, time marcou 2 e sofreu 1:',
+                                style: TextStyle(
+                                    color: t.textMuted, fontSize: 12),
+                              ),
+                              const SizedBox(height: 4),
+                              _exampleRow('Base', '6.5'),
+                              _exampleRow('Vitória', '+1.5'),
+                              _exampleRow('1 Gol', '+0.9'),
+                              _exampleRow('Bônus Time Marcou', '+0.3'),
+                              _exampleRow('1 Gol Sofrido', '−0.3'),
+                              _exampleRow('Diferença (2−1=1)', '+0.1'),
+                              Divider(color: t.border, height: 16),
+                              _exampleRow('Nota Final', '9.0', highlight: true),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '* A nota final é limitada entre 0.0 e 10.0.',
+                          style: TextStyle(color: t.textMuted, fontSize: 10),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
   void _showGkRatingInfoDialog() {
     showDialog(
       context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: Colors.transparent,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
-        child: Container(
-          decoration: BoxDecoration(
-            color: AppColors.deepBlue,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.white12),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Header
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                decoration: const BoxDecoration(
-                  color: AppColors.headerBlue,
-                  borderRadius: BorderRadius.only(
-                    topLeft: Radius.circular(20),
-                    topRight: Radius.circular(20),
+      builder: (ctx) {
+        final t = ctx.appTokens;
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
+          child: Container(
+            decoration: BoxDecoration(
+              color: t.surface,
+              borderRadius: BorderRadius.circular(t.cardRadius),
+              border: Border.all(color: t.border, width: t.borderWidth),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Header
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                  decoration: BoxDecoration(
+                    color: t.surfaceAlt,
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(t.cardRadius),
+                    ),
                   ),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: Colors.amber.withValues(alpha: 0.15),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.calculate_rounded, color: Colors.amber, size: 20),
-                    ),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Como a Nota é Calculada',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
-                            ),
-                          ),
-                          Text(
-                            'Fórmula do Goleiro',
-                            style: TextStyle(color: Colors.white38, fontSize: 11),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      icon: const Icon(Icons.close, color: Colors.white38, size: 20),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
-                  ],
-                ),
-              ),
-              // Content
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  child: Row(
                     children: [
-                      // Base
-                      _infoSection(
-                        '📊 Nota Base',
-                        'Toda partida começa com nota base de 6.5.',
-                        Colors.white70,
-                      ),
-                      const SizedBox(height: 14),
-                      // Result
-                      _infoSection(
-                        '🏆 Resultado',
-                        'Vitória: +1.5\nEmpate: 0\nDerrota: −1.5',
-                        Colors.greenAccent,
-                      ),
-                      const SizedBox(height: 14),
-                      // Clean Sheet
-                      _infoSection(
-                        '🧤 Clean Sheet (Sem Tomar Gol)',
-                        'Ganhou ou empatou sem tomar gol: +1.5\n(Bônus maior que o de jogadores de linha)',
-                        Colors.cyanAccent,
-                      ),
-                      const SizedBox(height: 14),
-                      // Gols Sofridos
-                      _infoSection(
-                        '🥅 Gols Sofridos',
-                        'Cada gol sofrido: −0.5\n(Penalidade maior que jogadores de linha: −0.3)',
-                        Colors.redAccent,
-                      ),
-                      const SizedBox(height: 14),
-                      // Gols / Assists
-                      _infoSection(
-                        '⚽ Gols e Assistências',
-                        'Gol marcado: +0.9\nAssistência: +0.8',
-                        AppColors.highlightGreen,
-                      ),
-                      const SizedBox(height: 14),
-                      // Disciplina
-                      _infoSection(
-                        '🟨 Disciplina',
-                        'Cartão Amarelo: −1.0\nCartão Vermelho: −2.0',
-                        Colors.orangeAccent,
-                      ),
-                      const SizedBox(height: 20),
-                      // Example
                       Container(
-                        padding: const EdgeInsets.all(14),
+                        padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: AppColors.headerBlue,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.white10),
+                          color: t.warning.withValues(alpha: 0.15),
+                          shape: BoxShape.circle,
                         ),
+                        child: Icon(Icons.calculate_rounded,
+                            color: t.warning, size: 20),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              '💡 Exemplo',
+                            Text(
+                              'Como a Nota é Calculada',
                               style: TextStyle(
-                                color: Colors.amber,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13,
+                                color: t.textPrimary,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 15,
                               ),
                             ),
-                            const SizedBox(height: 8),
-                            const Text(
-                              'Goleiro ganhou, tomou 1 gol:',
-                              style: TextStyle(color: Colors.white70, fontSize: 12),
+                            Text(
+                              'Fórmula do Goleiro',
+                              style:
+                                  TextStyle(color: t.textMuted, fontSize: 11),
                             ),
-                            const SizedBox(height: 4),
-                            _exampleRow('Base', '6.5'),
-                            _exampleRow('Vitória', '+1.5'),
-                            _exampleRow('1 Gol Sofrido', '−0.5'),
-                            const Divider(color: Colors.white12, height: 16),
-                            _exampleRow('Nota Final', '7.5', highlight: true),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: Colors.cyanAccent.withValues(alpha: 0.06),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.cyanAccent.withValues(alpha: 0.2)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              '🌟 Clean Sheet (sem tomar gol, vitória):',
-                              style: TextStyle(color: Colors.white70, fontSize: 12),
-                            ),
-                            const SizedBox(height: 4),
-                            _exampleRow('Base', '6.5'),
-                            _exampleRow('Vitória', '+1.5'),
-                            _exampleRow('Clean Sheet', '+1.5'),
-                            const Divider(color: Colors.white12, height: 16),
-                            _exampleRow('Nota Final', '9.5', highlight: true),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        '* A nota final é limitada entre 0.0 e 10.0.',
-                        style: TextStyle(color: Colors.white24, fontSize: 10),
+                      IconButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: Icon(Icons.close, color: t.textMuted, size: 20),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
                       ),
                     ],
                   ),
                 ),
-              ),
-            ],
+                // Content
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _infoSection(
+                          '📊 Nota Base',
+                          'Toda partida começa com nota base de 6.5.',
+                          t.textMuted,
+                        ),
+                        const SizedBox(height: 14),
+                        _infoSection(
+                          '🏆 Resultado',
+                          'Vitória: +1.5\nEmpate: 0\nDerrota: −1.5',
+                          t.success,
+                        ),
+                        const SizedBox(height: 14),
+                        _infoSection(
+                          '🧤 Clean Sheet (Sem Tomar Gol)',
+                          'Ganhou ou empatou sem tomar gol: +1.5\n(Bônus maior que o de jogadores de linha)',
+                          t.info,
+                        ),
+                        const SizedBox(height: 14),
+                        _infoSection(
+                          '🥅 Gols Sofridos',
+                          'Cada gol sofrido: −0.5\n(Penalidade maior que jogadores de linha: −0.3)',
+                          t.error,
+                        ),
+                        const SizedBox(height: 14),
+                        _infoSection(
+                          '⚽ Gols e Assistências',
+                          'Gol marcado: +0.9\nAssistência: +0.8',
+                          t.success,
+                        ),
+                        const SizedBox(height: 14),
+                        _infoSection(
+                          '🟨 Disciplina',
+                          'Cartão Amarelo: −1.0\nCartão Vermelho: −2.0',
+                          t.warning,
+                        ),
+                        const SizedBox(height: 20),
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: t.surfaceAlt,
+                            borderRadius:
+                                BorderRadius.circular(t.controlRadius),
+                            border: Border.all(
+                                color: t.border, width: t.borderWidth),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '💡 Exemplo',
+                                style: TextStyle(
+                                  color: t.warning,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Goleiro ganhou, tomou 1 gol:',
+                                style: TextStyle(
+                                    color: t.textMuted, fontSize: 12),
+                              ),
+                              const SizedBox(height: 4),
+                              _exampleRow('Base', '6.5'),
+                              _exampleRow('Vitória', '+1.5'),
+                              _exampleRow('1 Gol Sofrido', '−0.5'),
+                              Divider(color: t.border, height: 16),
+                              _exampleRow('Nota Final', '7.5', highlight: true),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: t.accentSoft,
+                            borderRadius:
+                                BorderRadius.circular(t.controlRadius),
+                            border: Border.all(
+                                color: t.accent.withValues(alpha: 0.4)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '🌟 Clean Sheet (sem tomar gol, vitória):',
+                                style: TextStyle(
+                                    color: t.textPrimary, fontSize: 12),
+                              ),
+                              const SizedBox(height: 4),
+                              _exampleRow('Base', '6.5'),
+                              _exampleRow('Vitória', '+1.5'),
+                              _exampleRow('Clean Sheet', '+1.5'),
+                              Divider(color: t.border, height: 16),
+                              _exampleRow('Nota Final', '9.5', highlight: true),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '* A nota final é limitada entre 0.0 e 10.0.',
+                          style: TextStyle(color: t.textMuted, fontSize: 10),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
   Widget _infoSection(String title, String body, Color color) {
+    final tokens = context.appTokens;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -2418,14 +2339,15 @@ class _RankingScreenState extends State<RankingScreen> {
                 title,
                 style: TextStyle(
                   color: color,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w700,
                   fontSize: 12,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 body,
-                style: const TextStyle(color: Colors.white60, fontSize: 12, height: 1.4),
+                style: TextStyle(
+                    color: tokens.textMuted, fontSize: 12, height: 1.4),
               ),
             ],
           ),
@@ -2435,6 +2357,7 @@ class _RankingScreenState extends State<RankingScreen> {
   }
 
   Widget _exampleRow(String label, String value, {bool highlight = false}) {
+    final tokens = context.appTokens;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
@@ -2443,17 +2366,17 @@ class _RankingScreenState extends State<RankingScreen> {
           Text(
             label,
             style: TextStyle(
-              color: highlight ? Colors.white : Colors.white54,
+              color: highlight ? tokens.textPrimary : tokens.textMuted,
               fontSize: 12,
-              fontWeight: highlight ? FontWeight.bold : FontWeight.normal,
+              fontWeight: highlight ? FontWeight.w700 : FontWeight.normal,
             ),
           ),
           Text(
             value,
             style: TextStyle(
-              color: highlight ? Colors.amber : Colors.white70,
+              color: highlight ? tokens.warning : tokens.textPrimary,
               fontSize: 12,
-              fontWeight: highlight ? FontWeight.bold : FontWeight.normal,
+              fontWeight: highlight ? FontWeight.w700 : FontWeight.normal,
             ),
           ),
         ],
@@ -2463,12 +2386,11 @@ class _RankingScreenState extends State<RankingScreen> {
 
 
   Widget _buildGkRankingView() {
+    final tokens = context.appTokens;
     if (gkLeaderboard.isEmpty) {
-      return const Center(
-        child: Text(
-          'Sem goleiros registrados.',
-          style: TextStyle(color: Colors.white54),
-        ),
+      return const AppEmptyState(
+        icon: Icons.sports_handball_outlined,
+        title: 'Sem goleiros registrados.',
       );
     }
 
@@ -2477,49 +2399,30 @@ class _RankingScreenState extends State<RankingScreen> {
     return Screenshot(
       controller: _screenshotController,
       child: Container(
-        color: AppColors.deepBlue,
+        color: tokens.bg,
         child: SingleChildScrollView(
           physics: const ClampingScrollPhysics(),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
-                color: AppColors.headerBlue.withValues(alpha: 0.6),
+              Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
-                  vertical: 10,
+                  vertical: 8,
                 ),
                 child: Row(
                   children: [
-                    const Text(
-                      'Ordenar por',
-                      style: TextStyle(color: Colors.white54, fontSize: 12),
-                    ),
-                    const SizedBox(width: 10),
                     Expanded(
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<String>(
-                          value: _gkSortColumn,
-                          dropdownColor: AppColors.headerBlue,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 13,
-                          ),
-                          icon: const Icon(
-                            Icons.arrow_drop_down,
-                            color: Colors.white54,
-                          ),
-                          isDense: true,
-                          items: _gkSortOptions
-                              .map(
-                                (opt) => DropdownMenuItem<String>(
-                                  value: opt['value'],
-                                  child: Text(opt['label']!),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: _onGkSortChanged,
-                        ),
+                      child: AppSortDropdown<String>(
+                        label: 'Ordenar por',
+                        value: _gkSortColumn,
+                        options: _gkSortOptions
+                            .map((opt) => AppSortOption<String>(
+                                  value: opt['value']!,
+                                  label: opt['label']!,
+                                ))
+                            .toList(),
+                        onChanged: _onGkSortChanged,
                       ),
                     ),
                     const SizedBox(width: 4),
@@ -2528,11 +2431,11 @@ class _RankingScreenState extends State<RankingScreen> {
                       child: InkWell(
                         onTap: _showGkRatingInfoDialog,
                         borderRadius: BorderRadius.circular(20),
-                        child: const Padding(
-                          padding: EdgeInsets.all(6),
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
                           child: Icon(
                             Icons.info_outline_rounded,
-                            color: Colors.white38,
+                            color: tokens.textMuted,
                             size: 20,
                           ),
                         ),
@@ -2542,12 +2445,12 @@ class _RankingScreenState extends State<RankingScreen> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 24, 12, 0),
+                padding: const EdgeInsets.fromLTRB(12, 20, 12, 0),
                 child: _buildGkPodium(gkLeaderboard.take(3).toList()),
               ),
               const SizedBox(height: 20),
-              const Divider(
-                color: Colors.white12,
+              Divider(
+                color: tokens.border,
                 height: 1,
                 indent: 12,
                 endIndent: 12,
@@ -2560,10 +2463,11 @@ class _RankingScreenState extends State<RankingScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white70,
-                      side: const BorderSide(color: Colors.white24),
+                      foregroundColor: tokens.accentText,
+                      side: BorderSide(color: tokens.border),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius:
+                            BorderRadius.circular(tokens.controlRadius),
                       ),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
@@ -2588,28 +2492,13 @@ class _RankingScreenState extends State<RankingScreen> {
   }
 
   Widget _buildBestTeamView() {
+    final tokens = context.appTokens;
     if (_bestTeam == null || _bestTeam!.matches == 0) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('🏆', style: TextStyle(fontSize: 40)),
-              SizedBox(height: 12),
-              Text(
-                'Nenhum time completou partidas suficientes',
-                style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-              SizedBox(height: 6),
-              Text(
-                'As estatísticas do melhor time serão exibidas assim que as partidas forem concluídas.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white54, fontSize: 13),
-              ),
-            ],
-          ),
-        ),
+      return const AppEmptyState(
+        icon: Icons.emoji_events_outlined,
+        title: 'Nenhum time completou partidas suficientes',
+        subtitle:
+            'As estatísticas do melhor time serão exibidas assim que as partidas forem concluídas.',
       );
     }
 
@@ -2621,20 +2510,10 @@ class _RankingScreenState extends State<RankingScreen> {
       padding: const EdgeInsets.all(16),
       children: [
         // Card Principal
-        Container(
+        AppCard(
           padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: AppColors.headerBlue,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.amber.withValues(alpha: 0.6), width: 1.5),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.amber.withValues(alpha: 0.15),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
+          borderColor: tokens.warning.withValues(alpha: 0.7),
+          borderWidth: tokens.borderWidth,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -2643,27 +2522,31 @@ class _RankingScreenState extends State<RankingScreen> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: Colors.amber.withValues(alpha: 0.2),
+                      color: tokens.warning.withValues(alpha: 0.16),
                       shape: BoxShape.circle,
                     ),
                     child: const Text('🏆', style: TextStyle(fontSize: 26)),
                   ),
                   const SizedBox(width: 14),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           'Melhor Time da Pelada',
                           style: TextStyle(
-                            color: Colors.amber,
+                            fontFamily: tokens.bodyFontFamily,
+                            color: tokens.warning,
                             fontSize: 18,
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         Text(
                           'A formação de linha mais vitoriosa do dia',
-                          style: TextStyle(color: Colors.white70, fontSize: 12),
+                          style: TextStyle(
+                            color: tokens.textMuted,
+                            fontSize: 12,
+                          ),
                         ),
                       ],
                     ),
@@ -2671,16 +2554,16 @@ class _RankingScreenState extends State<RankingScreen> {
                 ],
               ),
               const SizedBox(height: 16),
-              const Divider(color: Colors.white10),
+              Divider(color: tokens.border),
               const SizedBox(height: 12),
 
               // Lista de Jogadores do Time Campeão
-              const Text(
+              Text(
                 'ESCALAÇÃO CAMPEÃ',
                 style: TextStyle(
-                  color: Colors.white60,
+                  color: tokens.textMuted,
                   fontSize: 11,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w700,
                   letterSpacing: 1.1,
                 ),
               ),
@@ -2702,8 +2585,9 @@ class _RankingScreenState extends State<RankingScreen> {
                     child: _buildMetricMiniCard(
                       label: 'Vitórias',
                       value: '${team.wins}',
-                      sub: 'em ${team.matches} jogos (${team.winRate.toStringAsFixed(0)}%)',
-                      color: AppColors.highlightGreen,
+                      sub:
+                          'em ${team.matches} jogos (${team.winRate.toStringAsFixed(0)}%)',
+                      color: tokens.success,
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -2712,7 +2596,7 @@ class _RankingScreenState extends State<RankingScreen> {
                       label: 'Gols Pró',
                       value: '${team.goalsFor}',
                       sub: '${team.goalsForAvg.toStringAsFixed(1)} por partida',
-                      color: AppColors.accentBlue,
+                      color: tokens.accentText,
                     ),
                   ),
                 ],
@@ -2725,7 +2609,7 @@ class _RankingScreenState extends State<RankingScreen> {
                       label: 'Saldo de Gols',
                       value: '${team.goalDiff >= 0 ? '+' : ''}${team.goalDiff}',
                       sub: '${team.goalsAgainst} sofridos',
-                      color: team.goalDiff >= 0 ? AppColors.highlightGreen : Colors.redAccent,
+                      color: team.goalDiff >= 0 ? tokens.success : tokens.error,
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -2734,7 +2618,7 @@ class _RankingScreenState extends State<RankingScreen> {
                       label: 'Clean Sheets',
                       value: '${team.cleanSheets}',
                       sub: 'jogos sem sofrer gol',
-                      color: Colors.amber,
+                      color: tokens.warning,
                     ),
                   ),
                 ],
@@ -2746,36 +2630,32 @@ class _RankingScreenState extends State<RankingScreen> {
         const SizedBox(height: 16),
 
         // Mini Campinho Tático
-        Container(
+        AppCard(
           padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: AppColors.headerBlue,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFF1E3A6E)),
-          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Row(
+                  Row(
                     children: [
-                      Icon(Icons.stadium, color: AppColors.highlightGreen, size: 18),
-                      SizedBox(width: 8),
+                      Icon(Icons.stadium, color: tokens.success, size: 18),
+                      const SizedBox(width: 8),
                       Text(
                         'Campinho Tático do Dia',
                         style: TextStyle(
-                          color: Colors.white,
+                          fontFamily: tokens.bodyFontFamily,
+                          color: tokens.textPrimary,
                           fontSize: 14,
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ],
                   ),
                   Text(
                     formationRowsLabel(formation),
-                    style: const TextStyle(color: Colors.white54, fontSize: 12),
+                    style: TextStyle(color: tokens.textMuted, fontSize: 12),
                   ),
                 ],
               ),
@@ -2783,8 +2663,8 @@ class _RankingScreenState extends State<RankingScreen> {
               Container(
                 height: 180,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF184E28),
-                  borderRadius: BorderRadius.circular(12),
+                  color: const Color(0xFF184E28), // gramado semântico fixo
+                  borderRadius: BorderRadius.circular(tokens.controlRadius),
                   border: Border.all(color: Colors.white24),
                 ),
                 child: Center(
@@ -2801,9 +2681,10 @@ class _RankingScreenState extends State<RankingScreen> {
                               width: 38,
                               height: 38,
                               decoration: BoxDecoration(
-                                color: AppColors.deepBlue,
+                                color: tokens.surface,
                                 shape: BoxShape.circle,
-                                border: Border.all(color: Colors.amber, width: 1.5),
+                                border: Border.all(
+                                    color: tokens.warning, width: 1.5),
                               ),
                               clipBehavior: Clip.antiAlias,
                               alignment: Alignment.center,
@@ -2814,7 +2695,8 @@ class _RankingScreenState extends State<RankingScreen> {
                               constraints: const BoxConstraints(maxWidth: 60),
                               child: Text(
                                 _playerNames[pid] ?? pid,
-                                style: const TextStyle(color: Colors.white, fontSize: 10),
+                                style: const TextStyle(
+                                    color: Colors.white, fontSize: 10),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 textAlign: TextAlign.center,
@@ -2862,24 +2744,26 @@ class _RankingScreenState extends State<RankingScreen> {
   }
 
   Widget _buildFallbackInitial(String initial) {
+    final tokens = context.appTokens;
     return Text(
       initial,
-      style: const TextStyle(
-        color: Colors.white,
-        fontWeight: FontWeight.bold,
+      style: TextStyle(
+        color: tokens.accentText,
+        fontWeight: FontWeight.w700,
         fontSize: 13,
       ),
     );
   }
 
   Widget _buildBestTeamPlayerChip(String pid, int goals) {
+    final tokens = context.appTokens;
     final name = _playerNames[pid] ?? pid;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: AppColors.deepBlue,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFF1E3A6E)),
+        color: tokens.surfaceAlt,
+        borderRadius: BorderRadius.circular(tokens.chipRadius),
+        border: Border.all(color: tokens.border, width: tokens.borderWidth),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -2888,9 +2772,9 @@ class _RankingScreenState extends State<RankingScreen> {
             width: 20,
             height: 20,
             decoration: BoxDecoration(
-              color: AppColors.surfaceSubtle,
+              color: tokens.accentSoft,
               shape: BoxShape.circle,
-              border: Border.all(color: Colors.amber, width: 1),
+              border: Border.all(color: tokens.warning, width: 1),
             ),
             clipBehavior: Clip.antiAlias,
             alignment: Alignment.center,
@@ -2899,9 +2783,9 @@ class _RankingScreenState extends State<RankingScreen> {
           const SizedBox(width: 6),
           Text(
             name,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
+            style: TextStyle(
+              color: tokens.textPrimary,
+              fontWeight: FontWeight.w700,
               fontSize: 12,
             ),
           ),
@@ -2910,14 +2794,14 @@ class _RankingScreenState extends State<RankingScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
               decoration: BoxDecoration(
-                color: Colors.amber.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(8),
+                color: tokens.warning.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(tokens.chipRadius),
               ),
               child: Text(
                 '⚽ $goals',
-                style: const TextStyle(
-                  color: Colors.amber,
-                  fontWeight: FontWeight.bold,
+                style: TextStyle(
+                  color: tokens.warning,
+                  fontWeight: FontWeight.w700,
                   fontSize: 10,
                 ),
               ),
@@ -2934,27 +2818,28 @@ class _RankingScreenState extends State<RankingScreen> {
     required String sub,
     required Color color,
   }) {
+    final tokens = context.appTokens;
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: AppColors.deepBlue,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFF1E3A6E)),
+        color: tokens.surfaceAlt,
+        borderRadius: BorderRadius.circular(tokens.controlRadius),
+        border: Border.all(color: tokens.border, width: tokens.borderWidth),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(color: Colors.white60, fontSize: 11)),
+          Text(label, style: TextStyle(color: tokens.textMuted, fontSize: 11)),
           const SizedBox(height: 2),
           Text(
             value,
-            style: TextStyle(
+            style: tokens.numberStyle(
               color: color,
               fontSize: 16,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w700,
             ),
           ),
-          Text(sub, style: const TextStyle(color: Colors.white38, fontSize: 10)),
+          Text(sub, style: TextStyle(color: tokens.textMuted, fontSize: 10)),
         ],
       ),
     );

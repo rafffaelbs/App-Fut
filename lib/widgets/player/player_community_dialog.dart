@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/app_services.dart';
-import '../../constants/app_colors.dart';
+import '../../theme/app_theme_tokens.dart';
 import '../../utils/attribute_labels.dart';
 import '../../utils/overall_calculator.dart';
 
@@ -66,37 +66,49 @@ Future<void> showEditCommunityAttributesModal({
     );
   }
 
-  InputDecoration deco(String label, {String? hint}) => InputDecoration(
+  InputDecoration deco(AppThemeTokens tokens, String label, {String? hint}) =>
+      InputDecoration(
         labelText: label,
         hintText: hint,
-        labelStyle: const TextStyle(color: Colors.white54, fontSize: 12),
-        hintStyle: const TextStyle(color: Colors.white24),
+        labelStyle: TextStyle(color: tokens.textMuted, fontSize: 12),
+        hintStyle: TextStyle(color: tokens.textMuted.withValues(alpha: 0.6)),
         filled: true,
-        fillColor: AppColors.deepBlue.withValues(alpha: 0.6),
+        fillColor: tokens.surfaceAlt,
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide.none,
+          borderRadius: BorderRadius.circular(tokens.controlRadius),
+          borderSide: BorderSide(
+            color: tokens.border,
+            width: tokens.borderWidth,
+          ),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(tokens.controlRadius),
+          borderSide: BorderSide(
+            color: tokens.border,
+            width: tokens.borderWidth,
+          ),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(
-            color: AppColors.accentBlue.withValues(alpha: 0.7),
-          ),
+          borderRadius: BorderRadius.circular(tokens.controlRadius),
+          borderSide: BorderSide(color: tokens.accent),
         ),
       );
 
+  final sheetTokens = context.appTokens;
   await showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.headerBlue,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    backgroundColor: sheetTokens.surface,
+    shape: RoundedRectangleBorder(
+      borderRadius:
+          BorderRadius.vertical(top: Radius.circular(sheetTokens.cardRadius)),
     ),
     builder: (ctx) {
       return StatefulBuilder(
         builder: (ctx, setModal) {
+          final tokens = ctx.appTokens;
           // Prévia ao vivo (sem salvar nada)
           String preview = '';
           final draft = readForm((_) {});
@@ -112,8 +124,9 @@ Future<void> showEditCommunityAttributesModal({
                 child: TextField(
                   controller: ctrls[k],
                   keyboardType: TextInputType.number,
-                  style: const TextStyle(color: Colors.white),
+                  style: TextStyle(color: tokens.textPrimary),
                   decoration: deco(
+                    tokens,
                     '${attributeLabel(k)} · ${kAttributeDescriptions[k]}',
                   ),
                   onChanged: (_) => setModal(() {}),
@@ -134,16 +147,17 @@ Future<void> showEditCommunityAttributesModal({
                 children: [
                   Text(
                     'Atributos da comunidade · $playerName',
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      fontFamily: tokens.bodyFontFamily,
+                      color: tokens.textPrimary,
                       fontSize: 17,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
+                  Text(
                     'Valores de 0 a 100. A Nota da Comunidade é a média dos 6 atributos.',
-                    style: TextStyle(color: Colors.white54, fontSize: 12),
+                    style: TextStyle(color: tokens.textMuted, fontSize: 12),
                   ),
                   const SizedBox(height: 14),
                   Row(children: [
@@ -168,8 +182,9 @@ Future<void> showEditCommunityAttributesModal({
                     controller: overrideCtrl,
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
-                    style: const TextStyle(color: Colors.white),
+                    style: TextStyle(color: tokens.textPrimary),
                     decoration: deco(
+                      tokens,
                       'Nota da Comunidade (override, opcional)',
                       hint: 'Se preenchida, substitui a média',
                     ),
@@ -179,8 +194,8 @@ Future<void> showEditCommunityAttributesModal({
                   if (preview.isNotEmpty)
                     Text(
                       preview,
-                      style: const TextStyle(
-                        color: AppColors.highlightGreen,
+                      style: TextStyle(
+                        color: tokens.success,
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                       ),
@@ -190,8 +205,8 @@ Future<void> showEditCommunityAttributesModal({
                       padding: const EdgeInsets.only(top: 6),
                       child: Text(
                         errorText!,
-                        style: const TextStyle(
-                          color: Colors.redAccent,
+                        style: TextStyle(
+                          color: tokens.error,
                           fontSize: 12,
                         ),
                       ),
@@ -209,17 +224,17 @@ Future<void> showEditCommunityAttributesModal({
                                 overrideCtrl.clear();
                                 setModal(() {});
                               },
-                        child: const Text(
+                        child: Text(
                           'Limpar',
-                          style: TextStyle(color: Colors.redAccent),
+                          style: TextStyle(color: tokens.error),
                         ),
                       ),
                       const Spacer(),
                       TextButton(
                         onPressed: saving ? null : () => Navigator.pop(ctx),
-                        child: const Text(
+                        child: Text(
                           'Cancelar',
-                          style: TextStyle(color: Colors.white54),
+                          style: TextStyle(color: tokens.textMuted),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -249,15 +264,20 @@ Future<void> showEditCommunityAttributesModal({
                                 }
                               },
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.accentBlue,
-                          foregroundColor: Colors.white,
+                          backgroundColor: tokens.accent,
+                          foregroundColor: tokens.onAccent,
+                          shape: RoundedRectangleBorder(
+                            borderRadius:
+                                BorderRadius.circular(tokens.controlRadius),
+                          ),
                         ),
                         child: saving
-                            ? const SizedBox(
+                            ? SizedBox(
                                 width: 16,
                                 height: 16,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
+                                  color: tokens.onAccent,
                                 ),
                               )
                             : const Text('Salvar'),
@@ -273,9 +293,6 @@ Future<void> showEditCommunityAttributesModal({
     },
   );
 
-  // O Future do sheet completa ao dar pop, mas os TextFields seguem na árvore
-  // durante a animação de saída: descartar já causa "controller used after
-  // being disposed". Espera a animação terminar.
   Future.delayed(const Duration(milliseconds: 500), () {
     for (final c in ctrls.values) {
       c.dispose();

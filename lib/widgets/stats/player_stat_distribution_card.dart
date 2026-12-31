@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../constants/app_colors.dart';
 import '../../models/player_stat_distribution.dart';
+import '../../theme/app_theme_tokens.dart';
+import '../shared/app_card.dart';
 
 /// Paleta vibrante para as fatias da barra de distribuição e indicadores de jogadores.
 const List<Color> statDistributionPalette = [
@@ -36,12 +37,9 @@ class PlayerStatDistributionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.deepBlue,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white12),
-      ),
+    final tokens = context.appTokens;
+    return AppCard(
+      padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -53,8 +51,8 @@ class PlayerStatDistributionCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(7),
                   decoration: BoxDecoration(
-                    color: data.iconColor.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(10),
+                    color: data.iconColor.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(tokens.controlRadius),
                   ),
                   child: Icon(data.icon, color: data.iconColor, size: 18),
                 ),
@@ -65,18 +63,20 @@ class PlayerStatDistributionCard extends StatelessWidget {
                     children: [
                       Text(
                         data.title,
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          fontFamily: tokens.bodyFontFamily,
+                          color: tokens.textPrimary,
                           fontSize: 14,
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w700,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                       Text(
                         data.totalReferenceLabel,
-                        style: const TextStyle(
-                          color: Colors.white54,
+                        style: TextStyle(
+                          fontFamily: tokens.bodyFontFamily,
+                          color: tokens.textMuted,
                           fontSize: 11,
                         ),
                       ),
@@ -90,15 +90,16 @@ class PlayerStatDistributionCard extends StatelessWidget {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white10,
-                      borderRadius: BorderRadius.circular(12),
+                      color: tokens.surfaceAlt,
+                      borderRadius: BorderRadius.circular(tokens.chipRadius),
                     ),
                     child: Text(
                       '${data.items.length} ${data.items.length == 1 ? 'jogador' : 'jogadores'}',
-                      style: const TextStyle(
-                        color: Colors.white70,
+                      style: TextStyle(
+                        fontFamily: tokens.bodyFontFamily,
+                        color: tokens.textMuted,
                         fontSize: 10,
-                        fontWeight: FontWeight.w500,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -124,7 +125,7 @@ class PlayerStatDistributionCard extends StatelessWidget {
                       if (data.unassignedCount > 0)
                         Expanded(
                           flex: data.unassignedCount,
-                          child: Container(color: Colors.white24),
+                          child: Container(color: tokens.border),
                         ),
                     ],
                   ),
@@ -136,12 +137,13 @@ class PlayerStatDistributionCard extends StatelessWidget {
 
           // Lista Top 3 ou estado vazio
           if (data.isEmpty)
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 4, 16, 16),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
               child: Text(
                 'Nenhum registro para esta estatística.',
                 style: TextStyle(
-                  color: Colors.white38,
+                  fontFamily: tokens.bodyFontFamily,
+                  color: tokens.textMuted,
                   fontSize: 12,
                   fontStyle: FontStyle.italic,
                 ),
@@ -165,10 +167,10 @@ class PlayerStatDistributionCard extends StatelessWidget {
 
           // Rodapé "Ver mais"
           if (!data.isEmpty) ...[
-            const Divider(color: Colors.white10, height: 1),
+            Divider(color: tokens.border, height: 1),
             InkWell(
-              borderRadius: const BorderRadius.vertical(
-                bottom: Radius.circular(16),
+              borderRadius: BorderRadius.vertical(
+                bottom: Radius.circular(tokens.cardRadius),
               ),
               onTap: () => showPlayerDistributionSheet(
                 context,
@@ -178,22 +180,23 @@ class PlayerStatDistributionCard extends StatelessWidget {
               child: Container(
                 height: 42,
                 alignment: Alignment.center,
-                child: const Row(
+                child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
                       'Ver mais',
                       style: TextStyle(
-                        color: AppColors.accentBlue,
+                        fontFamily: tokens.bodyFontFamily,
+                        color: tokens.accentText,
                         fontSize: 12,
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    SizedBox(width: 4),
+                    const SizedBox(width: 4),
                     Icon(
                       Icons.chevron_right,
                       size: 16,
-                      color: AppColors.accentBlue,
+                      color: tokens.accentText,
                     ),
                   ],
                 ),
@@ -211,13 +214,14 @@ class PlayerStatDistributionCard extends StatelessWidget {
     required PlayerStatDistributionItem item,
     required Color color,
   }) {
+    final tokens = context.appTokens;
     Color rankColor;
     if (rank == 1) {
-      rankColor = const Color(0xFFFFD700); // Ouro
+      rankColor = tokens.isDark ? const Color(0xFFFFD700) : const Color(0xFFA16207);
     } else if (rank == 2) {
-      rankColor = const Color(0xFFC0C0C0); // Prata
+      rankColor = tokens.isDark ? const Color(0xFFC0C0C0) : const Color(0xFF475569);
     } else {
-      rankColor = const Color(0xFFCD7F32); // Bronze
+      rankColor = tokens.isDark ? const Color(0xFFCD7F32) : const Color(0xFF9A3412);
     }
 
     return Padding(
@@ -233,7 +237,7 @@ class PlayerStatDistributionCard extends StatelessWidget {
               style: TextStyle(
                 color: rankColor,
                 fontSize: 11,
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
@@ -250,8 +254,9 @@ class PlayerStatDistributionCard extends StatelessWidget {
           Expanded(
             child: Text(
               item.name,
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                fontFamily: tokens.bodyFontFamily,
+                color: tokens.textPrimary,
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
               ),
@@ -264,8 +269,9 @@ class PlayerStatDistributionCard extends StatelessWidget {
           // Contagem e porcentagem
           Text(
             '${data.formatCount(item.count)} (${item.formattedPercentage})',
-            style: const TextStyle(
-              color: Colors.white70,
+            style: TextStyle(
+              fontFamily: tokens.bodyFontFamily,
+              color: tokens.textMuted,
               fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
@@ -295,24 +301,32 @@ Future<void> showPlayerDistributionSheet(
   if (isWide) {
     return showDialog<void>(
       context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: AppColors.headerBlue,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        insetPadding: const EdgeInsets.all(24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520, maxHeight: 680),
-          child: buildContent(null),
-        ),
-      ),
+      builder: (ctx) {
+        final tokens = ctx.appTokens;
+        return Dialog(
+          backgroundColor: tokens.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(tokens.cardRadius),
+            side: BorderSide(color: tokens.border, width: tokens.borderWidth),
+          ),
+          insetPadding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520, maxHeight: 680),
+            child: buildContent(null),
+          ),
+        );
+      },
     );
   }
 
+  final tokens = context.appTokens;
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.headerBlue,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    backgroundColor: tokens.surface,
+    shape: RoundedRectangleBorder(
+      borderRadius:
+          BorderRadius.vertical(top: Radius.circular(tokens.cardRadius)),
     ),
     builder: (ctx) => DraggableScrollableSheet(
       expand: false,
@@ -346,6 +360,7 @@ class _PlayerDistributionSheetContentState
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     final query = _searchQuery.trim().toLowerCase();
     final allItems = widget.data.items;
 
@@ -363,7 +378,7 @@ class _PlayerDistributionSheetContentState
           width: 38,
           height: 4,
           decoration: BoxDecoration(
-            color: Colors.white24,
+            color: tokens.border,
             borderRadius: BorderRadius.circular(2),
           ),
         ),
@@ -377,8 +392,8 @@ class _PlayerDistributionSheetContentState
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: widget.data.iconColor.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(12),
+                  color: widget.data.iconColor.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(tokens.controlRadius),
                 ),
                 child: Icon(
                   widget.data.icon,
@@ -393,16 +408,18 @@ class _PlayerDistributionSheetContentState
                   children: [
                     Text(
                       widget.data.title,
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        fontFamily: tokens.bodyFontFamily,
+                        color: tokens.textPrimary,
                         fontSize: 18,
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     Text(
                       widget.data.subtitle,
-                      style: const TextStyle(
-                        color: Colors.white70,
+                      style: TextStyle(
+                        fontFamily: tokens.bodyFontFamily,
+                        color: tokens.textMuted,
                         fontSize: 12,
                       ),
                     ),
@@ -410,7 +427,7 @@ class _PlayerDistributionSheetContentState
                 ),
               ),
               IconButton(
-                icon: const Icon(Icons.close, color: Colors.white54),
+                icon: Icon(Icons.close, color: tokens.textMuted),
                 onPressed: () => Navigator.pop(context),
               ),
             ],
@@ -424,24 +441,28 @@ class _PlayerDistributionSheetContentState
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.06),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: Colors.white12),
+              color: tokens.surfaceAlt,
+              borderRadius: BorderRadius.circular(tokens.controlRadius),
+              border: Border.all(
+                color: tokens.border,
+                width: tokens.borderWidth,
+              ),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
+                Icon(
                   Icons.info_outline,
-                  color: AppColors.accentBlue,
+                  color: tokens.accentText,
                   size: 16,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     widget.data.calculationExplanation,
-                    style: const TextStyle(
-                      color: Colors.white70,
+                    style: TextStyle(
+                      fontFamily: tokens.bodyFontFamily,
+                      color: tokens.textMuted,
                       fontSize: 11,
                       height: 1.35,
                     ),
@@ -460,29 +481,34 @@ class _PlayerDistributionSheetContentState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Row(
+              Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
                     'Distribuição',
                     style: TextStyle(
-                      color: Colors.white,
+                      fontFamily: tokens.bodyFontFamily,
+                      color: tokens.textPrimary,
                       fontSize: 13,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   Text(
                     'Toque na fatia para detalhes',
-                    style: TextStyle(color: Colors.white38, fontSize: 10),
+                    style: TextStyle(
+                      fontFamily: tokens.bodyFontFamily,
+                      color: tokens.textMuted,
+                      fontSize: 10,
+                    ),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
               ClipRRect(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(tokens.controlRadius),
                 child: Container(
                   height: 26,
-                  color: Colors.black26,
+                  color: tokens.surfaceAlt,
                   child: Row(
                     children: [
                       for (var i = 0; i < allItems.length; i++)
@@ -498,7 +524,7 @@ class _PlayerDistributionSheetContentState
                                   ? Text(
                                       allItems[i].formattedPercentage,
                                       style: const TextStyle(
-                                        color: Colors.black87,
+                                        color: Color(0xFF0F172A),
                                         fontSize: 10,
                                         fontWeight: FontWeight.bold,
                                       ),
@@ -514,12 +540,12 @@ class _PlayerDistributionSheetContentState
                             message:
                                 '${widget.data.unassignedLabel ?? "Outros"}: ${widget.data.formatCount(widget.data.unassignedCount)}',
                             child: Container(
-                              color: Colors.white24,
+                              color: tokens.border,
                               alignment: Alignment.center,
                               child: Text(
                                 widget.data.unassignedCount.toString(),
-                                style: const TextStyle(
-                                  color: Colors.white70,
+                                style: TextStyle(
+                                  color: tokens.textPrimary,
                                   fontSize: 10,
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -543,24 +569,38 @@ class _PlayerDistributionSheetContentState
               height: 38,
               child: TextField(
                 onChanged: (v) => setState(() => _searchQuery = v),
-                style: const TextStyle(color: Colors.white, fontSize: 13),
+                style: TextStyle(
+                  fontFamily: tokens.bodyFontFamily,
+                  color: tokens.textPrimary,
+                  fontSize: 13,
+                ),
                 decoration: InputDecoration(
                   hintText: 'Buscar jogador...',
-                  hintStyle: const TextStyle(
-                    color: Colors.white38,
+                  hintStyle: TextStyle(
+                    color: tokens.textMuted,
                     fontSize: 13,
                   ),
-                  prefixIcon: const Icon(
+                  prefixIcon: Icon(
                     Icons.search,
-                    color: Colors.white38,
+                    color: tokens.textMuted,
                     size: 18,
                   ),
                   filled: true,
-                  fillColor: Colors.black26,
+                  fillColor: tokens.surfaceAlt,
                   contentPadding: EdgeInsets.zero,
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide.none,
+                    borderRadius: BorderRadius.circular(tokens.controlRadius),
+                    borderSide: BorderSide(
+                      color: tokens.border,
+                      width: tokens.borderWidth,
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(tokens.controlRadius),
+                    borderSide: BorderSide(
+                      color: tokens.border,
+                      width: tokens.borderWidth,
+                    ),
                   ),
                 ),
               ),
@@ -569,34 +609,37 @@ class _PlayerDistributionSheetContentState
         else
           const SizedBox(height: 10),
 
-        const Divider(color: Colors.white10, height: 16),
+        Divider(color: tokens.border, height: 16),
 
         // Lista Completa Ordenada do Maior para o Menor
         Expanded(
           child: filtered.isEmpty
-              ? const Center(
+              ? Center(
                   child: Text(
                     'Nenhum jogador encontrado com essa busca.',
-                    style: TextStyle(color: Colors.white38, fontSize: 12),
+                    style: TextStyle(
+                      fontFamily: tokens.bodyFontFamily,
+                      color: tokens.textMuted,
+                      fontSize: 12,
+                    ),
                   ),
                 )
               : ListView.separated(
                   controller: widget.controller,
                   padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-                  itemCount:
-                      filtered.length +
+                  itemCount: filtered.length +
                       (widget.data.unassignedCount > 0 ? 1 : 0),
                   separatorBuilder: (_, _) =>
-                      const Divider(color: Colors.white10, height: 1),
+                      Divider(color: tokens.border, height: 1),
                   itemBuilder: (ctx, index) {
                     // Item não atribuído (ex: gols sem assistência) ao final da lista
                     if (index == filtered.length) {
                       final double unassignedPct =
                           widget.data.totalReference > 0
-                          ? (widget.data.unassignedCount /
-                                  widget.data.totalReference) *
-                              100
-                          : 0.0;
+                              ? (widget.data.unassignedCount /
+                                      widget.data.totalReference) *
+                                  100
+                              : 0.0;
                       final String formattedPct = unassignedPct % 1 == 0
                           ? '${unassignedPct.toInt()}%'
                           : '${unassignedPct.toStringAsFixed(1)}%';
@@ -608,14 +651,14 @@ class _PlayerDistributionSheetContentState
                             Container(
                               width: 24,
                               height: 24,
-                              decoration: const BoxDecoration(
-                                color: Colors.white12,
+                              decoration: BoxDecoration(
+                                color: tokens.surfaceAlt,
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(
+                              child: Icon(
                                 Icons.person_off,
                                 size: 14,
-                                color: Colors.white38,
+                                color: tokens.textMuted,
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -623,8 +666,9 @@ class _PlayerDistributionSheetContentState
                               child: Text(
                                 widget.data.unassignedLabel ??
                                     'Sem assistência / Gol individual',
-                                style: const TextStyle(
-                                  color: Colors.white54,
+                                style: TextStyle(
+                                  fontFamily: tokens.bodyFontFamily,
+                                  color: tokens.textMuted,
                                   fontSize: 13,
                                   fontStyle: FontStyle.italic,
                                 ),
@@ -632,8 +676,9 @@ class _PlayerDistributionSheetContentState
                             ),
                             Text(
                               '${widget.data.formatCount(widget.data.unassignedCount)} ($formattedPct)',
-                              style: const TextStyle(
-                                color: Colors.white38,
+                              style: TextStyle(
+                                fontFamily: tokens.bodyFontFamily,
+                                color: tokens.textMuted,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -654,7 +699,7 @@ class _PlayerDistributionSheetContentState
                               Navigator.pop(context);
                               widget.onTapPlayer!(item.playerId, item.name);
                             },
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(tokens.controlRadius),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                           vertical: 10,
@@ -670,14 +715,20 @@ class _PlayerDistributionSheetContentState
                                 '${realIndex + 1}º',
                                 style: TextStyle(
                                   color: realIndex == 0
-                                      ? const Color(0xFFFFD700)
+                                      ? (tokens.isDark
+                                          ? const Color(0xFFFFD700)
+                                          : const Color(0xFFA16207))
                                       : realIndex == 1
-                                      ? const Color(0xFFC0C0C0)
-                                      : realIndex == 2
-                                      ? const Color(0xFFCD7F32)
-                                      : Colors.white54,
+                                          ? (tokens.isDark
+                                              ? const Color(0xFFC0C0C0)
+                                              : const Color(0xFF475569))
+                                          : realIndex == 2
+                                              ? (tokens.isDark
+                                                  ? const Color(0xFFCD7F32)
+                                                  : const Color(0xFF9A3412))
+                                              : tokens.textMuted,
                                   fontSize: 12,
-                                  fontWeight: FontWeight.bold,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ),
@@ -697,8 +748,9 @@ class _PlayerDistributionSheetContentState
                             Expanded(
                               child: Text(
                                 item.name,
-                                style: const TextStyle(
-                                  color: Colors.white,
+                                style: TextStyle(
+                                  fontFamily: tokens.bodyFontFamily,
+                                  color: tokens.textPrimary,
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -712,24 +764,26 @@ class _PlayerDistributionSheetContentState
                                 vertical: 4,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.08),
-                                borderRadius: BorderRadius.circular(6),
+                                color: tokens.surfaceAlt,
+                                borderRadius:
+                                    BorderRadius.circular(tokens.chipRadius),
                               ),
                               child: Text(
                                 '${widget.data.formatCount(item.count)} (${item.formattedPercentage})',
-                                style: const TextStyle(
-                                  color: Colors.white,
+                                style: TextStyle(
+                                  fontFamily: tokens.bodyFontFamily,
+                                  color: tokens.textPrimary,
                                   fontSize: 12,
-                                  fontWeight: FontWeight.bold,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ),
 
                             if (widget.onTapPlayer != null) ...[
                               const SizedBox(width: 6),
-                              const Icon(
+                              Icon(
                                 Icons.chevron_right,
-                                color: Colors.white24,
+                                color: tokens.textMuted,
                                 size: 16,
                               ),
                             ],

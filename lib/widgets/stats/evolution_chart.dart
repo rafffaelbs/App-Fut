@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 
 import '../../constants/app_colors.dart';
 import '../../models/match_model.dart';
+import '../../theme/app_theme_tokens.dart';
 import '../../utils/stats_board_utils.dart';
+import '../shared/app_card.dart';
 import 'player_picker_sheet.dart';
 
 const _months = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -97,26 +99,31 @@ class _EvolutionChartCardState extends State<EvolutionChartCard> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     final p1 = _player(_firstId);
     final p2 = _player(_secondId);
-    return Container(
+    return AppCard(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.headerBlue,
-        border: Border.all(color: AppColors.borderSubtle),
-        borderRadius: BorderRadius.circular(12),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Evolução de Desempenho',
-            style: TextStyle(color: AppColors.textWhite, fontSize: 16, fontWeight: FontWeight.bold),
+            style: TextStyle(
+              fontFamily: tokens.bodyFontFamily,
+              color: tokens.textPrimary,
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+            ),
           ),
           const SizedBox(height: 2),
-          const Text(
+          Text(
             'Últimos 6 meses',
-            style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+            style: TextStyle(
+              fontFamily: tokens.bodyFontFamily,
+              color: tokens.textMuted,
+              fontSize: 12,
+            ),
           ),
           const SizedBox(height: 12),
           Wrap(
@@ -149,11 +156,17 @@ class _EvolutionChartCardState extends State<EvolutionChartCard> {
           ),
           const SizedBox(height: 12),
           if (!_hasGames || p1 == null)
-            const SizedBox(
+            SizedBox(
               height: 120,
               child: Center(
-                child: Text('Sem jogos nos últimos 6 meses',
-                    style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                child: Text(
+                  'Sem jogos nos últimos 6 meses',
+                  style: TextStyle(
+                    fontFamily: tokens.bodyFontFamily,
+                    color: tokens.textMuted,
+                    fontSize: 12,
+                  ),
+                ),
               ),
             )
           else
@@ -181,27 +194,42 @@ class _PlayerChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
+    final radius = BorderRadius.circular(tokens.chipRadius);
     return Material(
-      color: AppColors.surfaceSubtle,
-      borderRadius: BorderRadius.circular(20),
+      color: tokens.surfaceAlt,
+      borderRadius: radius,
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: radius,
         onTap: onTap,
-        child: ConstrainedBox(
+        child: Container(
           constraints: const BoxConstraints(minHeight: 40, maxWidth: 220),
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            border: Border.all(
+              color: tokens.border,
+              width: tokens.borderWidth,
+            ),
+          ),
           child: Padding(
             padding: EdgeInsets.only(left: 12, right: onClear == null ? 12 : 4),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 16, color: AppColors.textMuted),
+                Icon(icon, size: 16, color: tokens.textMuted),
                 const SizedBox(width: 6),
                 Flexible(
-                  child: Text(label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          color: AppColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w600)),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: tokens.bodyFontFamily,
+                      color: tokens.textPrimary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
                 if (onClear != null)
                   IconButton(
@@ -209,11 +237,11 @@ class _PlayerChip extends StatelessWidget {
                     visualDensity: VisualDensity.compact,
                     constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                     padding: EdgeInsets.zero,
-                    icon: const Icon(Icons.close, size: 16, color: AppColors.textMuted),
+                    icon: Icon(Icons.close, size: 16, color: tokens.textMuted),
                     onPressed: onClear,
                   )
                 else
-                  const Icon(Icons.expand_more, size: 18, color: AppColors.textMuted),
+                  Icon(Icons.expand_more, size: 18, color: tokens.textMuted),
               ],
             ),
           ),
@@ -230,7 +258,12 @@ class _Legend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const style = TextStyle(color: AppColors.textMuted, fontSize: 12);
+    final tokens = context.appTokens;
+    final style = TextStyle(
+      fontFamily: tokens.bodyFontFamily,
+      color: tokens.textMuted,
+      fontSize: 12,
+    );
     Widget dot(Color c) => Container(
           width: 10,
           height: 10,
@@ -250,19 +283,19 @@ class _Legend extends StatelessWidget {
         item(
           CustomPaint(
             size: const Size(18, 2),
-            painter: _DashPainter(AppColors.textMuted),
+            painter: _DashPainter(tokens.textMuted),
           ),
           'Média geral',
         ),
         if (secondName != null) ...[
-          item(dot(AppColors.textPrimary), '${firstName ?? ''} (cheia)'),
+          item(dot(tokens.textPrimary), '${firstName ?? ''} (cheia)'),
           item(
             Container(
               width: 10,
               height: 10,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(color: AppColors.textPrimary, width: 1.5),
+                border: Border.all(color: tokens.textPrimary, width: 1.5),
               ),
             ),
             '$secondName (pontilhada)',
@@ -300,6 +333,7 @@ class _Chart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     final avgGa = _mean(averages.map((a) => a.ga));
     final avgGoals = _mean(averages.map((a) => a.goals));
     final avgAssists = _mean(averages.map((a) => a.assists));
@@ -337,7 +371,7 @@ class _Chart extends StatelessWidget {
           drawVerticalLine: false,
           horizontalInterval: interval,
           getDrawingHorizontalLine: (_) =>
-              const FlLine(color: AppColors.borderSubtle, strokeWidth: 1),
+              FlLine(color: tokens.border, strokeWidth: 1),
         ),
         borderData: FlBorderData(show: false),
         titlesData: FlTitlesData(
@@ -351,8 +385,10 @@ class _Chart extends StatelessWidget {
               getTitlesWidget: (v, meta) => base
                   ? SideTitleWidget(
                       meta: meta,
-                      child: Text(_fmt(v),
-                          style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                      child: Text(
+                        _fmt(v),
+                        style: TextStyle(color: tokens.textMuted, fontSize: 12),
+                      ),
                     )
                   : const SizedBox.shrink(),
             ),
@@ -364,8 +400,10 @@ class _Chart extends StatelessWidget {
               getTitlesWidget: (v, meta) => base
                   ? SideTitleWidget(
                       meta: meta,
-                      child: Text(_months[buckets[v.toInt()].month.month - 1],
-                          style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                      child: Text(
+                        _months[buckets[v.toInt()].month.month - 1],
+                        style: TextStyle(color: tokens.textMuted, fontSize: 12),
+                      ),
                     )
                   : const SizedBox.shrink(),
             ),
@@ -389,7 +427,7 @@ class _Chart extends StatelessWidget {
         barTouchData: BarTouchData(
           enabled: base,
           touchTooltipData: BarTouchTooltipData(
-            getTooltipColor: (_) => AppColors.surfaceElevated,
+            getTooltipColor: (_) => tokens.surfaceAlt,
             getTooltipItem: (group, gi, rod, ri) {
               if (ri != 0) return null;
               final m = first[group.x];
@@ -399,7 +437,7 @@ class _Chart extends StatelessWidget {
               return BarTooltipItem(
                 '${_months[m.month.month - 1]}\n${line(second == null ? '' : 'Cheia:', m).trim()}'
                 '${s == null ? '' : '\n${line('Pontilhada:', s)}'}',
-                const TextStyle(color: AppColors.textPrimary, fontSize: 12),
+                TextStyle(color: tokens.textPrimary, fontSize: 12),
               );
             },
           ),

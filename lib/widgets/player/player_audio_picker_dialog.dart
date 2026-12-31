@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 
-import '../../constants/app_colors.dart';
+import '../../theme/app_theme_tokens.dart';
 import '../../utils/constants.dart';
 
 /// Modal para escolher a sequência de sons de gol do jogador.
@@ -26,10 +26,13 @@ void showGoalAudioPickerModal({
     isScrollControlled: true,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setModalState) {
+        final tokens = ctx.appTokens;
         return Container(
-          decoration: const BoxDecoration(
-            color: AppColors.headerBlue,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          decoration: BoxDecoration(
+            color: tokens.surface,
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(tokens.cardRadius),
+            ),
           ),
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
           child: Column(
@@ -42,23 +45,24 @@ void showGoalAudioPickerModal({
                   height: 4,
                   margin: const EdgeInsets.only(bottom: 16),
                   decoration: BoxDecoration(
-                    color: Colors.white24,
+                    color: tokens.border,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
               ),
-              const Text(
+              Text(
                 "Escolher Som de Gol",
                 style: TextStyle(
-                  color: Colors.white,
+                  fontFamily: tokens.bodyFontFamily,
+                  color: tokens.textPrimary,
                   fontSize: 16,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 "Toque nos sons na ordem desejada para criar um loop de gols (1º gol, 2º gol...).",
-                style: TextStyle(color: Colors.white54, fontSize: 12),
+                style: TextStyle(color: tokens.textMuted, fontSize: 12),
               ),
               if (selectedFiles.isNotEmpty) ...[
                 const SizedBox(height: 12),
@@ -66,18 +70,19 @@ void showGoalAudioPickerModal({
                   width: double.infinity,
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: AppColors.deepBlue.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(10),
-                    border:
-                        Border.all(color: Colors.amber.withValues(alpha: 0.3)),
+                    color: tokens.surfaceAlt,
+                    borderRadius: BorderRadius.circular(tokens.controlRadius),
+                    border: Border.all(
+                      color: tokens.warning.withValues(alpha: 0.4),
+                    ),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         "Sequência do Loop (${selectedFiles.length} ${selectedFiles.length == 1 ? 'som' : 'sons'}):",
-                        style: const TextStyle(
-                          color: Colors.amber,
+                        style: TextStyle(
+                          color: tokens.warning,
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
                         ),
@@ -95,23 +100,23 @@ void showGoalAudioPickerModal({
                               materialTapTargetSize:
                                   MaterialTapTargetSize.shrinkWrap,
                               backgroundColor:
-                                  Colors.amber.withValues(alpha: 0.2),
-                              side: const BorderSide(
-                                color: Colors.amber,
+                                  tokens.warning.withValues(alpha: 0.16),
+                              side: BorderSide(
+                                color: tokens.warning,
                                 width: 0.8,
                               ),
                               label: Text(
                                 "${i + 1}º ${getGoalAudioLabel(selectedFiles[i])}",
-                                style: const TextStyle(
-                                  color: Colors.white,
+                                style: TextStyle(
+                                  color: tokens.textPrimary,
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
-                              deleteIcon: const Icon(
+                              deleteIcon: Icon(
                                 Icons.close,
                                 size: 14,
-                                color: Colors.amber,
+                                color: tokens.warning,
                               ),
                               onDeleted: () {
                                 setModalState(() {
@@ -133,8 +138,8 @@ void showGoalAudioPickerModal({
                 child: ListView.separated(
                   shrinkWrap: true,
                   itemCount: availableGoalAudios.length,
-                  separatorBuilder: (_, __) =>
-                      const Divider(color: Colors.white10, height: 1),
+                  separatorBuilder: (_, _) =>
+                      Divider(color: tokens.border, height: 1),
                   itemBuilder: (c, idx) {
                     final item = availableGoalAudios[idx];
                     final file = item['file']!;
@@ -150,7 +155,7 @@ void showGoalAudioPickerModal({
                           isPlayingThis
                               ? Icons.stop_circle
                               : Icons.play_circle_fill,
-                          color: Colors.amber,
+                          color: tokens.accent,
                           size: 28,
                         ),
                         onPressed: () async {
@@ -174,15 +179,17 @@ void showGoalAudioPickerModal({
                       title: Text(
                         label,
                         style: TextStyle(
-                          color: isSelected ? Colors.amber : Colors.white,
+                          color: isSelected
+                              ? tokens.accentText
+                              : tokens.textPrimary,
                           fontWeight:
                               isSelected ? FontWeight.bold : FontWeight.normal,
                         ),
                       ),
                       subtitle: Text(
                         file,
-                        style: const TextStyle(
-                          color: Colors.white38,
+                        style: TextStyle(
+                          color: tokens.textMuted,
                           fontSize: 11,
                         ),
                       ),
@@ -192,22 +199,22 @@ void showGoalAudioPickerModal({
                                 width: 28,
                                 height: 28,
                                 alignment: Alignment.center,
-                                decoration: const BoxDecoration(
-                                  color: Colors.amber,
+                                decoration: BoxDecoration(
+                                  color: tokens.accent,
                                   shape: BoxShape.circle,
                                 ),
                                 child: Text(
                                   "${orderIndex + 1}º",
-                                  style: const TextStyle(
-                                    color: Colors.black,
+                                  style: TextStyle(
+                                    color: tokens.onAccent,
                                     fontSize: 12,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
                               )
-                            : const Icon(
+                            : Icon(
                                 Icons.add_circle,
-                                color: Colors.amber,
+                                color: tokens.accent,
                                 size: 28,
                               ),
                         tooltip: isSelected
@@ -242,10 +249,10 @@ void showGoalAudioPickerModal({
                 height: 44,
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.amber,
-                    foregroundColor: Colors.black,
+                    backgroundColor: tokens.accent,
+                    foregroundColor: tokens.onAccent,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(tokens.controlRadius),
                     ),
                   ),
                   icon: const Icon(Icons.check, size: 20),
@@ -270,7 +277,7 @@ void showGoalAudioPickerModal({
                   width: double.infinity,
                   child: TextButton.icon(
                     style: TextButton.styleFrom(
-                      foregroundColor: Colors.redAccent,
+                      foregroundColor: tokens.error,
                     ),
                     icon: const Icon(Icons.delete_outline, size: 18),
                     label: const Text("Redefinir para Padrão"),

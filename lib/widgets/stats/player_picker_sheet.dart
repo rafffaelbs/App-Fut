@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../constants/app_colors.dart';
+import '../../theme/app_theme_tokens.dart';
 import '../shared/ranking_player_bits.dart';
 
 /// Bottom sheet com busca e lista de jogadores (avatar + nome cosmético).
@@ -12,12 +12,14 @@ Future<String?> showPlayerPickerSheet(
   String? excludeId,
   String title = 'Selecione o jogador',
 }) {
+  final tokens = context.appTokens;
   return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.surfaceElevated,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+    backgroundColor: tokens.surface,
+    shape: RoundedRectangleBorder(
+      borderRadius:
+          BorderRadius.vertical(top: Radius.circular(tokens.cardRadius)),
     ),
     builder: (ctx) => _PlayerPickerBody(
       players: players.where((p) => p['id'] != excludeId).toList(),
@@ -40,9 +42,11 @@ class _PlayerPickerBodyState extends State<_PlayerPickerBody> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     final q = _query.trim().toLowerCase();
     final list = widget.players
-        .where((p) => q.isEmpty || (p['name'] ?? '').toString().toLowerCase().contains(q))
+        .where((p) =>
+            q.isEmpty || (p['name'] ?? '').toString().toLowerCase().contains(q))
         .toList();
     return DraggableScrollableSheet(
       expand: false,
@@ -58,7 +62,7 @@ class _PlayerPickerBodyState extends State<_PlayerPickerBody> {
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                color: AppColors.borderSubtle,
+                color: tokens.border,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -68,10 +72,11 @@ class _PlayerPickerBodyState extends State<_PlayerPickerBody> {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   widget.title,
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
+                  style: TextStyle(
+                    fontFamily: tokens.bodyFontFamily,
+                    color: tokens.textPrimary,
                     fontSize: 16,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -81,17 +86,31 @@ class _PlayerPickerBodyState extends State<_PlayerPickerBody> {
               child: TextField(
                 autofocus: false,
                 onChanged: (v) => setState(() => _query = v),
-                style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
+                style: TextStyle(
+                  fontFamily: tokens.bodyFontFamily,
+                  color: tokens.textPrimary,
+                  fontSize: 14,
+                ),
                 decoration: InputDecoration(
                   hintText: 'Buscar jogador',
-                  hintStyle: const TextStyle(color: AppColors.textMuted),
-                  prefixIcon: const Icon(Icons.search, color: AppColors.textMuted),
+                  hintStyle: TextStyle(color: tokens.textMuted),
+                  prefixIcon: Icon(Icons.search, color: tokens.textMuted),
                   filled: true,
-                  fillColor: AppColors.surfaceSubtle,
+                  fillColor: tokens.surfaceAlt,
                   contentPadding: EdgeInsets.zero,
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
+                    borderRadius: BorderRadius.circular(tokens.controlRadius),
+                    borderSide: BorderSide(
+                      color: tokens.border,
+                      width: tokens.borderWidth,
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(tokens.controlRadius),
+                    borderSide: BorderSide(
+                      color: tokens.border,
+                      width: tokens.borderWidth,
+                    ),
                   ),
                 ),
               ),
@@ -99,9 +118,15 @@ class _PlayerPickerBodyState extends State<_PlayerPickerBody> {
             const SizedBox(height: 8),
             Expanded(
               child: list.isEmpty
-                  ? const Center(
-                      child: Text('Nenhum jogador encontrado',
-                          style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                  ? Center(
+                      child: Text(
+                        'Nenhum jogador encontrado',
+                        style: TextStyle(
+                          fontFamily: tokens.bodyFontFamily,
+                          color: tokens.textMuted,
+                          fontSize: 12,
+                        ),
+                      ),
                     )
                   : ListView.builder(
                       controller: controller,

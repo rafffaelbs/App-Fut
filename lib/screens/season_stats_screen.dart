@@ -1,13 +1,18 @@
-import 'package:app_do_fut/constants/app_colors.dart';
 import 'package:app_do_fut/models/player_model.dart';
 import 'package:app_do_fut/models/match_model.dart';
 import 'package:app_do_fut/models/season_model.dart';
 import 'package:app_do_fut/app/app_services.dart';
 import 'package:app_do_fut/screens/player_detail.dart';
 import 'package:app_do_fut/services/group_bootstrap.dart';
-import 'package:app_do_fut/theme/app_theme.dart';
+import 'package:app_do_fut/theme/app_theme_tokens.dart';
 import 'package:app_do_fut/utils/rating_calculator.dart';
 import 'package:app_do_fut/services/avatar_style_manager.dart';
+import 'package:app_do_fut/widgets/shared/app_card.dart';
+import 'package:app_do_fut/widgets/shared/app_page_header.dart';
+import 'package:app_do_fut/widgets/shared/app_period_filter.dart';
+import 'package:app_do_fut/widgets/shared/app_segmented_tabs.dart';
+import 'package:app_do_fut/widgets/shared/app_sort_dropdown.dart';
+import 'package:app_do_fut/widgets/shared/app_state_views.dart';
 import 'package:app_do_fut/widgets/shared/ranking_player_bits.dart';
 import 'package:app_do_fut/widgets/shared/stars_badge.dart';
 import 'package:app_do_fut/widgets/stats/duos_donut.dart';
@@ -19,27 +24,14 @@ import 'package:app_do_fut/widgets/stats/team_stats_view.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-// ─────────────────────────────────────────────────────────────────────────
-// Paleta da tela de Estatísticas — alinhada ao AppColors (padrão do app).
-// Mantém os mesmos nomes (_Vs.xxx) usados no resto do arquivo para não
-// precisar tocar em cada um dos usos individualmente.
-// ─────────────────────────────────────────────────────────────────────────
-class _Vs {
-  static const bg = AppColors.deepBlue;
-  static const panel = AppColors.headerBlue;
-  static const header = AppColors.headerBlue;
-  static const border = Color(0xFF1E3A6E); // tom intermediário entre headerBlue e accentBlue
-  static const accent = AppColors.accentBlue;
-  static const accentLight = AppColors.highlightBlue;
-  static const textMuted = Colors.white54;
-  static const text = AppColors.textWhite;
-  static const textStrong = Colors.white70;
-  static const good = AppColors.highlightGreen;
-  static const warn = Color(0xFFFACC15);
-  static const bad = Color(0xFFF48771);
-  static const gold = Color(0xFFFFD700);
-  static const silver = Color(0xFFC0C0C0);
-  static const bronze = Color(0xFFCD7F32);
+Color _medalColor(AppThemeTokens tokens, int place) {
+  if (place == 1) {
+    return tokens.isDark ? const Color(0xFFFFD700) : const Color(0xFFA16207);
+  }
+  if (place == 2) {
+    return tokens.isDark ? const Color(0xFFC0C0C0) : const Color(0xFF475569);
+  }
+  return tokens.isDark ? const Color(0xFFCD7F32) : const Color(0xFF9A3412);
 }
 
 enum StatKey {
@@ -595,152 +587,122 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
   // PERIOD / SEASON FILTER
   // ─────────────────────────────────────────────────────────────────────────
   Widget _buildFilterBar() {
-    final standardOpts = [
-      {'id': 'last', 'label': 'Última Pelada'},
-      {'id': 'month', 'label': 'Mês'},
-      {'id': 'year', 'label': 'Ano'},
-      {'id': 'all', 'label': 'Todo o Histórico'},
-      {'id': 'custom', 'label': 'Personalizado'},
+    final tokens = context.appTokens;
+    final options = <AppPeriodOption<String>>[
+      const AppPeriodOption(value: 'last', label: 'Última Pelada'),
+      const AppPeriodOption(value: 'month', label: 'Mês'),
+      const AppPeriodOption(value: 'year', label: 'Ano'),
+      const AppPeriodOption(value: 'all', label: 'Todo o Histórico'),
+      const AppPeriodOption(value: 'custom', label: 'Personalizado'),
     ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Estatísticas dos Jogadores',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  SizedBox(height: 2),
-                  Text(
-                    'Classificação geral, pódios e histórico',
-                    style: TextStyle(color: _Vs.textMuted, fontSize: 11),
-                  ),
-                ],
+        if (_allSeasons.isNotEmpty) ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+            decoration: BoxDecoration(
+              color: tokens.surface,
+              borderRadius: BorderRadius.circular(tokens.controlRadius),
+              border: Border.all(
+                color: tokens.border,
+                width: tokens.borderWidth,
               ),
             ),
-            IconButton(
-              icon: const Icon(Icons.refresh, color: _Vs.accentLight),
-              tooltip: 'Recarregar',
-              onPressed: _loadData,
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: _Vs.bg,
-            border: Border.all(color: _Vs.border),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (_allSeasons.isNotEmpty) ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: _Vs.panel,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: _Vs.border),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      value: _allSeasons.any((s) => s.id == _selectedPeriodKey)
-                          ? _selectedPeriodKey
-                          : null,
-                      hint: const Text(
-                        'Temporadas',
-                        style: TextStyle(color: _Vs.accentLight, fontSize: 12, fontWeight: FontWeight.bold),
-                      ),
-                      dropdownColor: _Vs.panel,
-                      icon: const Icon(Icons.arrow_drop_down, color: _Vs.accentLight, size: 18),
-                      style: const TextStyle(color: _Vs.text, fontSize: 12),
-                      items: _allSeasons.map((s) {
-                        return DropdownMenuItem<String>(
-                          value: s.id,
-                          child: Text('Temporada: ${s.name}'),
-                        );
-                      }).toList(),
-                      onChanged: (val) {
-                        if (val != null) {
-                          setState(() => _selectedPeriodKey = val);
-                          _recomputeStats();
-                        }
-                      },
-                    ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                value: _allSeasons.any((s) => s.id == _selectedPeriodKey)
+                    ? _selectedPeriodKey
+                    : null,
+                hint: Text(
+                  'Temporadas',
+                  style: TextStyle(
+                    fontFamily: tokens.bodyFontFamily,
+                    color: tokens.accentText,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                Container(width: 1, height: 20, color: _Vs.border),
-              ],
-              ...standardOpts.map((o) {
-                final isSelected = _selectedPeriodKey == o['id'];
-                return GestureDetector(
-                  onTap: () async {
-                    if (o['id'] == 'custom') {
-                      await _pickCustomRange();
-                    }
-                    setState(() => _selectedPeriodKey = o['id']!);
+                dropdownColor: tokens.surface,
+                isDense: true,
+                icon: Icon(Icons.arrow_drop_down,
+                    color: tokens.accentText, size: 18),
+                style: TextStyle(
+                  fontFamily: tokens.bodyFontFamily,
+                  color: tokens.textPrimary,
+                  fontSize: 12,
+                ),
+                items: _allSeasons.map((s) {
+                  return DropdownMenuItem<String>(
+                    value: s.id,
+                    child: Text('Temporada: ${s.name}'),
+                  );
+                }).toList(),
+                onChanged: (val) {
+                  if (val != null) {
+                    setState(() => _selectedPeriodKey = val);
                     _recomputeStats();
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: isSelected ? _Vs.accent : Colors.transparent,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      o['label']!,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                        color: isSelected ? Colors.white : _Vs.textStrong,
-                      ),
-                    ),
-                  ),
-                );
-              }),
-            ],
+                  }
+                },
+              ),
+            ),
           ),
+          const SizedBox(height: 8),
+        ],
+        AppPeriodFilter<String>(
+          options: options,
+          selected: _selectedPeriodKey,
+          onChanged: (val) async {
+            if (val == 'custom') {
+              await _pickCustomRange();
+            }
+            setState(() => _selectedPeriodKey = val);
+            _recomputeStats();
+          },
         ),
         if (_selectedPeriodKey == 'custom') ...[
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: _Vs.bg,
-              border: Border.all(color: _Vs.border),
-              borderRadius: BorderRadius.circular(6),
+              color: tokens.surface,
+              border: Border.all(
+                color: tokens.border,
+                width: tokens.borderWidth,
+              ),
+              borderRadius: BorderRadius.circular(tokens.controlRadius),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('PERÍODO: ', style: TextStyle(color: _Vs.textMuted, fontSize: 10, fontWeight: FontWeight.bold)),
                 Text(
-                  _customFrom != null ? DateFormat('dd/MM/yyyy').format(_customFrom!) : 'Início',
-                  style: const TextStyle(color: _Vs.text, fontSize: 12),
+                  'PERÍODO: ',
+                  style: TextStyle(
+                    color: tokens.textMuted,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-                const Text(' até ', style: TextStyle(color: _Vs.textMuted, fontSize: 12)),
                 Text(
-                  _customTo != null ? DateFormat('dd/MM/yyyy').format(_customTo!) : 'Fim',
-                  style: const TextStyle(color: _Vs.text, fontSize: 12),
+                  _customFrom != null
+                      ? DateFormat('dd/MM/yyyy').format(_customFrom!)
+                      : 'Início',
+                  style: TextStyle(color: tokens.textPrimary, fontSize: 12),
+                ),
+                Text(' até ',
+                    style: TextStyle(color: tokens.textMuted, fontSize: 12)),
+                Text(
+                  _customTo != null
+                      ? DateFormat('dd/MM/yyyy').format(_customTo!)
+                      : 'Fim',
+                  style: TextStyle(color: tokens.textPrimary, fontSize: 12),
                 ),
                 const SizedBox(width: 8),
                 InkWell(
                   onTap: _pickCustomRange,
-                  child: const Icon(Icons.edit_calendar, size: 16, color: _Vs.accentLight),
+                  child: Icon(Icons.edit_calendar,
+                      size: 16, color: tokens.accentText),
                 ),
               ],
             ),
@@ -752,6 +714,7 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
 
   Future<void> _pickCustomRange() async {
     final now = DateTime.now();
+    final tokens = context.appTokens;
     final range = await showDateRangePicker(
       context: context,
       firstDate: DateTime(now.year - 5),
@@ -760,11 +723,13 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
           ? DateTimeRange(start: _customFrom!, end: _customTo!)
           : null,
       builder: (context, child) {
+        final base = tokens.isDark ? ThemeData.dark() : ThemeData.light();
         return Theme(
-          data: ThemeData.dark().copyWith(
-            colorScheme: const ColorScheme.dark(
-              primary: _Vs.accent,
-              surface: _Vs.panel,
+          data: base.copyWith(
+            colorScheme: base.colorScheme.copyWith(
+              primary: tokens.accent,
+              surface: tokens.surface,
+              onSurface: tokens.textPrimary,
             ),
           ),
           child: child!,
@@ -894,10 +859,20 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
   }
 
   Widget _buildGeneralRankingSection() {
+    final tokens = context.appTokens;
     final hasGk = stats.any((s) => s.gkGames > 0);
     final sorted = _getSortedStats(isGk: _showGkRanking);
     final top3 = sorted.take(3).toList();
-    final top4to8 = sorted.length > 3 ? sorted.sublist(3, sorted.length.clamp(3, 8)) : <PlayerStatsAgg>[];
+    final top4to8 = sorted.length > 3
+        ? sorted.sublist(3, sorted.length.clamp(3, 8))
+        : <PlayerStatsAgg>[];
+
+    final sortOpts = (_showGkRanking ? _gkSortOptions : _fieldSortOptions)
+        .map((opt) => AppSortOption<String>(
+              value: opt['value']!,
+              label: opt['label']!,
+            ))
+        .toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -905,117 +880,52 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
         // Cabeçalho da seção com título e alternador de goleiros
         Row(
           children: [
-            const Text(
-              '🏆',
-              style: TextStyle(fontSize: 22),
-            ),
+            const Text('🏆', style: TextStyle(fontSize: 22)),
             const SizedBox(width: 8),
-            const Expanded(
+            Expanded(
               child: Text(
                 'Classificação Geral',
                 style: TextStyle(
-                  color: Colors.white,
+                  fontFamily: tokens.bodyFontFamily,
+                  color: tokens.textPrimary,
                   fontSize: 18,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
             if (hasGk)
-              Container(
-                decoration: BoxDecoration(
-                  color: _Vs.panel,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: _Vs.border),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    InkWell(
-                      borderRadius: const BorderRadius.horizontal(left: Radius.circular(8)),
-                      onTap: () => setState(() => _showGkRanking = false),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        color: !_showGkRanking ? _Vs.accent : Colors.transparent,
-                        child: Text(
-                          'Linha',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: !_showGkRanking ? FontWeight.bold : FontWeight.normal,
-                            color: !_showGkRanking ? Colors.white : _Vs.textMuted,
-                          ),
-                        ),
-                      ),
-                    ),
-                    InkWell(
-                      borderRadius: const BorderRadius.horizontal(right: Radius.circular(8)),
-                      onTap: () => setState(() => _showGkRanking = true),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        color: _showGkRanking ? _Vs.accent : Colors.transparent,
-                        child: Text(
-                          'Goleiros',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: _showGkRanking ? FontWeight.bold : FontWeight.normal,
-                            color: _showGkRanking ? Colors.white : _Vs.textMuted,
-                          ),
-                        ),
-                      ),
-                    ),
+              SizedBox(
+                width: 170,
+                child: AppSegmentedTabs<bool>(
+                  items: const [
+                    AppTabItem(value: false, label: 'Linha'),
+                    AppTabItem(value: true, label: 'Goleiros'),
                   ],
+                  selected: _showGkRanking,
+                  onChanged: (v) => setState(() => _showGkRanking = v),
                 ),
               ),
           ],
         ),
         const SizedBox(height: 10),
 
-        // Filtro de ordenação
+        // Filtro de ordenação padronizado (SH2)
         Row(
           children: [
-            const Text(
-              'ORDENAR POR:',
-              style: TextStyle(
-                color: _Vs.textMuted,
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 0.5,
-              ),
-            ),
-            const SizedBox(width: 8),
             Expanded(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                decoration: BoxDecoration(
-                  color: _Vs.panel,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: _Vs.border),
-                ),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    value: _showGkRanking ? _gkRankSortKey : _rankSortKey,
-                    dropdownColor: _Vs.panel,
-                    isDense: true,
-                    style: const TextStyle(color: _Vs.text, fontSize: 12),
-                    icon: const Icon(Icons.arrow_drop_down, color: _Vs.accentLight, size: 20),
-                    items: (_showGkRanking ? _gkSortOptions : _fieldSortOptions).map((opt) {
-                      return DropdownMenuItem<String>(
-                        value: opt['value'],
-                        child: Text(opt['label']!),
-                      );
-                    }).toList(),
-                    onChanged: (val) {
-                      if (val != null) {
-                        setState(() {
-                          if (_showGkRanking) {
-                            _gkRankSortKey = val;
-                          } else {
-                            _rankSortKey = val;
-                          }
-                        });
-                      }
-                    },
-                  ),
-                ),
+              child: AppSortDropdown<String>(
+                label: 'ORDENAR POR:',
+                value: _showGkRanking ? _gkRankSortKey : _rankSortKey,
+                options: sortOpts,
+                onChanged: (val) {
+                  setState(() {
+                    if (_showGkRanking) {
+                      _gkRankSortKey = val;
+                    } else {
+                      _rankSortKey = val;
+                    }
+                  });
+                },
               ),
             ),
             const SizedBox(width: 8),
@@ -1029,19 +939,27 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
                   }
                 });
               },
+              borderRadius: BorderRadius.circular(tokens.controlRadius),
               child: Container(
-                padding: const EdgeInsets.all(8),
+                height: 36,
+                width: 36,
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: _Vs.panel,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: _Vs.border),
+                  color: tokens.surface,
+                  borderRadius: BorderRadius.circular(tokens.controlRadius),
+                  border: Border.all(
+                    color: tokens.border,
+                    width: tokens.borderWidth,
+                  ),
                 ),
                 child: Icon(
-                  (_showGkRanking ? _gkRankSortDescending : _rankSortDescending)
+                  (_showGkRanking
+                          ? _gkRankSortDescending
+                          : _rankSortDescending)
                       ? Icons.arrow_downward
                       : Icons.arrow_upward,
                   size: 16,
-                  color: _Vs.accentLight,
+                  color: tokens.accentText,
                 ),
               ),
             ),
@@ -1051,28 +969,18 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
 
         // Pódio Top 3
         if (sorted.isEmpty)
-          Container(
+          AppCard(
             padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: _Vs.panel,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: _Vs.border),
-            ),
-            child: const Center(
+            child: Center(
               child: Text(
                 'Nenhum dado encontrado para o período selecionado.',
-                style: TextStyle(color: _Vs.textMuted, fontSize: 13),
+                style: TextStyle(color: tokens.textMuted, fontSize: 13),
               ),
             ),
           )
         else ...[
-          Container(
+          AppCard(
             padding: const EdgeInsets.fromLTRB(8, 16, 8, 0),
-            decoration: BoxDecoration(
-              color: _Vs.panel,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: _Vs.border),
-            ),
             child: _buildGeneralPodium(top3, isGk: _showGkRanking),
           ),
 
@@ -1086,10 +994,12 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
           const SizedBox(height: 10),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
-              foregroundColor: _Vs.accentLight,
-              side: const BorderSide(color: _Vs.accentLight),
+              foregroundColor: tokens.accentText,
+              side: BorderSide(color: tokens.accent),
               padding: const EdgeInsets.symmetric(vertical: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(tokens.controlRadius),
+              ),
             ),
             onPressed: () => _showFullRankingModal(isGk: _showGkRanking),
             icon: const Icon(Icons.format_list_numbered, size: 18),
@@ -1104,13 +1014,20 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
   }
 
   Widget _buildGeneralPodium(List<PlayerStatsAgg> top, {bool isGk = false}) {
+    final tokens = context.appTokens;
     PlayerStatsAgg? at(int i) => top.length > i ? top[i] : null;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        Expanded(child: _generalPodiumSlot(at(1), 2, 72, _Vs.silver, isGk)),
-        Expanded(child: _generalPodiumSlot(at(0), 1, 104, _Vs.gold, isGk)),
-        Expanded(child: _generalPodiumSlot(at(2), 3, 52, _Vs.bronze, isGk)),
+        Expanded(
+            child: _generalPodiumSlot(
+                at(1), 2, 72, _medalColor(tokens, 2), isGk)),
+        Expanded(
+            child: _generalPodiumSlot(
+                at(0), 1, 104, _medalColor(tokens, 1), isGk)),
+        Expanded(
+            child: _generalPodiumSlot(
+                at(2), 3, 52, _medalColor(tokens, 3), isGk)),
       ],
     );
   }
@@ -1123,11 +1040,14 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
     bool isGk,
   ) {
     if (s == null) return const SizedBox.shrink();
+    final tokens = context.appTokens;
 
     final bool first = position == 1;
     final playerMap = _mapFor(s.player);
     final cosmetic = cosmeticOfMap(playerMap);
-    final nota = isGk ? (s.gkRating > 0 ? s.gkRating : s.overallRating) : s.overallRating;
+    final nota = isGk
+        ? (s.gkRating > 0 ? s.gkRating : s.overallRating)
+        : s.overallRating;
     final metric = _getPrimaryMetricValue(s, isGk);
     final metricLabel = _getPrimaryMetricLabel(isGk);
 
@@ -1157,15 +1077,22 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
               style: TextStyle(
                 fontSize: first ? 13 : 11,
                 fontWeight: FontWeight.bold,
+                color: tokens.textPrimary,
               ),
             ),
           ),
           const SizedBox(height: 6),
-          Text(metric, style: AppTheme.number(fontSize: first ? 20 : 18)),
+          Text(
+            metric,
+            style: tokens.numberStyle(
+              fontSize: first ? 20 : 18,
+              color: tokens.textPrimary,
+            ),
+          ),
           Text(
             metricLabel,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: _Vs.textMuted, fontSize: 10),
+            style: TextStyle(color: tokens.textMuted, fontSize: 10),
           ),
           if (!isGk) ...[
             const SizedBox(height: 4),
@@ -1175,7 +1102,7 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
             Text(
               '${s.gkCleanSheets} sem sofrer · ${s.gkGoalsConceded} sofridos',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: _Vs.textMuted, fontSize: 10),
+              style: TextStyle(color: tokens.textMuted, fontSize: 10),
             ),
           ],
           if (s.cards > 0 || s.hatTricks > 0) ...[
@@ -1185,11 +1112,17 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
               spacing: 4,
               children: [
                 if (s.yellowCards > 0)
-                  Text('🟨${s.yellowCards}', style: const TextStyle(fontSize: 10, color: _Vs.textMuted)),
+                  Text('🟨${s.yellowCards}',
+                      style: TextStyle(fontSize: 10, color: tokens.textMuted)),
                 if (s.redCards > 0)
-                  Text('🟥${s.redCards}', style: const TextStyle(fontSize: 10, color: _Vs.textMuted)),
+                  Text('🟥${s.redCards}',
+                      style: TextStyle(fontSize: 10, color: tokens.textMuted)),
                 if (s.hatTricks > 0)
-                  Text('🎩${s.hatTricks}', style: const TextStyle(fontSize: 10, color: _Vs.accentLight, fontWeight: FontWeight.bold)),
+                  Text('🎩${s.hatTricks}',
+                      style: TextStyle(
+                          fontSize: 10,
+                          color: tokens.accentText,
+                          fontWeight: FontWeight.bold)),
               ],
             ),
           ],
@@ -1202,7 +1135,7 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
               final one = n == 1;
               return '$n ${isGk ? (one ? 'jogo' : 'jogos') : (one ? 'partida' : 'partidas')}';
             }(),
-            style: const TextStyle(color: _Vs.textMuted, fontSize: 10),
+            style: TextStyle(color: tokens.textMuted, fontSize: 10),
           ),
           WdlText(
             wins: isGk ? s.gkWins : s.wins,
@@ -1217,14 +1150,22 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [medal.withValues(alpha: 0.22), medal.withValues(alpha: 0.0)],
+                colors: [
+                  medal.withValues(alpha: 0.22),
+                  medal.withValues(alpha: 0.0)
+                ],
               ),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(tokens.controlRadius),
+              ),
               border: Border(top: BorderSide(color: medal, width: 2)),
             ),
             alignment: Alignment.topCenter,
             padding: const EdgeInsets.only(top: 8),
-            child: Text('$positionº', style: AppTheme.number(fontSize: 20, color: medal)),
+            child: Text(
+              '$positionº',
+              style: tokens.numberStyle(fontSize: 20, color: medal),
+            ),
           ),
         ],
       ),
@@ -1233,6 +1174,7 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
 
   Widget _buildGeneralTop4To8(List<PlayerStatsAgg> items, {bool isGk = false}) {
     if (items.isEmpty) return const SizedBox.shrink();
+    final tokens = context.appTokens;
     return Column(
       children: List.generate(items.length, (i) {
         final s = items[i];
@@ -1240,119 +1182,125 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
         final int games = isGk ? s.gkGames : s.matches;
         final String metric = _getPrimaryMetricValue(s, isGk);
         final String metricLabel = _getPrimaryMetricLabel(isGk);
-        final double nota = isGk ? (s.gkRating > 0 ? s.gkRating : s.overallRating) : s.overallRating;
+        final double nota = isGk
+            ? (s.gkRating > 0 ? s.gkRating : s.overallRating)
+            : s.overallRating;
 
         return GestureDetector(
-          onTap: () => _openPlayer(s),
           onLongPress: () => showPlayerCardPeek(context, playerMap),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 64),
+          child: AppCard(
             margin: const EdgeInsets.symmetric(vertical: 4),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: _Vs.panel,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: _Vs.border),
-            ),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 28,
-                  child: Text(
-                    '${i + 4}º',
-                    style: AppTheme.number(fontSize: 14, color: _Vs.textMuted),
+            onTap: () => _openPlayer(s),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 28,
+                    child: Text(
+                      '${i + 4}º',
+                      style: tokens.numberStyle(
+                          fontSize: 14, color: tokens.textMuted),
+                    ),
                   ),
-                ),
-                RankAvatar(
-                  player: playerMap,
-                  size: 40,
-                  contextType: AvatarContext.stats,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      RankName(player: playerMap),
-                      const SizedBox(height: 3),
-                      Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          if (!isGk)
+                  RankAvatar(
+                    player: playerMap,
+                    size: 40,
+                    contextType: AvatarContext.stats,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        RankName(player: playerMap),
+                        const SizedBox(height: 3),
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            if (!isGk)
+                              Text(
+                                '⚽ ${s.goals} · 👟 ${s.assists} · ',
+                                style: TextStyle(
+                                  color: tokens.textMuted,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            if (isGk)
+                              Text(
+                                '${s.gkCleanSheets} sem sofrer · ${s.gkGoalsConceded} sofridos · ',
+                                style: TextStyle(
+                                  color: tokens.textMuted,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            if (s.yellowCards > 0)
+                              Text(
+                                '🟨 ${s.yellowCards} · ',
+                                style: TextStyle(
+                                  color: tokens.textMuted,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            if (s.redCards > 0)
+                              Text(
+                                '🟥 ${s.redCards} · ',
+                                style: TextStyle(
+                                  color: tokens.textMuted,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            if (s.hatTricks > 0)
+                              Text(
+                                '🎩 ${s.hatTricks} HT · ',
+                                style: TextStyle(
+                                  color: tokens.accentText,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                             Text(
-                              '⚽ ${s.goals} · 👟 ${s.assists} · ',
-                              style: const TextStyle(
-                                color: _Vs.textMuted,
+                              '$games ${games == 1 ? 'partida' : 'partidas'} · ',
+                              style: TextStyle(
+                                color: tokens.textMuted,
                                 fontSize: 11,
                               ),
                             ),
-                          if (isGk)
-                            Text(
-                              '${s.gkCleanSheets} sem sofrer · ${s.gkGoalsConceded} sofridos · ',
-                              style: const TextStyle(
-                                color: _Vs.textMuted,
-                                fontSize: 11,
-                              ),
-                            ),
-                          if (s.yellowCards > 0)
-                            Text(
-                              '🟨 ${s.yellowCards} · ',
-                              style: const TextStyle(
-                                color: _Vs.textMuted,
-                                fontSize: 11,
-                              ),
-                            ),
-                          if (s.redCards > 0)
-                            Text(
-                              '🟥 ${s.redCards} · ',
-                              style: const TextStyle(
-                                color: _Vs.textMuted,
-                                fontSize: 11,
-                              ),
-                            ),
-                          if (s.hatTricks > 0)
-                            Text(
-                              '🎩 ${s.hatTricks} HT · ',
-                              style: const TextStyle(
-                                color: _Vs.accentLight,
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          Text(
-                            '$games ${games == 1 ? 'partida' : 'partidas'} · ',
-                            style: const TextStyle(
-                              color: _Vs.textMuted,
+                            WdlText(
+                              wins: isGk ? s.gkWins : s.wins,
+                              draws: isGk ? 0 : s.draws,
+                              losses: isGk ? 0 : s.losses,
                               fontSize: 11,
                             ),
-                          ),
-                          WdlText(
-                            wins: isGk ? s.gkWins : s.wins,
-                            draws: isGk ? 0 : s.draws,
-                            losses: isGk ? 0 : s.losses,
-                            fontSize: 11,
-                          ),
-                        ],
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        metric,
+                        style: tokens.numberStyle(
+                          fontSize: 18,
+                          color: tokens.textPrimary,
+                        ),
+                      ),
+                      Text(
+                        metricLabel,
+                        style: TextStyle(color: tokens.textMuted, fontSize: 10),
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(width: 8),
-                Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(metric, style: AppTheme.number(fontSize: 18)),
-                    Text(
-                      metricLabel,
-                      style: const TextStyle(color: _Vs.textMuted, fontSize: 10),
-                    ),
-                  ],
-                ),
-                const SizedBox(width: 10),
-                RatingPill(rating: nota, fontSize: 12),
-              ],
+                  const SizedBox(width: 10),
+                  RatingPill(rating: nota, fontSize: 12),
+                ],
+              ),
             ),
           ),
         );
@@ -1422,13 +1370,10 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
     final sorted = List<PlayerStatsAgg>.from(filteredList)
       ..sort((a, b) => b.statValue(key).compareTo(a.statValue(key)));
 
-    return Container(
+    final tokens = context.appTokens;
+    return AppCard(
       margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-        color: _Vs.panel,
-        border: Border.all(color: _Vs.border),
-        borderRadius: BorderRadius.circular(8),
-      ),
+      padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1439,8 +1384,9 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    fontFamily: tokens.bodyFontFamily,
+                    color: tokens.textPrimary,
                     fontSize: 17,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1449,32 +1395,42 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
                   const SizedBox(height: 4),
                   Text(
                     subtitle,
-                    style: const TextStyle(color: _Vs.textMuted, fontSize: 11),
+                    style: TextStyle(color: tokens.textMuted, fontSize: 11),
                   ),
                 ],
               ],
             ),
           ),
-          const Divider(color: _Vs.border, height: 1),
+          Divider(color: tokens.border, height: 1),
           Padding(
             padding: const EdgeInsets.all(20),
             child: _buildPodium(sorted, key, label, isFloat),
           ),
-          const Divider(color: _Vs.border, height: 1),
+          Divider(color: tokens.border, height: 1),
           Material(
-            color: _Vs.bg,
+            color: tokens.surfaceAlt,
+            borderRadius: BorderRadius.vertical(
+              bottom: Radius.circular(tokens.cardRadius),
+            ),
             child: InkWell(
+              borderRadius: BorderRadius.vertical(
+                bottom: Radius.circular(tokens.cardRadius),
+              ),
               onTap: () => _showFullTable(initialSort: key, title: title),
-              child: const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.list, size: 16, color: _Vs.textStrong),
-                    SizedBox(width: 8),
+                    Icon(Icons.list, size: 16, color: tokens.accentText),
+                    const SizedBox(width: 8),
                     Text(
                       'Ver todos',
-                      style: TextStyle(color: _Vs.textStrong, fontSize: 13),
+                      style: TextStyle(
+                        color: tokens.accentText,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ],
                 ),
@@ -1487,12 +1443,15 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
   }
 
   Widget _buildPodium(List<PlayerStatsAgg> sorted, StatKey key, String label, bool isFloat) {
+    final tokens = context.appTokens;
     if (sorted.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.symmetric(vertical: 24),
-          child: Text('Sem dados suficientes',
-              style: TextStyle(color: _Vs.textMuted, fontSize: 13)),
+          padding: const EdgeInsets.symmetric(vertical: 24),
+          child: Text(
+            'Sem dados suficientes',
+            style: TextStyle(color: tokens.textMuted, fontSize: 13),
+          ),
         ),
       );
     }
@@ -1505,7 +1464,11 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
     ];
     const places = [2, 1, 3];
     const heights = [70.0, 96.0, 56.0];
-    const colors = [_Vs.silver, _Vs.gold, _Vs.bronze];
+    final colors = [
+      _medalColor(tokens, 2),
+      _medalColor(tokens, 1),
+      _medalColor(tokens, 3),
+    ];
     const avatarSizes = [56.0, 76.0, 56.0];
 
     return IntrinsicHeight(
@@ -1552,17 +1515,20 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
                       player: _mapFor(s.player),
                       showStars: false,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 12),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: tokens.textPrimary,
+                      ),
                     ),
                   ),
                   Text(
                     label,
-                    style: const TextStyle(color: _Vs.textMuted, fontSize: 10),
+                    style: TextStyle(color: tokens.textMuted, fontSize: 10),
                   ),
                   Text(
                     isFloat ? s.statValue(key).toStringAsFixed(2) : s.statValue(key).toStringAsFixed(0),
-                    style: const TextStyle(
-                      color: _Vs.good,
+                    style: TextStyle(
+                      color: tokens.success,
                       fontWeight: FontWeight.bold,
                       fontSize: 13,
                     ),
@@ -1572,10 +1538,13 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
                     width: double.infinity,
                     height: heights[idx],
                     decoration: BoxDecoration(
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(4),
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(tokens.controlRadius),
                       ),
-                      border: Border.all(color: _Vs.border),
+                      border: Border.all(
+                        color: tokens.border,
+                        width: tokens.borderWidth,
+                      ),
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
@@ -1586,7 +1555,7 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
                       '$place\u00ba',
-                      style: TextStyle(
+                      style: tokens.numberStyle(
                         color: color,
                         fontWeight: FontWeight.bold,
                         fontSize: 20,
@@ -1643,7 +1612,7 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
         StatRow(
           player: _mapFor(s.player),
           primary: s.formLast10.toStringAsFixed(2),
-          primaryColor: AppColors.ratingPill(s.formLast10),
+          primaryColor: AppThemeTokens.ratingPillColor(s.formLast10),
           secondary: '${s.matches} partidas',
           tieValue: double.parse(s.formLast10.toStringAsFixed(2)),
         ),
@@ -1651,6 +1620,7 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
   }
 
   List<StatRow> _winRateRows() {
+    final tokens = context.appTokens;
     final l = stats.where((s) => s.matches >= 10).toList()
       ..sort((a, b) => b.winRate.compareTo(a.winRate));
     return [
@@ -1658,7 +1628,7 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
         StatRow(
           player: _mapFor(s.player),
           primary: '${s.winRate.toStringAsFixed(1)}%',
-          primaryColor: AppColors.success,
+          primaryColor: tokens.success,
           secondary: '${s.wins}V em ${s.matches}',
           tieValue: double.parse(s.winRate.toStringAsFixed(1)),
         ),
@@ -1781,87 +1751,22 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
   }
 
   Widget _buildViewTypeToggle() {
-    return Container(
-      decoration: BoxDecoration(
-        color: _Vs.panel,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _Vs.border),
-      ),
-      padding: const EdgeInsets.all(4),
-      child: Row(
-        children: [
-          Expanded(
-            child: InkWell(
-              onTap: () => setState(() => _statsTab = 0),
-              borderRadius: BorderRadius.circular(8),
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  color: _statsTab == 0 ? _Vs.accent : Colors.transparent,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                alignment: Alignment.center,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.person,
-                      size: 18,
-                      color: _statsTab == 0 ? Colors.white : _Vs.textMuted,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Individual',
-                      style: TextStyle(
-                        color: _statsTab == 0 ? Colors.white : _Vs.textMuted,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Expanded(
-            child: InkWell(
-              onTap: () => setState(() => _statsTab = 1),
-              borderRadius: BorderRadius.circular(8),
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  color: _statsTab == 1 ? _Vs.accent : Colors.transparent,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                alignment: Alignment.center,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.groups_rounded,
-                      size: 18,
-                      color: _statsTab == 1 ? Colors.white : _Vs.textMuted,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Times & Parcerias',
-                      style: TextStyle(
-                        color: _statsTab == 1 ? Colors.white : _Vs.textMuted,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+    return AppSegmentedTabs<int>(
+      items: const [
+        AppTabItem(value: 0, label: 'Individual', icon: Icons.person),
+        AppTabItem(
+          value: 1,
+          label: 'Times & Parcerias',
+          icon: Icons.groups_rounded,
+        ),
+      ],
+      selected: _statsTab,
+      onChanged: (v) => setState(() => _statsTab = v),
     );
   }
 
   Widget _buildComicTrophiesSection() {
+    final tokens = context.appTokens;
     // 1. Inimigo do Gol (mais partidas com 0 gols)
     final zeroGoalPlayers = stats.where((s) => s.matches > 0 && s.goals == 0).toList()
       ..sort((a, b) => b.matches.compareTo(a.matches));
@@ -1877,30 +1782,30 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
       ..sort((a, b) => (b.yellowCards + b.redCards).compareTo(a.yellowCards + a.redCards));
     final acougueiro = cardPlayers.isNotEmpty ? cardPlayers.first : null;
 
-    return Container(
+    return AppCard(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: _Vs.panel,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _Vs.border),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Text('🎭', style: TextStyle(fontSize: 20)),
-              SizedBox(width: 8),
+              const Text('🎭', style: TextStyle(fontSize: 20)),
+              const SizedBox(width: 8),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     'Troféus da Resenha',
-                    style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      fontFamily: tokens.bodyFontFamily,
+                      color: tokens.textPrimary,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   Text(
                     'Estatísticas descontraídas pós-jogo',
-                    style: TextStyle(color: _Vs.textMuted, fontSize: 11),
+                    style: TextStyle(color: tokens.textMuted, fontSize: 11),
                   ),
                 ],
               ),
@@ -1913,25 +1818,25 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
             description: inimigo != null
                 ? '${inimigo.player.name} (${inimigo.matches} ${inimigo.matches == 1 ? 'partida' : 'partidas'} na seca)'
                 : 'Nenhum jogador na seca! Todo mundo marcou 🎉',
-            color: Colors.orangeAccent,
+            color: tokens.isDark ? const Color(0xFFFB923C) : const Color(0xFFC2410C),
           ),
-          const Divider(color: Colors.white10, height: 16),
+          Divider(color: tokens.border, height: 16),
           _buildComicTile(
             emoji: '🤡',
             title: 'Pé Torto / Traidor',
             description: peTorto != null
                 ? '${peTorto.player.name} (${peTorto.ownGoals} ${peTorto.ownGoals == 1 ? 'gol contra' : 'gols contra'})'
                 : 'Ninguém marcou contra! Pontaria calibrada 🎯',
-            color: Colors.redAccent,
+            color: tokens.error,
           ),
-          const Divider(color: Colors.white10, height: 16),
+          Divider(color: tokens.border, height: 16),
           _buildComicTile(
             emoji: '🥩',
             title: 'Açougueiro / Xerife',
             description: acougueiro != null
                 ? '${acougueiro.player.name} (${acougueiro.cards} ${acougueiro.cards == 1 ? 'cartão' : 'cartões'})'
                 : 'Pelada da paz! Nenhum cartão tomado 🕊️',
-            color: Colors.amber,
+            color: tokens.warning,
           ),
         ],
       ),
@@ -1944,6 +1849,7 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
     required String description,
     required Color color,
   }) {
+    final tokens = context.appTokens;
     return Row(
       children: [
         Container(
@@ -1951,7 +1857,7 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
           height: 36,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.15),
+            color: color.withValues(alpha: 0.14),
             shape: BoxShape.circle,
             border: Border.all(color: color.withValues(alpha: 0.5), width: 1),
           ),
@@ -1969,7 +1875,12 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
               const SizedBox(height: 2),
               Text(
                 description,
-                style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500),
+                style: TextStyle(
+                  fontFamily: tokens.bodyFontFamily,
+                  color: tokens.textPrimary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ],
           ),
@@ -1980,184 +1891,224 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     if (isLoading) {
-      return const Center(child: CircularProgressIndicator(color: _Vs.accent));
+      return Scaffold(
+        backgroundColor: tokens.bg,
+        body: const AppLoadingState(),
+      );
     }
 
     final hasGkData = stats.any((s) => s.gkGames > 0);
 
     return Scaffold(
-      backgroundColor: _Vs.bg,
-      body: RefreshIndicator(
-        color: _Vs.accent,
-        backgroundColor: _Vs.panel,
-        onRefresh: _loadData,
-        child: ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          children: [
-            _buildFilterBar(),
-            const SizedBox(height: 12),
-            _buildViewTypeToggle(),
-            const SizedBox(height: 16),
-
-            if (_statsTab == 1) ...[
-              TeamStatsView(
-                players: _allPlayers,
-                matches: _filteredPartidas,
-                playerMaps: _playerMaps,
-              ),
-            ] else ...[
-              // 1. Rankings (General Ranking com Pódio Top 3, Top 4-8 e Ver Todos)
-              _buildGeneralRankingSection(),
-              const SizedBox(height: 24),
-
-              // Divisor: Desempenho Geral & Quadros
-              const Divider(color: _Vs.border),
-              const SizedBox(height: 12),
-              const Row(
-                children: [
-                  Icon(Icons.insights, color: _Vs.accentLight, size: 20),
-                  SizedBox(width: 8),
-                  Text(
-                    'Desempenho Geral & Quadros',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
+      backgroundColor: tokens.bg,
+      body: Container(
+        decoration: tokens.bgGradient != null
+            ? BoxDecoration(gradient: tokens.bgGradient)
+            : null,
+        child: SafeArea(
+          child: Column(
+            children: [
+              AppPageHeader(
+                title: 'Estatísticas dos Jogadores',
+                subtitle: 'Classificação geral, pódios e histórico',
+                actions: [
+                  IconButton(
+                    icon: Icon(Icons.refresh, color: tokens.headerText),
+                    tooltip: 'Recarregar',
+                    onPressed: _loadData,
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
+              Expanded(
+                child: RefreshIndicator(
+                  color: tokens.accent,
+                  backgroundColor: tokens.surface,
+                  onRefresh: _loadData,
+                  child: ListView(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 12),
+                    children: [
+                      _buildFilterBar(),
+                      const SizedBox(height: 12),
+                      _buildViewTypeToggle(),
+                      const SizedBox(height: 16),
 
-              // Evolução de Desempenho (6 meses fixos, ignora o filtro de período)
-              EvolutionChartCard(
-                players: _playerMapList,
-                matches: _allMatches,
-                now: _now,
-              ),
-              const SizedBox(height: 16),
+                      if (_statsTab == 1) ...[
+                        TeamStatsView(
+                          players: _allPlayers,
+                          matches: _filteredPartidas,
+                          playerMaps: _playerMaps,
+                        ),
+                      ] else ...[
+                        // 1. Rankings (General Ranking com Pódio Top 3, Top 4-8 e Ver Todos)
+                        _buildGeneralRankingSection(),
+                        const SizedBox(height: 24),
 
-              // Quadros: Gols Contra, Nota Média, Taxa de Vitórias, Duplas
-              _buildBoards(),
-              const SizedBox(height: 24),
+                        // Divisor: Desempenho Geral & Quadros
+                        Divider(color: tokens.border),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Icon(Icons.insights,
+                                color: tokens.accentText, size: 20),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Desempenho Geral & Quadros',
+                              style: TextStyle(
+                                fontFamily: tokens.bodyFontFamily,
+                                color: tokens.textPrimary,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
 
-              // Divisor: Troféus da Resenha
-              const Divider(color: _Vs.border),
-              const SizedBox(height: 12),
-              _buildComicTrophiesSection(),
-              const SizedBox(height: 24),
+                        // Evolução de Desempenho (6 meses fixos, ignora o filtro de período)
+                        EvolutionChartCard(
+                          players: _playerMapList,
+                          matches: _allMatches,
+                          now: _now,
+                        ),
+                        const SizedBox(height: 16),
 
-              // Divisor: Pódios por Categoria
-              const Divider(color: _Vs.border),
-              const SizedBox(height: 12),
-              const Row(
-                children: [
-                  Icon(Icons.military_tech, color: _Vs.accentLight, size: 20),
-                  SizedBox(width: 8),
-                  Text(
-                    'Pódios por Categoria',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
+                        // Quadros: Gols Contra, Nota Média, Taxa de Vitórias, Duplas
+                        _buildBoards(),
+                        const SizedBox(height: 24),
+
+                        // Divisor: Troféus da Resenha
+                        Divider(color: tokens.border),
+                        const SizedBox(height: 12),
+                        _buildComicTrophiesSection(),
+                        const SizedBox(height: 24),
+
+                        // Divisor: Pódios por Categoria
+                        Divider(color: tokens.border),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Icon(Icons.military_tech,
+                                color: tokens.accentText, size: 20),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Pódios por Categoria',
+                              style: TextStyle(
+                                fontFamily: tokens.bodyFontFamily,
+                                color: tokens.textPrimary,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+
+                        // Pódios Principais
+                        _buildPodiumSection(
+                          title: 'Gols + Assistências',
+                          key: StatKey.ga,
+                          label: 'G+A',
+                        ),
+                        _buildPodiumSection(
+                          title: 'Artilharia',
+                          key: StatKey.goals,
+                          label: 'Gols',
+                        ),
+                        _buildPodiumSection(
+                          title: 'Assistências',
+                          key: StatKey.assists,
+                          label: 'Assist.',
+                        ),
+                        _buildPodiumSection(
+                          title: 'Mais Partidas Jogadas',
+                          key: StatKey.matches,
+                          label: 'Partidas',
+                        ),
+                        _buildPodiumSection(
+                          title: 'Mais Cartões',
+                          key: StatKey.cards,
+                          label: 'Cartões',
+                        ),
+                        _buildPodiumSection(
+                          title: 'Hat Tricks',
+                          key: StatKey.hatTricks,
+                          label: 'HT',
+                        ),
+                        _buildPodiumSection(
+                          title: 'Gols Decisivos',
+                          subtitle:
+                              'Gols de desempate no último minuto da partida',
+                          key: StatKey.clutchGoals,
+                          label: 'Decisivos',
+                        ),
+                        _buildPodiumSection(
+                          title: 'Gols da Virada',
+                          subtitle:
+                              'Gols que colocaram o time na frente após estar perdendo',
+                          key: StatKey.comebackGoals,
+                          label: 'Viradas',
+                        ),
+
+                        // Goalkeepers (Walls)
+                        if (hasGkData) ...[
+                          const SizedBox(height: 12),
+                          Divider(color: tokens.border),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              const Text('🧤', style: TextStyle(fontSize: 20)),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Paredões (Goleiros)',
+                                style: TextStyle(
+                                  fontFamily: tokens.bodyFontFamily,
+                                  color: tokens.textPrimary,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          _buildPodiumSection(
+                            title: 'Luva de Ouro (Nota)',
+                            key: StatKey.gkRating,
+                            label: 'Nota',
+                            isGoalkeeper: true,
+                            isFloat: true,
+                          ),
+                          _buildPodiumSection(
+                            title: 'Mais Vitórias (Goleiros)',
+                            key: StatKey.gkWins,
+                            label: 'Vitórias',
+                            isGoalkeeper: true,
+                          ),
+                          _buildPodiumSection(
+                            title: 'Clean Sheets',
+                            key: StatKey.gkCleanSheets,
+                            label: 'Clean Sheets',
+                            isGoalkeeper: true,
+                          ),
+                          _buildPodiumSection(
+                            title: 'Gols Sofridos (Média)',
+                            key: StatKey.gkGoalsConcededAvg,
+                            label: 'Gols/Jogo',
+                            isGoalkeeper: true,
+                            isFloat: true,
+                          ),
+                        ],
+                      ],
+
+                      const SizedBox(height: 32),
+                    ],
                   ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              // Pódios Principais
-              _buildPodiumSection(
-                title: 'Gols + Assistências',
-                key: StatKey.ga,
-                label: 'G+A',
-              ),
-              _buildPodiumSection(
-                title: 'Artilharia',
-                key: StatKey.goals,
-                label: 'Gols',
-              ),
-              _buildPodiumSection(
-                title: 'Assistências',
-                key: StatKey.assists,
-                label: 'Assist.',
-              ),
-              _buildPodiumSection(
-                title: 'Mais Partidas Jogadas',
-                key: StatKey.matches,
-                label: 'Partidas',
-              ),
-              _buildPodiumSection(
-                title: 'Mais Cartões',
-                key: StatKey.cards,
-                label: 'Cartões',
-              ),
-              _buildPodiumSection(
-                title: 'Hat Tricks',
-                key: StatKey.hatTricks,
-                label: 'HT',
-              ),
-              _buildPodiumSection(
-                title: 'Gols Decisivos',
-                subtitle: 'Gols de desempate no último minuto da partida',
-                key: StatKey.clutchGoals,
-                label: 'Decisivos',
-              ),
-              _buildPodiumSection(
-                title: 'Gols da Virada',
-                subtitle: 'Gols que colocaram o time na frente após estar perdendo',
-                key: StatKey.comebackGoals,
-                label: 'Viradas',
-              ),
-
-              // Goalkeepers (Walls)
-              if (hasGkData) ...[
-                const SizedBox(height: 12),
-                const Divider(color: _Vs.border),
-                const SizedBox(height: 12),
-                const Row(
-                  children: [
-                    Text('🧤', style: TextStyle(fontSize: 20)),
-                    SizedBox(width: 8),
-                    Text(
-                      'Paredões (Goleiros)',
-                      style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
-                    ),
-                  ],
                 ),
-                const SizedBox(height: 16),
-                _buildPodiumSection(
-                  title: 'Luva de Ouro (Nota)',
-                  key: StatKey.gkRating,
-                  label: 'Nota',
-                  isGoalkeeper: true,
-                  isFloat: true,
-                ),
-                _buildPodiumSection(
-                  title: 'Mais Vitórias (Goleiros)',
-                  key: StatKey.gkWins,
-                  label: 'Vitórias',
-                  isGoalkeeper: true,
-                ),
-                _buildPodiumSection(
-                  title: 'Clean Sheets',
-                  key: StatKey.gkCleanSheets,
-                  label: 'Clean Sheets',
-                  isGoalkeeper: true,
-                ),
-                _buildPodiumSection(
-                  title: 'Gols Sofridos (Média)',
-                  key: StatKey.gkGoalsConcededAvg,
-                  label: 'Gols/Jogo',
-                  isGoalkeeper: true,
-                  isFloat: true,
-                ),
-              ],
+              ),
             ],
-
-            const SizedBox(height: 32),
-          ],
+          ),
         ),
       ),
     );
@@ -2209,17 +2160,18 @@ class _FullStatsTableDialogState extends State<_FullStatsTableDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     final sorted = List<PlayerStatsAgg>.from(widget.stats)
       ..sort((a, b) => _desc
           ? b.statValue(_sortKey).compareTo(a.statValue(_sortKey))
           : a.statValue(_sortKey).compareTo(b.statValue(_sortKey)));
 
     return Dialog(
-      backgroundColor: _Vs.panel,
+      backgroundColor: tokens.surface,
       insetPadding: const EdgeInsets.all(12),
       shape: RoundedRectangleBorder(
-        side: const BorderSide(color: _Vs.border),
-        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: tokens.border, width: tokens.borderWidth),
+        borderRadius: BorderRadius.circular(tokens.cardRadius),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 820, maxHeight: 680),
@@ -2230,40 +2182,49 @@ class _FullStatsTableDialogState extends State<_FullStatsTableDialog> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Row(
                 children: [
-                  const Icon(Icons.table_chart, color: _Vs.accentLight, size: 20),
+                  Icon(Icons.table_chart, color: tokens.accentText, size: 20),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'Tabela: ${widget.title}',
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        fontFamily: tokens.bodyFontFamily,
+                        color: tokens.textPrimary,
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close, color: _Vs.textMuted),
+                    icon: Icon(Icons.close, color: tokens.textMuted),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ],
               ),
             ),
-            const Divider(color: _Vs.border, height: 1),
+            Divider(color: tokens.border, height: 1),
             Expanded(
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: SingleChildScrollView(
                   child: DataTable(
-                    headingRowColor: WidgetStateProperty.all(_Vs.header),
-                    dataRowColor: WidgetStateProperty.all(_Vs.panel),
+                    headingRowColor: WidgetStateProperty.all(tokens.surfaceAlt),
+                    dataRowColor: WidgetStateProperty.all(tokens.surface),
                     columnSpacing: 16,
                     columns: [
-                      const DataColumn(
-                        label: Text('#', style: TextStyle(color: _Vs.textMuted, fontSize: 11, fontWeight: FontWeight.bold)),
+                      DataColumn(
+                        label: Text('#',
+                            style: TextStyle(
+                                color: tokens.textMuted,
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold)),
                       ),
-                      const DataColumn(
-                        label: Text('Jogador', style: TextStyle(color: _Vs.textMuted, fontSize: 11, fontWeight: FontWeight.bold)),
+                      DataColumn(
+                        label: Text('Jogador',
+                            style: TextStyle(
+                                color: tokens.textMuted,
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold)),
                       ),
                       ..._cols.map(
                         (c) => DataColumn(
@@ -2275,8 +2236,12 @@ class _FullStatsTableDialogState extends State<_FullStatsTableDialog> {
                                 Text(
                                   c.label,
                                   style: TextStyle(
-                                    color: _sortKey == c.key ? _Vs.accentLight : _Vs.textMuted,
-                                    fontWeight: _sortKey == c.key ? FontWeight.bold : FontWeight.normal,
+                                    color: _sortKey == c.key
+                                        ? tokens.accentText
+                                        : tokens.textMuted,
+                                    fontWeight: _sortKey == c.key
+                                        ? FontWeight.bold
+                                        : FontWeight.normal,
                                     fontSize: 11,
                                   ),
                                 ),
@@ -2284,9 +2249,13 @@ class _FullStatsTableDialogState extends State<_FullStatsTableDialog> {
                                 Icon(
                                   _sortKey != c.key
                                       ? Icons.unfold_more
-                                      : (_desc ? Icons.arrow_downward : Icons.arrow_upward),
+                                      : (_desc
+                                          ? Icons.arrow_downward
+                                          : Icons.arrow_upward),
                                   size: 12,
-                                  color: _sortKey == c.key ? _Vs.accentLight : _Vs.textMuted,
+                                  color: _sortKey == c.key
+                                      ? tokens.accentText
+                                      : tokens.textMuted,
                                 ),
                               ],
                             ),
@@ -2306,7 +2275,9 @@ class _FullStatsTableDialogState extends State<_FullStatsTableDialog> {
                       return DataRow(
                         onSelectChanged: (_) => widget.onSelectPlayer(s),
                         cells: [
-                          DataCell(Text('${i + 1}', style: const TextStyle(color: _Vs.textMuted, fontSize: 12))),
+                          DataCell(Text('${i + 1}',
+                              style: TextStyle(
+                                  color: tokens.textMuted, fontSize: 12))),
                           DataCell(
                             Row(
                               mainAxisSize: MainAxisSize.min,
@@ -2317,7 +2288,14 @@ class _FullStatsTableDialogState extends State<_FullStatsTableDialog> {
                                   contextType: AvatarContext.stats,
                                 ),
                                 const SizedBox(width: 8),
-                                Text(s.player.name, style: const TextStyle(color: _Vs.text, fontSize: 12, fontWeight: FontWeight.w500)),
+                                Text(
+                                  s.player.name,
+                                  style: TextStyle(
+                                    color: tokens.textPrimary,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -2332,11 +2310,29 @@ class _FullStatsTableDialogState extends State<_FullStatsTableDialog> {
                                 Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Text('${s.wins}', style: const TextStyle(color: _Vs.good, fontWeight: FontWeight.bold, fontSize: 12)),
-                                    const Text(' / ', style: TextStyle(color: _Vs.textMuted, fontSize: 12)),
-                                    Text('${s.draws}', style: const TextStyle(color: _Vs.warn, fontWeight: FontWeight.bold, fontSize: 12)),
-                                    const Text(' / ', style: TextStyle(color: _Vs.textMuted, fontSize: 12)),
-                                    Text('${s.losses}', style: const TextStyle(color: _Vs.bad, fontWeight: FontWeight.bold, fontSize: 12)),
+                                    Text('${s.wins}',
+                                        style: TextStyle(
+                                            color: tokens.success,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 12)),
+                                    Text(' / ',
+                                        style: TextStyle(
+                                            color: tokens.textMuted,
+                                            fontSize: 12)),
+                                    Text('${s.draws}',
+                                        style: TextStyle(
+                                            color: tokens.warning,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 12)),
+                                    Text(' / ',
+                                        style: TextStyle(
+                                            color: tokens.textMuted,
+                                            fontSize: 12)),
+                                    Text('${s.losses}',
+                                        style: TextStyle(
+                                            color: tokens.error,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 12)),
                                   ],
                                 ),
                               );
@@ -2346,10 +2342,17 @@ class _FullStatsTableDialogState extends State<_FullStatsTableDialog> {
                                 Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Text('${s.cards}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+                                    Text('${s.cards}',
+                                        style: TextStyle(
+                                            color: tokens.textPrimary,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 12)),
                                     if (s.cards > 0) ...[
                                       const SizedBox(width: 4),
-                                      Text('(🟨${s.yellowCards} 🟥${s.redCards})', style: const TextStyle(color: _Vs.textMuted, fontSize: 10)),
+                                      Text('(🟨${s.yellowCards} 🟥${s.redCards})',
+                                          style: TextStyle(
+                                              color: tokens.textMuted,
+                                              fontSize: 10)),
                                     ],
                                   ],
                                 ),
@@ -2360,8 +2363,12 @@ class _FullStatsTableDialogState extends State<_FullStatsTableDialog> {
                                 Text(
                                   '${s.hatTricks}',
                                   style: TextStyle(
-                                    color: s.hatTricks > 0 ? Colors.amber : _Vs.textStrong,
-                                    fontWeight: s.hatTricks > 0 ? FontWeight.bold : FontWeight.normal,
+                                    color: s.hatTricks > 0
+                                        ? tokens.warning
+                                        : tokens.textMuted,
+                                    fontWeight: s.hatTricks > 0
+                                        ? FontWeight.bold
+                                        : FontWeight.normal,
                                     fontSize: 12,
                                   ),
                                 ),
@@ -2372,7 +2379,12 @@ class _FullStatsTableDialogState extends State<_FullStatsTableDialog> {
                               Text(
                                 v.toStringAsFixed(0),
                                 style: TextStyle(
-                                  color: _sortKey == c.key ? Colors.white : _Vs.textStrong,
+                                  color: _sortKey == c.key
+                                      ? tokens.textPrimary
+                                      : tokens.textMuted,
+                                  fontWeight: _sortKey == c.key
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
                                   fontSize: 12,
                                 ),
                               ),

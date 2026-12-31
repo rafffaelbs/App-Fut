@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:app_do_fut/constants/app_colors.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -9,6 +8,7 @@ import '../models/season_model.dart';
 import '../models/player_badge_model.dart';
 import 'package:app_do_fut/app/app_services.dart';
 import 'package:app_do_fut/utils/badge_utils.dart';
+import '../theme/app_theme_tokens.dart';
 import '../utils/constants.dart';
 import '../utils/player_identity.dart';
 import '../utils/player_session_summary.dart';
@@ -29,6 +29,10 @@ import '../models/match_model.dart';
 import '../models/player_model.dart';
 import '../models/player_stat_distribution.dart';
 import '../widgets/player/fifa_card.dart';
+import '../widgets/shared/app_card.dart';
+import '../widgets/shared/app_page_header.dart';
+import '../widgets/shared/app_period_filter.dart';
+import '../widgets/shared/app_state_views.dart';
 import '../widgets/shared/icon_picker_modal.dart';
 import '../widgets/stats/player_stat_distribution_card.dart';
 import '../services/group_bootstrap.dart';
@@ -537,6 +541,7 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
 
   Future<void> _pickCustomRange() async {
     final now = DateTime.now();
+    final tokens = context.appTokens;
     final range = await showDateRangePicker(
       context: context,
       firstDate: DateTime(now.year - 5),
@@ -545,11 +550,13 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
           ? DateTimeRange(start: _customFrom!, end: _customTo!)
           : null,
       builder: (context, child) {
+        final base = tokens.isDark ? ThemeData.dark() : ThemeData.light();
         return Theme(
-          data: ThemeData.dark().copyWith(
-            colorScheme: const ColorScheme.dark(
-              primary: AppColors.accentBlue,
-              surface: AppColors.headerBlue,
+          data: base.copyWith(
+            colorScheme: base.colorScheme.copyWith(
+              primary: tokens.accent,
+              surface: tokens.surface,
+              onSurface: tokens.textPrimary,
             ),
           ),
           child: child!,
@@ -564,127 +571,94 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
   }
 
   Widget _buildFilterBar() {
-    final standardOpts = [
-      {'id': 'last', 'label': 'Última Pelada'},
-      {'id': 'month', 'label': 'Mês'},
-      {'id': 'year', 'label': 'Ano'},
-      {'id': 'all', 'label': 'Tudo'},
-      {'id': 'custom', 'label': 'Personalizado'},
+    final tokens = context.appTokens;
+    final options = const <AppPeriodOption<String>>[
+      AppPeriodOption(value: 'last', label: 'Última Pelada'),
+      AppPeriodOption(value: 'month', label: 'Mês'),
+      AppPeriodOption(value: 'year', label: 'Ano'),
+      AppPeriodOption(value: 'all', label: 'Tudo'),
+      AppPeriodOption(value: 'custom', label: 'Personalizado'),
     ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: AppColors.headerBlue,
-            border: Border.all(color: Colors.white10),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (_allSeasons.isNotEmpty) ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.deepBlue,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.white10),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      value: _allSeasons.any((s) => s.id == _selectedPeriodKey)
-                          ? _selectedPeriodKey
-                          : null,
-                      hint: const Text(
-                        'Temporadas',
-                        style: TextStyle(
-                          color: AppColors.accentBlue,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      dropdownColor: AppColors.deepBlue,
-                      icon: const Icon(
-                        Icons.arrow_drop_down,
-                        color: AppColors.accentBlue,
-                        size: 18,
-                      ),
-                      style: const TextStyle(color: Colors.white, fontSize: 12),
-                      items: _allSeasons.map((s) {
-                        return DropdownMenuItem<String>(
-                          value: s.id,
-                          child: Text('Temporada: ${s.name}'),
-                        );
-                      }).toList(),
-                      onChanged: (val) {
-                        if (val != null) _onFilterChanged(val);
-                      },
-                    ),
+        if (_allSeasons.isNotEmpty) ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+            decoration: BoxDecoration(
+              color: tokens.surface,
+              borderRadius: BorderRadius.circular(tokens.controlRadius),
+              border: Border.all(
+                color: tokens.border,
+                width: tokens.borderWidth,
+              ),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                value: _allSeasons.any((s) => s.id == _selectedPeriodKey)
+                    ? _selectedPeriodKey
+                    : null,
+                hint: Text(
+                  'Temporadas',
+                  style: TextStyle(
+                    color: tokens.accentText,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                Container(width: 1, height: 20, color: Colors.white10),
-              ],
-              ...standardOpts.map((o) {
-                final bool isSelected = _selectedPeriodKey == o['id'];
-                return GestureDetector(
-                  onTap: () async {
-                    if (o['id'] == 'custom') {
-                      await _pickCustomRange();
-                    } else {
-                      _onFilterChanged(o['id']!);
-                    }
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? AppColors.accentBlue
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      o['label']!,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: isSelected
-                            ? FontWeight.bold
-                            : FontWeight.normal,
-                        color: isSelected ? Colors.white : Colors.white70,
-                      ),
-                    ),
-                  ),
-                );
-              }),
-            ],
+                dropdownColor: tokens.surface,
+                isDense: true,
+                icon: Icon(
+                  Icons.arrow_drop_down,
+                  color: tokens.accentText,
+                  size: 18,
+                ),
+                style: TextStyle(color: tokens.textPrimary, fontSize: 12),
+                items: _allSeasons.map((s) {
+                  return DropdownMenuItem<String>(
+                    value: s.id,
+                    child: Text('Temporada: ${s.name}'),
+                  );
+                }).toList(),
+                onChanged: (val) {
+                  if (val != null) _onFilterChanged(val);
+                },
+              ),
+            ),
           ),
+          const SizedBox(height: 8),
+        ],
+        AppPeriodFilter<String>(
+          options: options,
+          selected: _selectedPeriodKey,
+          onChanged: (val) async {
+            if (val == 'custom') {
+              await _pickCustomRange();
+            } else {
+              _onFilterChanged(val);
+            }
+          },
         ),
         if (_selectedPeriodKey == 'custom') ...[
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: AppColors.headerBlue,
-              border: Border.all(color: Colors.white10),
-              borderRadius: BorderRadius.circular(8),
+              color: tokens.surface,
+              border: Border.all(
+                color: tokens.border,
+                width: tokens.borderWidth,
+              ),
+              borderRadius: BorderRadius.circular(tokens.controlRadius),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
+                Text(
                   'PERÍODO: ',
                   style: TextStyle(
-                    color: Colors.white54,
+                    color: tokens.textMuted,
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
                   ),
@@ -693,25 +667,25 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
                   _customFrom != null
                       ? DateFormat('dd/MM/yyyy').format(_customFrom!)
                       : 'Início',
-                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                  style: TextStyle(color: tokens.textPrimary, fontSize: 12),
                 ),
-                const Text(
+                Text(
                   ' até ',
-                  style: TextStyle(color: Colors.white54, fontSize: 12),
+                  style: TextStyle(color: tokens.textMuted, fontSize: 12),
                 ),
                 Text(
                   _customTo != null
                       ? DateFormat('dd/MM/yyyy').format(_customTo!)
                       : 'Fim',
-                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                  style: TextStyle(color: tokens.textPrimary, fontSize: 12),
                 ),
                 const SizedBox(width: 8),
                 InkWell(
                   onTap: _pickCustomRange,
-                  child: const Icon(
+                  child: Icon(
                     Icons.edit_calendar,
                     size: 16,
-                    color: AppColors.accentBlue,
+                    color: tokens.accentText,
                   ),
                 ),
               ],
@@ -1231,7 +1205,7 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
       calculationExplanation:
           'Calculado sobre as suas $myTotalMatches ${myTotalMatches == 1 ? "partida disputada" : "partidas disputadas"}. Mostra a porcentagem dos seus jogos em que você atuou no mesmo time deste jogador.',
       icon: Icons.people,
-      iconColor: Colors.white,
+      iconColor: const Color(0xFF64748B),
       unitLabel: 'jogos',
       unitLabelSingular: 'jogo',
       totalReference: myTotalMatches,
@@ -1724,22 +1698,23 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
   // ─────────────────────────────────────────────────────────────
 
   Widget _statValue(String label, String value, Color valueColor) {
+    final tokens = context.appTokens;
     return Expanded(
       child: Column(
         children: [
           Text(
             value,
-            style: TextStyle(
+            style: tokens.numberStyle(
               color: valueColor,
               fontSize: 24,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 4),
           Text(
             label,
-            style: const TextStyle(
-              color: Colors.white70,
+            style: TextStyle(
+              color: tokens.textMuted,
               fontSize: 12,
               fontWeight: FontWeight.w500,
             ),
@@ -1750,22 +1725,23 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
   }
 
   Widget _resultColumn(String label, int value, Color color) {
+    final tokens = context.appTokens;
     return Expanded(
       child: Column(
         children: [
           Text(
             '$value',
-            style: TextStyle(
+            style: tokens.numberStyle(
               color: color,
               fontSize: 20,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 2),
           Text(
             label,
-            style: const TextStyle(
-              color: Colors.white70,
+            style: TextStyle(
+              color: tokens.textMuted,
               fontSize: 11,
               fontWeight: FontWeight.w600,
             ),
@@ -1781,6 +1757,7 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
     IconData icon,
     Color color,
   ) {
+    final tokens = context.appTokens;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
@@ -1789,8 +1766,8 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: AppColors.deepBlue,
-              borderRadius: BorderRadius.circular(8),
+              color: tokens.surfaceAlt,
+              borderRadius: BorderRadius.circular(tokens.controlRadius),
             ),
             child: Icon(icon, color: color, size: 20),
           ),
@@ -1801,12 +1778,12 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
               children: [
                 Text(
                   label,
-                  style: const TextStyle(color: Colors.white54, fontSize: 12),
+                  style: TextStyle(color: tokens.textMuted, fontSize: 12),
                 ),
                 Text(
                   value,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: tokens.textPrimary,
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1869,6 +1846,7 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     final int wins = playerStats['wins'] ?? 0;
     final int draws = playerStats['draws'] ?? 0;
     final int losses = playerStats['losses'] ?? 0;
@@ -1888,537 +1866,626 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
         : '-';
 
     return Scaffold(
-      backgroundColor: AppColors.deepBlue,
-      appBar: AppBar(
-        backgroundColor: AppColors.headerBlue,
-        iconTheme: const IconThemeData(color: AppColors.textWhite),
-        centerTitle: true,
-        elevation: 0,
-        title: Text(
-          displayName,
-          style: const TextStyle(color: AppColors.textWhite),
-        ),
-      ),
-      body: isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppColors.accentBlue),
-            )
-          : SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // ── Card FIFA do jogador ────────────────────────
-                  Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: AppColors.headerBlue,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: Colors.white10, width: 1),
-                    ),
-                    child: Column(
-                      children: [
-                        SizedBox(
-                          width: 240,
-                          child: FifaCard(
-                            name: displayName,
-                            iconPath: _pendingIcon ?? resolvedIcon,
-                            overall: overall,
-                            attributes: _community,
-                            onIconTap: _canEditProfile ? _openIconPicker : null,
-                          ),
-                        ),
-                        if (_pendingIcon != null) ...[
-                          const SizedBox(height: 12),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              ElevatedButton.icon(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.amber,
-                                  foregroundColor: Colors.black,
-                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                ),
-                                onPressed: _isSavingIcon
-                                    ? null
-                                    : () => _savePlayerIcon(_pendingIcon!),
-                                icon: _isSavingIcon
-                                    ? const SizedBox(
-                                        width: 16,
-                                        height: 16,
-                                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
-                                      )
-                                    : const Icon(Icons.check, size: 18),
-                                label: Text(
-                                  _isSavingIcon ? "Salvando..." : "Salvar Ícone",
-                                  style: const TextStyle(fontWeight: FontWeight.bold),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              TextButton(
-                                onPressed: _isSavingIcon
-                                    ? null
-                                    : () => setState(() => _pendingIcon = null),
-                                child: const Text(
-                                  "Cancelar",
-                                  style: TextStyle(color: Colors.white70),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                        const SizedBox(height: 14),
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          spacing: 12,
-                          runSpacing: 8,
+      backgroundColor: tokens.bg,
+      body: Container(
+        decoration: tokens.bgGradient != null
+            ? BoxDecoration(gradient: tokens.bgGradient)
+            : null,
+        child: SafeArea(
+          child: Column(
+            children: [
+              AppPageHeader(
+                title: displayName,
+                leading: Navigator.of(context).canPop()
+                    ? IconButton(
+                        icon: Icon(Icons.arrow_back, color: tokens.headerText),
+                        onPressed: () => Navigator.of(context).pop(),
+                      )
+                    : null,
+              ),
+              Expanded(
+                child: isLoading
+                    ? const AppLoadingState()
+                    : SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            if (_canEditProfile && _pendingIcon == null)
-                              OutlinedButton.icon(
-                                onPressed: _openIconPicker,
-                                icon: const Icon(Icons.photo_camera_front, size: 16),
-                                label: const Text('Mudar foto'),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: Colors.white70,
-                                  side: const BorderSide(color: Colors.white24),
-                                ),
-                              ),
-                            if (_canEditProfile)
-                              OutlinedButton.icon(
-                                onPressed: _showEditNameDialog,
-                                icon: const Icon(Icons.edit, size: 16),
-                                label: const Text('Editar nome'),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: Colors.white70,
-                                  side: const BorderSide(color: Colors.white24),
-                                ),
-                              ),
-                            OutlinedButton.icon(
-                              onPressed: _showCompareModal,
-                              icon: const Icon(Icons.compare_arrows, size: 16),
-                              label: const Text('Comparar'),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: AppColors.highlightGreen,
-                                side: const BorderSide(
-                                  color: AppColors.highlightGreen,
-                                ),
-                              ),
-                            ),
-                            // Só admins veem o botão de editar os atributos.
-                            if (_canAdminister)
-                              OutlinedButton.icon(
-                                onPressed: _showEditCommunityDialog,
-                                icon: const Icon(Icons.tune, size: 16),
-                                label: const Text('Atributos'),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: Colors.amber,
-                                  side: const BorderSide(color: Colors.amber),
-                                ),
-                              ),
-                          ],
-                        ),
-                        if (AppServices.instance.features.hasGoalSounds && _canEditProfile) ...[
-                          const SizedBox(height: 14),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: AppColors.deepBlue.withValues(alpha: 0.6),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: Colors.amber.withOpacity(0.3)),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(Icons.music_note, color: Colors.amber, size: 20),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      const Text(
-                                        "Som de Gol",
-                                        style: TextStyle(
-                                          color: Colors.white70,
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                                      Text(
-                                        getGoalAudioLabel(_goalSoundUrl),
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                _isSavingAudio
-                                    ? const SizedBox(
-                                        width: 18,
-                                        height: 18,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: Colors.amber,
-                                        ),
-                                      )
-                                    : TextButton.icon(
-                                        style: TextButton.styleFrom(
-                                          foregroundColor: Colors.amber,
-                                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                                        ),
-                                        icon: const Icon(Icons.edit, size: 14),
-                                        label: const Text("Alterar", style: TextStyle(fontSize: 12)),
-                                        onPressed: _showAudioPickerModal,
-                                      ),
-                              ],
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 10),
-                        Text(
-                          rankPosition != null
-                              ? 'Ranking Histórico Geral: #$rankPosition / $totalPlayers'
-                              : 'Em Avaliação (Estreante)',
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 16),
-                  _buildFilterBar(),
-
-                  const SizedBox(height: 16),
-                  PlayerOverallSection(
-                    nota: nota,
-                    overall: overall,
-                    playerStats: playerStats,
-                    advancedStats: advancedStats,
-                    community: _community,
-                    ratingColorBuilder: _getRatingColor,
-                    onShowRatingBreakdown: _showRatingBreakdown,
-                  ),
-
-                  const SizedBox(height: 16),
-                  PlayerBadgesSection(
-                    autoBadges: _generateAutomaticBadges(),
-                    manualBadges: manualBadges,
-                    canAdminister: _canAdminister,
-                    onAddManualBadge: _showAddManualBadgeDialog,
-                    onRemoveManualBadge: _showRemoveManualBadgeDialog,
-                  ),
-
-                  const SizedBox(height: 16),
-                  PlayerEvolutionChart(
-                    chartMetric: _chartMetric,
-                    chartPeriod: _chartPeriod,
-                    chartAccumulated: _chartAccumulated,
-                    chartData: _chartData,
-                    sessionSummaries: _sessionSummaries,
-                    sessionTitles: _sessionTitles,
-                    onMetricChanged: (m) => setState(() => _chartMetric = m),
-                    onPeriodChanged: (v) {
-                      setState(() => _chartPeriod = v);
-                      _calculateChartData();
-                    },
-                    onAccumulatedChanged: (v) =>
-                        setState(() => _chartAccumulated = v),
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // ── Estatísticas ──────────────────────────────────────
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: AppColors.headerBlue,
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            _statValue(
-                              'G+A',
-                              '${playerStats['ga'] ?? 0}',
-                              AppColors.highlightGreen,
-                            ),
-                            _statValue(
-                              'Gols',
-                              '${playerStats['goals'] ?? 0}',
-                              AppColors.textWhite,
-                            ),
-                            _statValue(
-                              'Assistências',
-                              '${playerStats['assists'] ?? 0}',
-                              Colors.amber,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 18),
-                        Row(
-                          children: [
-                            _resultColumn('Vitórias', wins, Colors.greenAccent),
-                            _resultColumn(
-                              'Empates',
-                              draws,
-                              Colors.grey.shade300,
-                            ),
-                            _resultColumn('Derrotas', losses, Colors.redAccent),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: SizedBox(
-                            height: 14,
-                            child: Row(
-                              children: totalResults == 0
-                                  ? const [
-                                      Expanded(
-                                        child: ColoredBox(
-                                          color: Color(0x334CAF50),
-                                        ),
-                                      ),
-                                      Expanded(
-                                        child: ColoredBox(
-                                          color: Color(0x33424242),
-                                        ),
-                                      ),
-                                      Expanded(
-                                        child: ColoredBox(
-                                          color: Color(0x33F44336),
-                                        ),
-                                      ),
-                                    ]
-                                  : [
-                                      Expanded(
-                                        flex: wins == 0 ? 1 : wins,
-                                        child: const ColoredBox(
-                                          color: Colors.green,
-                                        ),
-                                      ),
-                                      Expanded(
-                                        flex: draws == 0 ? 1 : draws,
-                                        child: const ColoredBox(
-                                          color: Colors.black54,
-                                        ),
-                                      ),
-                                      Expanded(
-                                        flex: losses == 0 ? 1 : losses,
-                                        child: const ColoredBox(
-                                          color: Colors.red,
-                                        ),
-                                      ),
-                                    ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // ── Estatísticas Avançadas ────────────────────────────
-                  if (_showRadarChart)
-                    PlayerRadarChart(
-                      playerStats: playerStats,
-                      advancedStats: advancedStats,
-                    ),
-
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: AppColors.headerBlue,
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Row(
-                          children: [
-                            Icon(Icons.psychology, color: AppColors.accentBlue),
-                            SizedBox(width: 8),
-                            Text(
-                              'Estatísticas Avançadas',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        _buildAdvStatRow(
-                          'Aproveitamento',
-                          aproveitamentoStr,
-                          Icons.pie_chart,
-                          Colors.purpleAccent,
-                        ),
-                        _buildAdvStatRow(
-                          'Hat-Tricks (3 Gols/Jogo)',
-                          '${advancedStats['hatTricks'] ?? 0} marcados',
-                          Icons.whatshot,
-                          Colors.orangeAccent,
-                        ),
-                        _buildAdvStatRow(
-                          'Gols Clutch (Decisivos)',
-                          '${advancedStats['clutchGoals'] ?? 0} nos minutos finais',
-                          Icons.bolt,
-                          Colors.amberAccent,
-                        ),
-                        _buildAdvStatRow(
-                          'Gols da Virada',
-                          '${advancedStats['comebackGoals'] ?? 0} colocaram o time na frente',
-                          Icons.trending_up,
-                          AppColors.highlightGreen,
-                        ),
-                        _buildAdvStatRow(
-                          'Sequência Atual Sem Perder',
-                          '${advancedStats['currentUnbeatenStreak'] ?? 0} jogos',
-                          Icons.local_fire_department,
-                          Colors.deepOrangeAccent,
-                        ),
-                        _buildAdvStatRow(
-                          'Faltas Graves',
-                          '${playerStats['yellow'] ?? 0} Amarelos / ${playerStats['red'] ?? 0} Vermelhos',
-                          Icons.style,
-                          Colors.redAccent,
-                        ),
-                        _buildAdvStatRow(
-                          'Clean Sheets',
-                          '${advancedStats['cleanSheets'] ?? 0} jogos sem tomar gol',
-                          Icons.shield,
-                          Colors.blueAccent,
-                        ),
-                        _buildAdvStatRow(
-                          'Gols Contra',
-                          '${advancedStats['ownGoals'] ?? 0} marcados',
-                          Icons.error_outline,
-                          Colors.red,
-                        ),
-                        _buildAdvStatRow(
-                          'Maior Sequência Invicta',
-                          '${advancedStats['maxUnbeatenStreak'] ?? 0} jogos',
-                          Icons.local_fire_department,
-                          Colors.orange,
-                        ),
-                        _buildAdvStatRow(
-                          'Maior Goleada a Favor',
-                          '${advancedStats['biggestWinScore'] ?? "-"}',
-                          Icons.sentiment_very_satisfied,
-                          Colors.greenAccent,
-                        ),
-                        _buildAdvStatRow(
-                          'Maior Derrota',
-                          '${advancedStats['biggestLossScore'] ?? "-"}',
-                          Icons.sentiment_very_dissatisfied,
-                          Colors.redAccent,
-                        ),
-                        const Divider(color: Colors.white12, height: 24),
-                        const Text(
-                          'Curiosidades e Rivalidades',
-                          style: TextStyle(
-                            color: Colors.white54,
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        LayoutBuilder(
-                          builder: (context, constraints) {
-                            final categories =
-                                (advancedStats['categories']
-                                        as List<PlayerStatCategoryData>?) ??
-                                    [];
-                            if (categories.isEmpty) {
-                              return const SizedBox.shrink();
-                            }
-
-                            void navigateToPlayer(
-                              String targetId,
-                              String targetName,
-                            ) {
-                              if (targetId.isEmpty ||
-                                  targetId == widget.playerId) {
-                                return;
-                              }
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => PlayerDetailScreen(
-                                    groupId: widget.groupId,
-                                    playerId: targetId,
-                                    initialPlayerName: targetName,
-                                  ),
-                                ),
-                              );
-                            }
-
-                            if (constraints.maxWidth >= 600) {
-                              return Column(
+                            // ── Card FIFA do jogador ────────────────────────
+                            AppCard(
+                              padding: const EdgeInsets.all(18),
+                              child: Column(
                                 children: [
-                                  for (
-                                    var i = 0;
-                                    i < categories.length;
-                                    i += 2
-                                  ) ...[
-                                    IntrinsicHeight(
-                                      child: Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          Expanded(
-                                            child: PlayerStatDistributionCard(
-                                              data: categories[i],
-                                              onTapPlayer: navigateToPlayer,
+                                  SizedBox(
+                                    width: 240,
+                                    child: FifaCard(
+                                      name: displayName,
+                                      iconPath: _pendingIcon ?? resolvedIcon,
+                                      overall: overall,
+                                      attributes: _community,
+                                      onIconTap: _canEditProfile
+                                          ? _openIconPicker
+                                          : null,
+                                    ),
+                                  ),
+                                  if (_pendingIcon != null) ...[
+                                    const SizedBox(height: 12),
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        ElevatedButton.icon(
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: tokens.accent,
+                                            foregroundColor: tokens.onAccent,
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 16,
+                                              vertical: 10,
+                                            ),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                tokens.controlRadius,
+                                              ),
                                             ),
                                           ),
-                                          const SizedBox(width: 12),
-                                          Expanded(
-                                            child: i + 1 < categories.length
-                                                ? PlayerStatDistributionCard(
-                                                    data: categories[i + 1],
-                                                    onTapPlayer:
-                                                        navigateToPlayer,
-                                                  )
-                                                : const SizedBox.shrink(),
+                                          onPressed: _isSavingIcon
+                                              ? null
+                                              : () => _savePlayerIcon(
+                                                  _pendingIcon!),
+                                          icon: _isSavingIcon
+                                              ? SizedBox(
+                                                  width: 16,
+                                                  height: 16,
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                    strokeWidth: 2,
+                                                    color: tokens.onAccent,
+                                                  ),
+                                                )
+                                              : const Icon(Icons.check,
+                                                  size: 18),
+                                          label: Text(
+                                            _isSavingIcon
+                                                ? "Salvando..."
+                                                : "Salvar Ícone",
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                            ),
                                           ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        TextButton(
+                                          onPressed: _isSavingIcon
+                                              ? null
+                                              : () => setState(
+                                                  () => _pendingIcon = null),
+                                          child: Text(
+                                            "Cancelar",
+                                            style: TextStyle(
+                                              color: tokens.textMuted,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                  const SizedBox(height: 14),
+                                  Wrap(
+                                    alignment: WrapAlignment.center,
+                                    spacing: 12,
+                                    runSpacing: 8,
+                                    children: [
+                                      if (_canEditProfile &&
+                                          _pendingIcon == null)
+                                        OutlinedButton.icon(
+                                          onPressed: _openIconPicker,
+                                          icon: const Icon(
+                                            Icons.photo_camera_front,
+                                            size: 16,
+                                          ),
+                                          label: const Text('Mudar foto'),
+                                          style: OutlinedButton.styleFrom(
+                                            foregroundColor: tokens.textPrimary,
+                                            side: BorderSide(
+                                              color: tokens.border,
+                                            ),
+                                          ),
+                                        ),
+                                      if (_canEditProfile)
+                                        OutlinedButton.icon(
+                                          onPressed: _showEditNameDialog,
+                                          icon: const Icon(Icons.edit, size: 16),
+                                          label: const Text('Editar nome'),
+                                          style: OutlinedButton.styleFrom(
+                                            foregroundColor: tokens.textPrimary,
+                                            side: BorderSide(
+                                              color: tokens.border,
+                                            ),
+                                          ),
+                                        ),
+                                      OutlinedButton.icon(
+                                        onPressed: _showCompareModal,
+                                        icon: const Icon(
+                                          Icons.compare_arrows,
+                                          size: 16,
+                                        ),
+                                        label: const Text('Comparar'),
+                                        style: OutlinedButton.styleFrom(
+                                          foregroundColor: tokens.success,
+                                          side: BorderSide(
+                                            color: tokens.success,
+                                          ),
+                                        ),
+                                      ),
+                                      // Só admins veem o botão de editar os atributos.
+                                      if (_canAdminister)
+                                        OutlinedButton.icon(
+                                          onPressed: _showEditCommunityDialog,
+                                          icon: const Icon(Icons.tune, size: 16),
+                                          label: const Text('Atributos'),
+                                          style: OutlinedButton.styleFrom(
+                                            foregroundColor: tokens.warning,
+                                            side: BorderSide(
+                                              color: tokens.warning,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  if (AppServices.instance.features
+                                          .hasGoalSounds &&
+                                      _canEditProfile) ...[
+                                    const SizedBox(height: 14),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 8,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: tokens.surfaceAlt,
+                                        borderRadius: BorderRadius.circular(
+                                          tokens.controlRadius,
+                                        ),
+                                        border: Border.all(
+                                          color: tokens.warning
+                                              .withValues(alpha: 0.4),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            Icons.music_note,
+                                            color: tokens.warning,
+                                            size: 20,
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  "Som de Gol",
+                                                  style: TextStyle(
+                                                    color: tokens.textMuted,
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w500,
+                                                  ),
+                                                ),
+                                                Text(
+                                                  getGoalAudioLabel(
+                                                      _goalSoundUrl),
+                                                  style: TextStyle(
+                                                    color: tokens.textPrimary,
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          _isSavingAudio
+                                              ? SizedBox(
+                                                  width: 18,
+                                                  height: 18,
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                    strokeWidth: 2,
+                                                    color: tokens.warning,
+                                                  ),
+                                                )
+                                              : TextButton.icon(
+                                                  style: TextButton.styleFrom(
+                                                    foregroundColor:
+                                                        tokens.warning,
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                      horizontal: 8,
+                                                    ),
+                                                  ),
+                                                  icon: const Icon(
+                                                    Icons.edit,
+                                                    size: 14,
+                                                  ),
+                                                  label: const Text(
+                                                    "Alterar",
+                                                    style: TextStyle(
+                                                      fontSize: 12,
+                                                    ),
+                                                  ),
+                                                  onPressed:
+                                                      _showAudioPickerModal,
+                                                ),
                                         ],
                                       ),
                                     ),
-                                    const SizedBox(height: 12),
                                   ],
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    rankPosition != null
+                                        ? 'Ranking Histórico Geral: #$rankPosition / $totalPlayers'
+                                        : 'Em Avaliação (Estreante)',
+                                    style: TextStyle(
+                                      color: tokens.textMuted,
+                                      fontSize: 13,
+                                    ),
+                                  ),
                                 ],
-                              );
-                            }
+                              ),
+                            ),
 
-                            return Column(
-                              children: [
-                                for (final cat in categories) ...[
-                                  PlayerStatDistributionCard(
-                                    data: cat,
-                                    onTapPlayer: navigateToPlayer,
+                            const SizedBox(height: 16),
+                            _buildFilterBar(),
+
+                            const SizedBox(height: 16),
+                            PlayerOverallSection(
+                              nota: nota,
+                              overall: overall,
+                              playerStats: playerStats,
+                              advancedStats: advancedStats,
+                              community: _community,
+                              ratingColorBuilder: _getRatingColor,
+                              onShowRatingBreakdown: _showRatingBreakdown,
+                            ),
+
+                            const SizedBox(height: 16),
+                            PlayerBadgesSection(
+                              autoBadges: _generateAutomaticBadges(),
+                              manualBadges: manualBadges,
+                              canAdminister: _canAdminister,
+                              onAddManualBadge: _showAddManualBadgeDialog,
+                              onRemoveManualBadge: _showRemoveManualBadgeDialog,
+                            ),
+
+                            const SizedBox(height: 16),
+                            PlayerEvolutionChart(
+                              chartMetric: _chartMetric,
+                              chartPeriod: _chartPeriod,
+                              chartAccumulated: _chartAccumulated,
+                              chartData: _chartData,
+                              sessionSummaries: _sessionSummaries,
+                              sessionTitles: _sessionTitles,
+                              onMetricChanged: (m) =>
+                                  setState(() => _chartMetric = m),
+                              onPeriodChanged: (v) {
+                                setState(() => _chartPeriod = v);
+                                _calculateChartData();
+                              },
+                              onAccumulatedChanged: (v) =>
+                                  setState(() => _chartAccumulated = v),
+                            ),
+
+                            const SizedBox(height: 16),
+
+                            // ── Estatísticas ──────────────────────────────────────
+                            AppCard(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                children: [
+                                  Row(
+                                    children: [
+                                      _statValue(
+                                        'G+A',
+                                        '${playerStats['ga'] ?? 0}',
+                                        tokens.success,
+                                      ),
+                                      _statValue(
+                                        'Gols',
+                                        '${playerStats['goals'] ?? 0}',
+                                        tokens.textPrimary,
+                                      ),
+                                      _statValue(
+                                        'Assistências',
+                                        '${playerStats['assists'] ?? 0}',
+                                        tokens.warning,
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 18),
+                                  Row(
+                                    children: [
+                                      _resultColumn(
+                                        'Vitórias',
+                                        wins,
+                                        tokens.success,
+                                      ),
+                                      _resultColumn(
+                                        'Empates',
+                                        draws,
+                                        tokens.textMuted,
+                                      ),
+                                      _resultColumn(
+                                        'Derrotas',
+                                        losses,
+                                        tokens.error,
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 10),
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: SizedBox(
+                                      height: 14,
+                                      child: Row(
+                                        children: totalResults == 0
+                                            ? [
+                                                Expanded(
+                                                  child: ColoredBox(
+                                                    color: tokens.success
+                                                        .withValues(alpha: 0.2),
+                                                  ),
+                                                ),
+                                                Expanded(
+                                                  child: ColoredBox(
+                                                    color: tokens.border,
+                                                  ),
+                                                ),
+                                                Expanded(
+                                                  child: ColoredBox(
+                                                    color: tokens.error
+                                                        .withValues(alpha: 0.2),
+                                                  ),
+                                                ),
+                                              ]
+                                            : [
+                                                Expanded(
+                                                  flex: wins == 0 ? 1 : wins,
+                                                  child: ColoredBox(
+                                                    color: tokens.success,
+                                                  ),
+                                                ),
+                                                Expanded(
+                                                  flex: draws == 0 ? 1 : draws,
+                                                  child: ColoredBox(
+                                                    color: tokens.textMuted
+                                                        .withValues(alpha: 0.45),
+                                                  ),
+                                                ),
+                                                Expanded(
+                                                  flex: losses == 0 ? 1 : losses,
+                                                  child: ColoredBox(
+                                                    color: tokens.error,
+                                                  ),
+                                                ),
+                                              ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                            const SizedBox(height: 16),
+
+                            // ── Estatísticas Avançadas ────────────────────────────
+                            if (_showRadarChart)
+                              PlayerRadarChart(
+                                playerStats: playerStats,
+                                advancedStats: advancedStats,
+                              ),
+
+                            AppCard(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Icon(
+                                        Icons.psychology,
+                                        color: tokens.accentText,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        'Estatísticas Avançadas',
+                                        style: TextStyle(
+                                          fontFamily: tokens.bodyFontFamily,
+                                          color: tokens.textPrimary,
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 16),
+                                  _buildAdvStatRow(
+                                    'Aproveitamento',
+                                    aproveitamentoStr,
+                                    Icons.pie_chart,
+                                    tokens.accentText,
+                                  ),
+                                  _buildAdvStatRow(
+                                    'Hat-Tricks (3 Gols/Jogo)',
+                                    '${advancedStats['hatTricks'] ?? 0} marcados',
+                                    Icons.whatshot,
+                                    tokens.isDark
+                                        ? const Color(0xFFFB923C)
+                                        : const Color(0xFFC2410C),
+                                  ),
+                                  _buildAdvStatRow(
+                                    'Gols Clutch (Decisivos)',
+                                    '${advancedStats['clutchGoals'] ?? 0} nos minutos finais',
+                                    Icons.bolt,
+                                    tokens.warning,
+                                  ),
+                                  _buildAdvStatRow(
+                                    'Gols da Virada',
+                                    '${advancedStats['comebackGoals'] ?? 0} colocaram o time na frente',
+                                    Icons.trending_up,
+                                    tokens.success,
+                                  ),
+                                  _buildAdvStatRow(
+                                    'Sequência Atual Sem Perder',
+                                    '${advancedStats['currentUnbeatenStreak'] ?? 0} jogos',
+                                    Icons.local_fire_department,
+                                    tokens.isDark
+                                        ? const Color(0xFFFB923C)
+                                        : const Color(0xFFC2410C),
+                                  ),
+                                  _buildAdvStatRow(
+                                    'Faltas Graves',
+                                    '${playerStats['yellow'] ?? 0} Amarelos / ${playerStats['red'] ?? 0} Vermelhos',
+                                    Icons.style,
+                                    tokens.error,
+                                  ),
+                                  _buildAdvStatRow(
+                                    'Clean Sheets',
+                                    '${advancedStats['cleanSheets'] ?? 0} jogos sem tomar gol',
+                                    Icons.shield,
+                                    tokens.info,
+                                  ),
+                                  _buildAdvStatRow(
+                                    'Gols Contra',
+                                    '${advancedStats['ownGoals'] ?? 0} marcados',
+                                    Icons.error_outline,
+                                    tokens.error,
+                                  ),
+                                  _buildAdvStatRow(
+                                    'Maior Sequência Invicta',
+                                    '${advancedStats['maxUnbeatenStreak'] ?? 0} jogos',
+                                    Icons.local_fire_department,
+                                    tokens.warning,
+                                  ),
+                                  _buildAdvStatRow(
+                                    'Maior Goleada a Favor',
+                                    '${advancedStats['biggestWinScore'] ?? "-"}',
+                                    Icons.sentiment_very_satisfied,
+                                    tokens.success,
+                                  ),
+                                  _buildAdvStatRow(
+                                    'Maior Derrota',
+                                    '${advancedStats['biggestLossScore'] ?? "-"}',
+                                    Icons.sentiment_very_dissatisfied,
+                                    tokens.error,
+                                  ),
+                                  Divider(color: tokens.border, height: 24),
+                                  Text(
+                                    'Curiosidades e Rivalidades',
+                                    style: TextStyle(
+                                      color: tokens.textMuted,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                   const SizedBox(height: 12),
+                                  LayoutBuilder(
+                                    builder: (context, constraints) {
+                                      final categories =
+                                          (advancedStats['categories']
+                                                  as List<
+                                                      PlayerStatCategoryData>?) ??
+                                              [];
+                                      if (categories.isEmpty) {
+                                        return const SizedBox.shrink();
+                                      }
+
+                                      void navigateToPlayer(
+                                        String targetId,
+                                        String targetName,
+                                      ) {
+                                        if (targetId.isEmpty ||
+                                            targetId == widget.playerId) {
+                                          return;
+                                        }
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => PlayerDetailScreen(
+                                              groupId: widget.groupId,
+                                              playerId: targetId,
+                                              initialPlayerName: targetName,
+                                            ),
+                                          ),
+                                        );
+                                      }
+
+                                      if (constraints.maxWidth >= 600) {
+                                        return Column(
+                                          children: [
+                                            for (var i = 0;
+                                                i < categories.length;
+                                                i += 2) ...[
+                                              IntrinsicHeight(
+                                                child: Row(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment
+                                                          .stretch,
+                                                  children: [
+                                                    Expanded(
+                                                      child:
+                                                          PlayerStatDistributionCard(
+                                                        data: categories[i],
+                                                        onTapPlayer:
+                                                            navigateToPlayer,
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 12),
+                                                    Expanded(
+                                                      child: i + 1 <
+                                                              categories.length
+                                                          ? PlayerStatDistributionCard(
+                                                              data: categories[
+                                                                  i + 1],
+                                                              onTapPlayer:
+                                                                  navigateToPlayer,
+                                                            )
+                                                          : const SizedBox
+                                                              .shrink(),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                              const SizedBox(height: 12),
+                                            ],
+                                          ],
+                                        );
+                                      }
+
+                                      return Column(
+                                        children: [
+                                          for (final cat in categories) ...[
+                                            PlayerStatDistributionCard(
+                                              data: cat,
+                                              onTapPlayer: navigateToPlayer,
+                                            ),
+                                            const SizedBox(height: 12),
+                                          ],
+                                        ],
+                                      );
+                                    },
+                                  ),
                                 ],
-                              ],
-                            );
-                          },
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                  ),
-                ],
+                      ),
               ),
-            ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

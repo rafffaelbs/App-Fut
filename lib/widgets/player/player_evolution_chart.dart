@@ -2,8 +2,11 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
 import '../../constants/app_colors.dart';
+import '../../theme/app_theme_tokens.dart';
 import '../../utils/player_session_summary.dart';
 import '../../utils/rating_calculator.dart';
+import '../shared/app_card.dart';
+import '../shared/app_segmented_tabs.dart';
 import 'player_sessions_list.dart';
 
 /// Bloco "Evolução" da tela do jogador: abas Nota | Gols e Assist. | Peladas.
@@ -67,31 +70,37 @@ class PlayerEvolutionChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final tokens = context.appTokens;
+    return AppCard(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.headerBlue,
-        borderRadius: BorderRadius.circular(18),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.auto_graph, color: AppColors.accentBlue),
-              SizedBox(width: 8),
+              Icon(Icons.auto_graph, color: tokens.accentText),
+              const SizedBox(width: 8),
               Text(
                 'Evolução',
                 style: TextStyle(
-                  color: Colors.white,
+                  fontFamily: tokens.bodyFontFamily,
+                  color: tokens.textPrimary,
                   fontSize: 18,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 12),
-          _buildEvolutionTabs(),
+          AppSegmentedTabs<String>(
+            items: const [
+              AppTabItem(value: tabNota, label: 'Nota'),
+              AppTabItem(value: tabGoals, label: 'Gols e Assist.'),
+              AppTabItem(value: tabSessions, label: 'Peladas'),
+            ],
+            selected: chartMetric,
+            onChanged: onMetricChanged,
+          ),
           const SizedBox(height: 16),
           if (chartMetric == tabSessions)
             PlayerSessionsList(
@@ -99,69 +108,21 @@ class PlayerEvolutionChart extends StatelessWidget {
               titles: sessionTitles,
             )
           else
-            _buildChartPanel(),
-        ],
-      ),
-    );
-  }
-
-  /// Seletor de abas (estilo "segmentado") do bloco de evolução.
-  Widget _buildEvolutionTabs() {
-    const tabs = {
-      tabNota: 'Nota',
-      tabGoals: 'Gols e Assist.',
-      tabSessions: 'Peladas',
-    };
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: AppColors.deepBlue,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          for (final e in tabs.entries)
-            Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => onMetricChanged(e.key),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: chartMetric == e.key
-                        ? AppColors.accentBlue.withOpacity(0.2)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    e.value,
-                    style: TextStyle(
-                      color: chartMetric == e.key
-                          ? AppColors.accentBlue
-                          : Colors.white54,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            _buildChartPanel(tokens),
         ],
       ),
     );
   }
 
   /// Controles (sessão/mês e acumulado) + gráfico das abas Nota e Gols/Assist.
-  Widget _buildChartPanel() {
+  Widget _buildChartPanel(AppThemeTokens tokens) {
     if (chartData.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 24),
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 24),
         child: Center(
           child: Text(
             'Jogue mais partidas para ver o gráfico.',
-            style: TextStyle(color: Colors.white54),
+            style: TextStyle(color: tokens.textMuted),
           ),
         ),
       );
@@ -179,22 +140,26 @@ class PlayerEvolutionChart extends StatelessWidget {
         Row(
           children: [
             Container(
-              height: 30,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+              height: 32,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
               decoration: BoxDecoration(
-                color: AppColors.deepBlue,
-                borderRadius: BorderRadius.circular(8),
+                color: tokens.surfaceAlt,
+                borderRadius: BorderRadius.circular(tokens.controlRadius),
+                border: Border.all(
+                  color: tokens.border,
+                  width: tokens.borderWidth,
+                ),
               ),
               child: DropdownButtonHideUnderline(
                 child: DropdownButton<String>(
                   value: chartPeriod,
-                  dropdownColor: AppColors.deepBlue,
-                  icon: const Icon(
+                  dropdownColor: tokens.surface,
+                  icon: Icon(
                     Icons.keyboard_arrow_down,
-                    color: Colors.white54,
+                    color: tokens.textMuted,
                     size: 16,
                   ),
-                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                  style: TextStyle(color: tokens.textPrimary, fontSize: 12),
                   items: ['Sessão', 'Mês']
                       .map((v) => DropdownMenuItem(value: v, child: Text(v)))
                       .toList(),
@@ -217,17 +182,17 @@ class PlayerEvolutionChart extends StatelessWidget {
                     width: 22,
                     child: Checkbox(
                       value: chartAccumulated,
-                      activeColor: AppColors.accentBlue,
-                      checkColor: Colors.white,
-                      side: const BorderSide(color: Colors.white38),
+                      activeColor: tokens.accent,
+                      checkColor: tokens.onAccent,
+                      side: BorderSide(color: tokens.border),
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       onChanged: (v) => onAccumulatedChanged(v ?? false),
                     ),
                   ),
                   const SizedBox(width: 6),
-                  const Text(
+                  Text(
                     'Acumulado',
-                    style: TextStyle(color: Colors.white70, fontSize: 12),
+                    style: TextStyle(color: tokens.textMuted, fontSize: 12),
                   ),
                 ],
               ),
@@ -238,19 +203,19 @@ class PlayerEvolutionChart extends StatelessWidget {
         SizedBox(
           height: 220,
           child: isNota
-              ? _buildSingleLineChart(series)
-              : _buildGoalsAssistsChart(series),
+              ? _buildSingleLineChart(tokens, series)
+              : _buildGoalsAssistsChart(tokens, series),
         ),
         if (!isNota) ...[
           const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _buildLegendDot('G+A', AppColors.highlightBlue),
+              _buildLegendDot(tokens, 'G+A', AppColors.highlightBlue),
               const SizedBox(width: 16),
-              _buildLegendDot('Gols', AppColors.highlightGreen),
+              _buildLegendDot(tokens, 'Gols', AppColors.highlightGreen),
               const SizedBox(width: 16),
-              _buildLegendDot('Assistências', Colors.amberAccent),
+              _buildLegendDot(tokens, 'Assistências', tokens.warning),
             ],
           ),
         ],
@@ -258,7 +223,7 @@ class PlayerEvolutionChart extends StatelessWidget {
     );
   }
 
-  Widget _buildLegendDot(String label, Color color) {
+  Widget _buildLegendDot(AppThemeTokens tokens, String label, Color color) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -270,13 +235,16 @@ class PlayerEvolutionChart extends StatelessWidget {
         const SizedBox(width: 6),
         Text(
           label,
-          style: const TextStyle(color: Colors.white54, fontSize: 11),
+          style: TextStyle(color: tokens.textMuted, fontSize: 11),
         ),
       ],
     );
   }
 
-  Widget _buildSingleLineChart(List<Map<String, dynamic>> series) {
+  Widget _buildSingleLineChart(
+    AppThemeTokens tokens,
+    List<Map<String, dynamic>> series,
+  ) {
     final List<FlSpot> spots = [];
     double maxY = kMaxRating;
     double minY = kMinRating;
@@ -286,7 +254,7 @@ class PlayerEvolutionChart extends StatelessWidget {
       spots.add(FlSpot(i.toDouble(), value));
     }
 
-    const Color lineColor = Colors.amber;
+    final Color lineColor = tokens.warning;
 
     return LineChart(
       LineChartData(
@@ -299,7 +267,7 @@ class PlayerEvolutionChart extends StatelessWidget {
           drawVerticalLine: false,
           horizontalInterval: 2.0,
           getDrawingHorizontalLine: (_) =>
-              const FlLine(color: Colors.white10, strokeWidth: 1),
+              FlLine(color: tokens.border, strokeWidth: 1),
         ),
         titlesData: FlTitlesData(
           show: true,
@@ -315,7 +283,7 @@ class PlayerEvolutionChart extends StatelessWidget {
               reservedSize: 32,
               getTitlesWidget: (value, _) => Text(
                 value.toStringAsFixed(1),
-                style: const TextStyle(color: Colors.white54, fontSize: 10),
+                style: TextStyle(color: tokens.textMuted, fontSize: 10),
                 textAlign: TextAlign.right,
               ),
             ),
@@ -332,7 +300,7 @@ class PlayerEvolutionChart extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
                     series[i]['label'],
-                    style: const TextStyle(color: Colors.white54, fontSize: 10),
+                    style: TextStyle(color: tokens.textMuted, fontSize: 10),
                   ),
                 );
               },
@@ -349,29 +317,30 @@ class PlayerEvolutionChart extends StatelessWidget {
             isStrokeCapRound: true,
             dotData: FlDotData(
               show: true,
-              getDotPainter: (_, __, ___, ____) => FlDotCirclePainter(
+              getDotPainter: (_, _, _, _) => FlDotCirclePainter(
                 radius: 4,
                 color: lineColor,
                 strokeWidth: 1.5,
-                strokeColor: AppColors.headerBlue,
+                strokeColor: tokens.surface,
               ),
             ),
             belowBarData: BarAreaData(
               show: true,
-              color: lineColor.withOpacity(0.15),
+              color: lineColor.withValues(alpha: 0.15),
             ),
           ),
         ],
         lineTouchData: LineTouchData(
           touchTooltipData: LineTouchTooltipData(
+            getTooltipColor: (_) => tokens.surfaceAlt,
             getTooltipItems: (touchedSpots) => touchedSpots.map((spot) {
               return LineTooltipItem(
                 '${series[spot.x.toInt()]['label']}\n',
-                const TextStyle(color: Colors.white70, fontSize: 10),
+                TextStyle(color: tokens.textMuted, fontSize: 10),
                 children: [
                   TextSpan(
                     text: spot.y.toStringAsFixed(1),
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: lineColor,
                       fontWeight: FontWeight.bold,
                       fontSize: 14,
@@ -386,7 +355,10 @@ class PlayerEvolutionChart extends StatelessWidget {
     );
   }
 
-  Widget _buildGoalsAssistsChart(List<Map<String, dynamic>> series) {
+  Widget _buildGoalsAssistsChart(
+    AppThemeTokens tokens,
+    List<Map<String, dynamic>> series,
+  ) {
     List<FlSpot> spotsFor(String key) => [
       for (int i = 0; i < series.length; i++)
         FlSpot(i.toDouble(), (series[i][key] as num).toDouble()),
@@ -404,7 +376,7 @@ class PlayerEvolutionChart extends StatelessWidget {
 
     Widget label(double value) => Text(
       value.toInt().toString(),
-      style: const TextStyle(color: Colors.white54, fontSize: 10),
+      style: TextStyle(color: tokens.textMuted, fontSize: 10),
       textAlign: TextAlign.right,
     );
 
@@ -419,7 +391,7 @@ class PlayerEvolutionChart extends StatelessWidget {
           drawVerticalLine: false,
           horizontalInterval: 1.0,
           getDrawingHorizontalLine: (_) =>
-              const FlLine(color: Colors.white10, strokeWidth: 1),
+              FlLine(color: tokens.border, strokeWidth: 1),
         ),
         titlesData: FlTitlesData(
           show: true,
@@ -448,7 +420,7 @@ class PlayerEvolutionChart extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
                     series[i]['label'],
-                    style: const TextStyle(color: Colors.white54, fontSize: 10),
+                    style: TextStyle(color: tokens.textMuted, fontSize: 10),
                   ),
                 );
               },
@@ -465,27 +437,27 @@ class PlayerEvolutionChart extends StatelessWidget {
             isStrokeCapRound: true,
             dotData: FlDotData(
               show: true,
-              getDotPainter: (_, __, ___, ____) => FlDotCirclePainter(
+              getDotPainter: (_, _, _, _) => FlDotCirclePainter(
                 radius: 3,
                 color: AppColors.highlightGreen,
                 strokeWidth: 1,
-                strokeColor: AppColors.headerBlue,
+                strokeColor: tokens.surface,
               ),
             ),
           ),
           LineChartBarData(
             spots: assistSpots,
             isCurved: true,
-            color: Colors.amberAccent,
+            color: tokens.warning,
             barWidth: 2,
             isStrokeCapRound: true,
             dotData: FlDotData(
               show: true,
-              getDotPainter: (_, __, ___, ____) => FlDotCirclePainter(
+              getDotPainter: (_, _, _, _) => FlDotCirclePainter(
                 radius: 3,
-                color: Colors.amberAccent,
+                color: tokens.warning,
                 strokeWidth: 1,
-                strokeColor: AppColors.headerBlue,
+                strokeColor: tokens.surface,
               ),
             ),
           ),
@@ -498,12 +470,13 @@ class PlayerEvolutionChart extends StatelessWidget {
             dotData: const FlDotData(show: false),
             belowBarData: BarAreaData(
               show: true,
-              color: AppColors.highlightBlue.withOpacity(0.10),
+              color: AppColors.highlightBlue.withValues(alpha: 0.12),
             ),
           ),
         ],
         lineTouchData: LineTouchData(
           touchTooltipData: LineTouchTooltipData(
+            getTooltipColor: (_) => tokens.surfaceAlt,
             getTooltipItems: (touchedSpots) => touchedSpots.map((spot) {
               final String key = spot.barIndex == 0
                   ? 'Gols'
@@ -513,11 +486,11 @@ class PlayerEvolutionChart extends StatelessWidget {
               final Color color = spot.barIndex == 0
                   ? AppColors.highlightGreen
                   : spot.barIndex == 1
-                  ? Colors.amberAccent
+                  ? tokens.warning
                   : AppColors.highlightBlue;
               return LineTooltipItem(
                 '${series[spot.x.toInt()]['label']}\n',
-                const TextStyle(color: Colors.white70, fontSize: 10),
+                TextStyle(color: tokens.textMuted, fontSize: 10),
                 children: [
                   TextSpan(
                     text: '$key: ${spot.y.toInt()}',

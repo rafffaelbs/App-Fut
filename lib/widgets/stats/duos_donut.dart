@@ -2,7 +2,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
 import '../../constants/app_colors.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/app_theme_tokens.dart';
 import '../../utils/stats_board_utils.dart';
 import 'stat_board_card.dart';
 
@@ -32,6 +32,7 @@ class DuosDonutCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     final top = duos.take(5).toList();
     final total = top.fold<int>(0, (a, d) => a + d.goals);
     final percents = largestRemainderPercents(top.map((d) => d.goals).toList());
@@ -41,10 +42,16 @@ class DuosDonutCard extends StatelessWidget {
       onMore: onMore,
       fillHeight: fillHeight,
       child: top.isEmpty
-          ? const Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
-              child: Text('Nenhuma parceria registrada.',
-                  style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+          ? Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Text(
+                'Nenhuma parceria registrada.',
+                style: TextStyle(
+                  fontFamily: tokens.bodyFontFamily,
+                  color: tokens.textMuted,
+                  fontSize: 12,
+                ),
+              ),
             )
           : Column(
               children: [
@@ -66,9 +73,13 @@ class DuosDonutCard extends StatelessWidget {
                               radius: 26,
                               showTitle: percents[i] >= 8,
                               title: '${percents[i]}%',
-                              titleStyle: AppTheme.number(
+                              titleStyle: tokens.numberStyle(
                                 fontSize: 12,
-                                color: AppColors.deepBlue,
+                                color: AppColors.chartPalette[i]
+                                            .computeLuminance() >
+                                        0.4
+                                    ? const Color(0xFF0F172A)
+                                    : Colors.white,
                               ),
                             ),
                         ],
@@ -76,9 +87,21 @@ class DuosDonutCard extends StatelessWidget {
                       Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text('$total', style: AppTheme.number(fontSize: 26)),
-                          const Text('gols',
-                              style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                          Text(
+                            '$total',
+                            style: tokens.numberStyle(
+                              fontSize: 26,
+                              color: tokens.textPrimary,
+                            ),
+                          ),
+                          Text(
+                            'gols',
+                            style: TextStyle(
+                              fontFamily: tokens.bodyFontFamily,
+                              color: tokens.textMuted,
+                              fontSize: 12,
+                            ),
+                          ),
                         ],
                       ),
                     ],
@@ -104,18 +127,28 @@ class DuosDonutCard extends StatelessWidget {
                             '${top[i].label} — ${top[i].goals} ${top[i].goals == 1 ? 'gol' : 'gols'} · ${percents[i]}%',
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: AppColors.textPrimary, fontSize: 12),
+                            style: TextStyle(
+                              fontFamily: tokens.bodyFontFamily,
+                              color: tokens.textPrimary,
+                              fontSize: 12,
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                const Padding(
-                  padding: EdgeInsets.only(top: 6, bottom: 12),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6, bottom: 12),
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: Text('% entre as 5 duplas',
-                        style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                    child: Text(
+                      '% entre as 5 duplas',
+                      style: TextStyle(
+                        fontFamily: tokens.bodyFontFamily,
+                        color: tokens.textMuted,
+                        fontSize: 12,
+                      ),
+                    ),
                   ),
                 ),
               ],

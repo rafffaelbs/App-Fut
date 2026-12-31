@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:app_do_fut/app/app_services.dart';
-import 'package:app_do_fut/constants/app_colors.dart';
+import 'package:app_do_fut/theme/app_theme_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -11,6 +11,9 @@ import '../utils/group_history_mapper.dart';
 import '../utils/player_identity.dart';
 import '../utils/rating_calculator.dart';
 import '../utils/stats_calculator.dart';
+import '../widgets/shared/app_card.dart';
+import '../widgets/shared/app_page_header.dart';
+import '../widgets/shared/app_state_views.dart';
 
 class PlayerComparisonScreen extends StatefulWidget {
   final String groupId;
@@ -328,7 +331,12 @@ class _PlayerComparisonScreenState extends State<PlayerComparisonScreen> {
     }
   }
 
-  Widget _buildPlayerHeader(Map<String, dynamic> player, Color color, MainAxisAlignment alignment) {
+  Widget _buildPlayerHeader(
+    AppThemeTokens tokens,
+    Map<String, dynamic> player,
+    Color color,
+    MainAxisAlignment alignment,
+  ) {
     final String name = player['name'] ?? 'Desconhecido';
     final String initial = name.isNotEmpty ? name[0].toUpperCase() : '?';
     final String? icon = player['icon'];
@@ -339,41 +347,75 @@ class _PlayerComparisonScreenState extends State<PlayerComparisonScreen> {
         if (alignment == MainAxisAlignment.start) ...[
           CircleAvatar(
             radius: 20,
-            backgroundColor: AppColors.deepBlue,
-            child: icon != null 
-              ? ClipOval(child: Padding(padding: const EdgeInsets.all(4), child: Image.asset(icon, fit: BoxFit.contain)))
-              : Text(initial, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 16)),
+            backgroundColor: tokens.surfaceAlt,
+            child: icon != null
+                ? ClipOval(
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Image.asset(icon, fit: BoxFit.contain),
+                    ),
+                  )
+                : Text(initial,
+                    style: TextStyle(
+                        color: color,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16)),
           ),
           const SizedBox(width: 8),
-          Expanded(child: Text(name, style: TextStyle(color: color, fontSize: 16, fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis)),
+          Expanded(
+              child: Text(name,
+                  style: TextStyle(
+                      color: color, fontSize: 16, fontWeight: FontWeight.bold),
+                  overflow: TextOverflow.ellipsis)),
         ] else ...[
-          Expanded(child: Text(name, style: TextStyle(color: color, fontSize: 16, fontWeight: FontWeight.bold), textAlign: TextAlign.right, overflow: TextOverflow.ellipsis)),
+          Expanded(
+              child: Text(name,
+                  style: TextStyle(
+                      color: color, fontSize: 16, fontWeight: FontWeight.bold),
+                  textAlign: TextAlign.right,
+                  overflow: TextOverflow.ellipsis)),
           const SizedBox(width: 8),
           CircleAvatar(
             radius: 20,
-            backgroundColor: AppColors.deepBlue,
-            child: icon != null 
-              ? ClipOval(child: Padding(padding: const EdgeInsets.all(4), child: Image.asset(icon, fit: BoxFit.contain)))
-              : Text(initial, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 16)),
+            backgroundColor: tokens.surfaceAlt,
+            child: icon != null
+                ? ClipOval(
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Image.asset(icon, fit: BoxFit.contain),
+                    ),
+                  )
+                : Text(initial,
+                    style: TextStyle(
+                        color: color,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16)),
           ),
         ]
       ],
     );
   }
 
-  Widget _buildComparisonRow(String title, num val1, num val2, {bool invertWinner = false, bool isDouble = false}) {
-    Color color1 = Colors.white70;
-    Color color2 = Colors.white70;
+  Widget _buildComparisonRow(
+    AppThemeTokens tokens,
+    String title,
+    num val1,
+    num val2, {
+    bool invertWinner = false,
+    bool isDouble = false,
+  }) {
+    Color color1 = tokens.textPrimary;
+    Color color2 = tokens.textPrimary;
     FontWeight weight1 = FontWeight.normal;
     FontWeight weight2 = FontWeight.normal;
 
     if (val1 != val2) {
       final bool p1Wins = invertWinner ? val1 < val2 : val1 > val2;
       if (p1Wins) {
-        color1 = AppColors.highlightGreen;
+        color1 = tokens.success;
         weight1 = FontWeight.bold;
       } else {
-        color2 = AppColors.highlightGreen;
+        color2 = tokens.success;
         weight2 = FontWeight.bold;
       }
     }
@@ -385,9 +427,40 @@ class _PlayerComparisonScreenState extends State<PlayerComparisonScreen> {
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
-          Expanded(child: Text(str1, style: TextStyle(color: color1, fontSize: 16, fontWeight: weight1), textAlign: TextAlign.center)),
-          Expanded(flex: 2, child: Text(title, style: const TextStyle(color: Colors.white54, fontSize: 12), textAlign: TextAlign.center)),
-          Expanded(child: Text(str2, style: TextStyle(color: color2, fontSize: 16, fontWeight: weight2), textAlign: TextAlign.center)),
+          Expanded(
+            child: Text(
+              str1,
+              style: tokens.numberStyle(
+                color: color1,
+                fontSize: 16,
+                fontWeight: weight1,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ),
+          Expanded(
+            flex: 2,
+            child: Text(
+              title,
+              style: TextStyle(
+                fontFamily: tokens.bodyFontFamily,
+                color: tokens.textMuted,
+                fontSize: 12,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ),
+          Expanded(
+            child: Text(
+              str2,
+              style: tokens.numberStyle(
+                color: color2,
+                fontSize: 16,
+                fontWeight: weight2,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ),
         ],
       ),
     );
@@ -395,140 +468,267 @@ class _PlayerComparisonScreenState extends State<PlayerComparisonScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     if (isLoading) {
-      return const Scaffold(
-        backgroundColor: AppColors.deepBlue,
-        body: Center(child: CircularProgressIndicator(color: AppColors.accentBlue)),
+      return Scaffold(
+        backgroundColor: tokens.bg,
+        body: const AppLoadingState(),
       );
     }
 
-    final Color colorP1 = Colors.blueAccent;
-    final Color colorP2 = Colors.orangeAccent;
+    final Color colorP1 =
+        tokens.isDark ? const Color(0xFF60A5FA) : const Color(0xFF1D4ED8);
+    final Color colorP2 =
+        tokens.isDark ? const Color(0xFFFB923C) : const Color(0xFFC2410C);
 
     // Calc Radar Scores P1
-    final p1Scores = List.generate(5, (i) => _getRadarScore(
-      stats1['games'] ?? 0, stats1['goals'] ?? 0, stats1['assists'] ?? 0,
-      adv1['cleanSheets'] ?? 0, stats1['yellow'] ?? 0, stats1['red'] ?? 0,
-      adv1['ownGoals'] ?? 0, stats1['wins'] ?? 0, stats1['draws'] ?? 0, adv1['teamGoals'] ?? 0, i,
-    ));
+    final p1Scores = List.generate(
+        5,
+        (i) => _getRadarScore(
+              stats1['games'] ?? 0,
+              stats1['goals'] ?? 0,
+              stats1['assists'] ?? 0,
+              adv1['cleanSheets'] ?? 0,
+              stats1['yellow'] ?? 0,
+              stats1['red'] ?? 0,
+              adv1['ownGoals'] ?? 0,
+              stats1['wins'] ?? 0,
+              stats1['draws'] ?? 0,
+              adv1['teamGoals'] ?? 0,
+              i,
+            ));
 
     // Calc Radar Scores P2
-    final p2Scores = List.generate(5, (i) => _getRadarScore(
-      stats2['games'] ?? 0, stats2['goals'] ?? 0, stats2['assists'] ?? 0,
-      adv2['cleanSheets'] ?? 0, stats2['yellow'] ?? 0, stats2['red'] ?? 0,
-      adv2['ownGoals'] ?? 0, stats2['wins'] ?? 0, stats2['draws'] ?? 0, adv2['teamGoals'] ?? 0, i,
-    ));
+    final p2Scores = List.generate(
+        5,
+        (i) => _getRadarScore(
+              stats2['games'] ?? 0,
+              stats2['goals'] ?? 0,
+              stats2['assists'] ?? 0,
+              adv2['cleanSheets'] ?? 0,
+              stats2['yellow'] ?? 0,
+              stats2['red'] ?? 0,
+              adv2['ownGoals'] ?? 0,
+              stats2['wins'] ?? 0,
+              stats2['draws'] ?? 0,
+              adv2['teamGoals'] ?? 0,
+              i,
+            ));
 
     double aprov1 = 0, aprov2 = 0;
     int g1 = stats1['games'] ?? 0;
     int g2 = stats2['games'] ?? 0;
-    if (g1 > 0) aprov1 = (((stats1['wins'] ?? 0) * 3 + (stats1['draws'] ?? 0) * 1) / (g1 * 3)) * 100;
-    if (g2 > 0) aprov2 = (((stats2['wins'] ?? 0) * 3 + (stats2['draws'] ?? 0) * 1) / (g2 * 3)) * 100;
+    if (g1 > 0) {
+      aprov1 =
+          (((stats1['wins'] ?? 0) * 3 + (stats1['draws'] ?? 0) * 1) / (g1 * 3)) *
+              100;
+    }
+    if (g2 > 0) {
+      aprov2 =
+          (((stats2['wins'] ?? 0) * 3 + (stats2['draws'] ?? 0) * 1) / (g2 * 3)) *
+              100;
+    }
 
     double gaPg1 = g1 > 0 ? (stats1['ga'] ?? 0) / g1 : 0;
     double gaPg2 = g2 > 0 ? (stats2['ga'] ?? 0) / g2 : 0;
 
     return Scaffold(
-      backgroundColor: AppColors.deepBlue,
-      appBar: AppBar(
-        backgroundColor: AppColors.headerBlue,
-        title: const Text('X1 - Comparação', style: TextStyle(color: Colors.white)),
-        centerTitle: true,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.white),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
-            // Head-to-Head Header
-            Row(
-              children: [
-                Expanded(child: _buildPlayerHeader(player1, colorP1, MainAxisAlignment.start)),
-                const Text(' VS ', style: TextStyle(color: Colors.white54, fontSize: 18, fontWeight: FontWeight.bold, fontStyle: FontStyle.italic)),
-                Expanded(child: _buildPlayerHeader(player2, colorP2, MainAxisAlignment.end)),
-              ],
-            ),
-            const SizedBox(height: 32),
-
-            // Radar Chart Overlap
-            if (_showRadarChart) ...[
-              Container(
-                height: 250,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(color: AppColors.headerBlue, borderRadius: BorderRadius.circular(18)),
-                child: RadarChart(
-                  RadarChartData(
-                    tickCount: 5,
-                    ticksTextStyle: const TextStyle(color: Colors.transparent),
-                    tickBorderData: const BorderSide(color: Colors.white12),
-                    gridBorderData: const BorderSide(color: Colors.white24, width: 1.5),
-                    radarBackgroundColor: Colors.transparent,
-                    borderData: FlBorderData(show: false),
-                    radarBorderData: const BorderSide(color: Colors.transparent),
-                    getTitle: (index, angle) {
-                      final text = ['Ataque', 'Visão', 'Defesa', 'Tática', 'Gana'][index];
-                      return RadarChartTitle(text: text, angle: angle);
-                    },
-                    dataSets: [
-                      RadarDataSet(
-                        fillColor: colorP1.withValues(alpha: 0.4),
-                        borderColor: colorP1,
-                        entryRadius: 3,
-                        dataEntries: p1Scores.map((s) => RadarEntry(value: s)).toList(),
-                      ),
-                      RadarDataSet(
-                        fillColor: colorP2.withValues(alpha: 0.4),
-                        borderColor: colorP2,
-                        entryRadius: 3,
-                        dataEntries: p2Scores.map((s) => RadarEntry(value: s)).toList(),
+      backgroundColor: tokens.bg,
+      body: Container(
+        decoration: tokens.bgGradient != null
+            ? BoxDecoration(gradient: tokens.bgGradient)
+            : null,
+        child: SafeArea(
+          child: Column(
+            children: [
+              AppPageHeader(
+                title: 'X1 - Comparação',
+                leading: Navigator.of(context).canPop()
+                    ? IconButton(
+                        icon: Icon(Icons.arrow_back, color: tokens.headerText),
+                        onPressed: () => Navigator.of(context).pop(),
                       )
+                    : null,
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    children: [
+                      // Head-to-Head Header
+                      Row(
+                        children: [
+                          Expanded(
+                              child: _buildPlayerHeader(tokens, player1,
+                                  colorP1, MainAxisAlignment.start)),
+                          Text(
+                            ' VS ',
+                            style: TextStyle(
+                              fontFamily: tokens.displayFontFamily,
+                              color: tokens.textMuted,
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              fontStyle: FontStyle.italic,
+                            ),
+                          ),
+                          Expanded(
+                              child: _buildPlayerHeader(
+                                  tokens, player2, colorP2, MainAxisAlignment.end)),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+
+                      // Radar Chart Overlap
+                      if (_showRadarChart) ...[
+                        AppCard(
+                          padding: const EdgeInsets.all(16),
+                          child: SizedBox(
+                            height: 250,
+                            child: RadarChart(
+                              RadarChartData(
+                                tickCount: 5,
+                                ticksTextStyle:
+                                    const TextStyle(color: Colors.transparent),
+                                tickBorderData: BorderSide(
+                                    color: tokens.border.withValues(alpha: 0.6)),
+                                gridBorderData:
+                                    BorderSide(color: tokens.border, width: 1.5),
+                                titleTextStyle: TextStyle(
+                                  fontFamily: tokens.bodyFontFamily,
+                                  color: tokens.textMuted,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                radarBackgroundColor: Colors.transparent,
+                                borderData: FlBorderData(show: false),
+                                radarBorderData:
+                                    const BorderSide(color: Colors.transparent),
+                                getTitle: (index, angle) {
+                                  final text = [
+                                    'Ataque',
+                                    'Visão',
+                                    'Defesa',
+                                    'Tática',
+                                    'Gana'
+                                  ][index];
+                                  return RadarChartTitle(
+                                      text: text, angle: angle);
+                                },
+                                dataSets: [
+                                  RadarDataSet(
+                                    fillColor: colorP1.withValues(alpha: 0.35),
+                                    borderColor: colorP1,
+                                    entryRadius: 3,
+                                    dataEntries: p1Scores
+                                        .map((s) => RadarEntry(value: s))
+                                        .toList(),
+                                  ),
+                                  RadarDataSet(
+                                    fillColor: colorP2.withValues(alpha: 0.35),
+                                    borderColor: colorP2,
+                                    entryRadius: 3,
+                                    dataEntries: p2Scores
+                                        .map((s) => RadarEntry(value: s))
+                                        .toList(),
+                                  )
+                                ],
+                              ),
+                              swapAnimationDuration:
+                                  const Duration(milliseconds: 150),
+                              swapAnimationCurve: Curves.linear,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                      ],
+
+                      // Comparativo Numérico
+                      AppCard(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          children: [
+                            Text(
+                              'Estatísticas Frente a Frente',
+                              style: TextStyle(
+                                fontFamily: tokens.bodyFontFamily,
+                                color: tokens.textPrimary,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Divider(color: tokens.border, height: 24),
+                            if (h2hTotal > 0) ...[
+                              Text(
+                                'Confronto Direto',
+                                style: TextStyle(
+                                  fontFamily: tokens.bodyFontFamily,
+                                  color: tokens.textMuted,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              _buildComparisonRow(
+                                  tokens, 'Vitórias Diretas', p1WinsH2h, p2WinsH2h),
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 16),
+                                child: Text(
+                                  'Empates: $h2hDraws / Total: $h2hTotal confrontos',
+                                  style: TextStyle(
+                                    fontFamily: tokens.bodyFontFamily,
+                                    color: tokens.textMuted,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ),
+                              Divider(color: tokens.border, height: 16),
+                            ],
+                            _buildComparisonRow(tokens, 'Jogos Totais',
+                                stats1['games'] ?? 0, stats2['games'] ?? 0),
+                            _buildComparisonRow(tokens, 'Nota Média',
+                                stats1['nota'] ?? 0, stats2['nota'] ?? 0,
+                                isDouble: true),
+                            _buildComparisonRow(
+                                tokens, 'Aproveitamento (%)', aprov1, aprov2,
+                                isDouble: true),
+                            _buildComparisonRow(tokens, 'Participações (G+A)',
+                                stats1['ga'] ?? 0, stats2['ga'] ?? 0),
+                            _buildComparisonRow(
+                                tokens, 'G+A / Jogo', gaPg1, gaPg2,
+                                isDouble: true),
+                            _buildComparisonRow(tokens, 'Gols',
+                                stats1['goals'] ?? 0, stats2['goals'] ?? 0),
+                            _buildComparisonRow(tokens, 'Assistências',
+                                stats1['assists'] ?? 0, stats2['assists'] ?? 0),
+                            _buildComparisonRow(tokens, 'Vitórias',
+                                stats1['wins'] ?? 0, stats2['wins'] ?? 0),
+                            _buildComparisonRow(
+                                tokens,
+                                'Clean Sheets',
+                                adv1['cleanSheets'] ?? 0,
+                                adv2['cleanSheets'] ?? 0),
+                            _buildComparisonRow(
+                                tokens,
+                                'Gols Contra',
+                                adv1['ownGoals'] ?? 0,
+                                adv2['ownGoals'] ?? 0,
+                                invertWinner: true),
+                            _buildComparisonRow(
+                              tokens,
+                              'Faltas Graves (A+V)',
+                              (stats1['yellow'] ?? 0) + (stats1['red'] ?? 0),
+                              (stats2['yellow'] ?? 0) + (stats2['red'] ?? 0),
+                              invertWinner: true,
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
-                  swapAnimationDuration: const Duration(milliseconds: 150),
-                  swapAnimationCurve: Curves.linear,
                 ),
               ),
-              const SizedBox(height: 24),
             ],
-
-            // Comparativo Numérico
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(color: AppColors.headerBlue, borderRadius: BorderRadius.circular(18)),
-              child: Column(
-                children: [
-                  const Text('Estatísticas Frente a Frente', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-                  const Divider(color: Colors.white12, height: 24),
-                  
-                  if (h2hTotal > 0) ...[
-                    const Text('Confronto Direto', style: TextStyle(color: Colors.white54, fontSize: 14, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 8),
-                    _buildComparisonRow('Vitórias Diretas', p1WinsH2h, p2WinsH2h),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: Text('Empates: $h2hDraws / Total: $h2hTotal confrontos', style: const TextStyle(color: Colors.white38, fontSize: 11)),
-                    ),
-                    const Divider(color: Colors.white12, height: 16),
-                  ],
-                  
-                  _buildComparisonRow('Jogos Totais', stats1['games'] ?? 0, stats2['games'] ?? 0),
-                  _buildComparisonRow('Nota Média',  stats1['nota'] ?? 0,  stats2['nota'] ?? 0, isDouble: true),
-                  _buildComparisonRow('Aproveitamento (%)', aprov1, aprov2, isDouble: true),
-                  _buildComparisonRow('Participações (G+A)', stats1['ga'] ?? 0, stats2['ga'] ?? 0),
-                  _buildComparisonRow('G+A / Jogo', gaPg1, gaPg2, isDouble: true),
-                  _buildComparisonRow('Gols',        stats1['goals'] ?? 0, stats2['goals'] ?? 0),
-                  _buildComparisonRow('Assistências',stats1['assists'] ?? 0, stats2['assists'] ?? 0),
-                  _buildComparisonRow('Vitórias',    stats1['wins'] ?? 0, stats2['wins'] ?? 0),
-                  _buildComparisonRow('Clean Sheets',adv1['cleanSheets'] ?? 0, adv2['cleanSheets'] ?? 0),
-                  _buildComparisonRow('Gols Contra', adv1['ownGoals'] ?? 0, adv2['ownGoals'] ?? 0, invertWinner: true),
-                  _buildComparisonRow('Faltas Graves (A+V)', 
-                    (stats1['yellow'] ?? 0) + (stats1['red'] ?? 0), 
-                    (stats2['yellow'] ?? 0) + (stats2['red'] ?? 0), invertWinner: true),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

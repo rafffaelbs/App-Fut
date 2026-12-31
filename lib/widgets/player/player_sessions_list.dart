@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../constants/app_colors.dart';
+import '../../theme/app_theme_tokens.dart';
 import '../../utils/player_session_summary.dart';
+import '../shared/app_card.dart';
 
 const List<String> _months = [
   'JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN',
@@ -28,13 +29,14 @@ class PlayerSessionsList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     if (summaries.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 24),
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 24),
         child: Center(
           child: Text(
             'Sem peladas no período',
-            style: TextStyle(color: Colors.white54),
+            style: TextStyle(color: tokens.textMuted),
           ),
         ),
       );
@@ -53,10 +55,10 @@ class PlayerSessionsList extends StatelessWidget {
             alignment: Alignment.center,
             child: TextButton(
               onPressed: () => _openAll(context),
-              child: const Text(
+              child: Text(
                 'Ver mais',
                 style: TextStyle(
-                  color: AppColors.accentBlue,
+                  color: tokens.accentText,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -67,58 +69,64 @@ class PlayerSessionsList extends StatelessWidget {
   }
 
   void _openAll(BuildContext context) {
+    final tokens = context.appTokens;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.headerBlue,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      backgroundColor: tokens.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius:
+            BorderRadius.vertical(top: Radius.circular(tokens.cardRadius)),
       ),
-      builder: (ctx) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.8,
-        minChildSize: 0.4,
-        maxChildSize: 0.95,
-        builder: (_, controller) => Column(
-          children: [
-            const SizedBox(height: 8),
-            Container(
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.white24,
-                borderRadius: BorderRadius.circular(2),
+      builder: (ctx) {
+        final t = ctx.appTokens;
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.8,
+          minChildSize: 0.4,
+          maxChildSize: 0.95,
+          builder: (_, controller) => Column(
+            children: [
+              const SizedBox(height: 8),
+              Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: t.border,
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'Peladas (${summaries.length})',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Peladas (${summaries.length})',
+                    style: TextStyle(
+                      fontFamily: t.bodyFontFamily,
+                      color: t.textPrimary,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),
-            ),
-            Expanded(
-              child: ListView.separated(
-                controller: controller,
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                itemCount: summaries.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 8),
-                itemBuilder: (_, i) => PlayerSessionTile(
-                  summary: summaries[i],
-                  title: titles[summaries[i].sessionId],
+              Expanded(
+                child: ListView.separated(
+                  controller: controller,
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                  itemCount: summaries.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (_, i) => PlayerSessionTile(
+                    summary: summaries[i],
+                    title: titles[summaries[i].sessionId],
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
-      ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -132,6 +140,7 @@ class PlayerSessionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     final d = summary.date;
     final String fullDate =
         d == null ? 'sem data' : '${_two(d.day)}/${_two(d.month)}/${d.year}';
@@ -139,13 +148,8 @@ class PlayerSessionTile extends StatelessWidget {
         ? title!.trim()
         : 'Pelada de $fullDate';
 
-    return Container(
+    return AppCard(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.deepBlue,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.borderSubtle),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -161,8 +165,9 @@ class PlayerSessionTile extends StatelessWidget {
                       name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        fontFamily: tokens.bodyFontFamily,
+                        color: tokens.textPrimary,
                         fontWeight: FontWeight.w600,
                         fontSize: 14,
                       ),
@@ -171,8 +176,8 @@ class PlayerSessionTile extends StatelessWidget {
                     Text(
                       '$fullDate · ${summary.matches} '
                       '${summary.matches == 1 ? 'jogo' : 'jogos'}',
-                      style: const TextStyle(
-                        color: AppColors.textDim,
+                      style: TextStyle(
+                        color: tokens.textMuted,
                         fontSize: 11,
                       ),
                     ),
@@ -189,17 +194,17 @@ class PlayerSessionTile extends StatelessWidget {
               _Stat(
                 label: 'G+A',
                 value: summary.ga,
-                color: AppColors.highlightGreen,
+                color: tokens.success,
               ),
               const Spacer(),
-              _Result(letter: 'V', value: summary.wins, color: AppColors.success),
+              _Result(letter: 'V', value: summary.wins, color: tokens.success),
               const SizedBox(width: 8),
-              _Result(letter: 'E', value: summary.draws, color: Colors.amber),
+              _Result(letter: 'E', value: summary.draws, color: tokens.warning),
               const SizedBox(width: 8),
               _Result(
                 letter: 'D',
                 value: summary.losses,
-                color: Colors.redAccent,
+                color: tokens.error,
               ),
             ],
           ),
@@ -215,26 +220,27 @@ class _DateBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     return Container(
       width: 44,
       padding: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
-        color: AppColors.headerBlue,
-        borderRadius: BorderRadius.circular(10),
+        color: tokens.surfaceAlt,
+        borderRadius: BorderRadius.circular(tokens.controlRadius),
       ),
       child: Column(
         children: [
           Text(
             date == null ? '--' : _two(date!.day),
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
+            style: tokens.numberStyle(
+              color: tokens.textPrimary,
+              fontWeight: FontWeight.w700,
               fontSize: 16,
             ),
           ),
           Text(
             date == null ? '' : _months[date!.month - 1],
-            style: const TextStyle(color: AppColors.textDim, fontSize: 10),
+            style: TextStyle(color: tokens.textMuted, fontSize: 10),
           ),
         ],
       ),
@@ -245,16 +251,17 @@ class _DateBadge extends StatelessWidget {
 class _Stat extends StatelessWidget {
   final String label;
   final int value;
-  final Color color;
+  final Color? color;
 
   const _Stat({
     required this.label,
     required this.value,
-    this.color = Colors.white,
+    this.color,
   });
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     return Padding(
       padding: const EdgeInsets.only(right: 16),
       child: Column(
@@ -262,15 +269,15 @@ class _Stat extends StatelessWidget {
         children: [
           Text(
             '$value',
-            style: TextStyle(
-              color: color,
-              fontWeight: FontWeight.bold,
+            style: tokens.numberStyle(
+              color: color ?? tokens.textPrimary,
+              fontWeight: FontWeight.w700,
               fontSize: 16,
             ),
           ),
           Text(
             label,
-            style: const TextStyle(color: AppColors.textDim, fontSize: 10),
+            style: TextStyle(color: tokens.textMuted, fontSize: 10),
           ),
         ],
       ),
@@ -291,16 +298,17 @@ class _Result extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withOpacity(value > 0 ? 0.15 : 0.05),
-        borderRadius: BorderRadius.circular(8),
+        color: color.withValues(alpha: value > 0 ? 0.15 : 0.05),
+        borderRadius: BorderRadius.circular(tokens.chipRadius),
       ),
       child: Text(
         '$value$letter',
         style: TextStyle(
-          color: value > 0 ? color : AppColors.textDim,
+          color: value > 0 ? color : tokens.textMuted,
           fontWeight: FontWeight.w700,
           fontSize: 12,
         ),

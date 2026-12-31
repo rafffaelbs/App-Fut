@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../constants/app_colors.dart';
+import '../../theme/app_theme_tokens.dart';
 import '../../utils/stats_board_utils.dart';
 import 'stat_row.dart';
 
@@ -11,15 +11,17 @@ class SeeMoreButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     return InkWell(
       onTap: onTap,
-      child: const SizedBox(
+      child: SizedBox(
         height: 48,
         child: Center(
           child: Text(
             'Ver mais ›',
             style: TextStyle(
-              color: AppColors.highlightBlue,
+              fontFamily: tokens.bodyFontFamily,
+              color: tokens.accentText,
               fontSize: 13,
               fontWeight: FontWeight.w600,
             ),
@@ -30,7 +32,7 @@ class SeeMoreButton extends StatelessWidget {
   }
 }
 
-/// Casca dos quadros da grade: surface1 + borda, raio 12, rodapé "Ver mais".
+/// Casca dos quadros da grade: surface + borda + sombra do estilo ativo, rodapé "Ver mais".
 class StatBoardShell extends StatelessWidget {
   final String title;
   final String? subtitle;
@@ -52,11 +54,13 @@ class StatBoardShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.headerBlue,
-        border: Border.all(color: AppColors.borderSubtle),
-        borderRadius: BorderRadius.circular(12),
+        color: tokens.surface,
+        border: Border.all(color: tokens.border, width: tokens.borderWidth),
+        borderRadius: BorderRadius.circular(tokens.cardRadius),
+        boxShadow: tokens.cardShadow,
       ),
       child: Column(
         mainAxisSize: fillHeight ? MainAxisSize.max : MainAxisSize.min,
@@ -67,12 +71,24 @@ class StatBoardShell extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title,
-                    style: const TextStyle(
-                        color: AppColors.textWhite, fontSize: 16, fontWeight: FontWeight.bold)),
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontFamily: tokens.bodyFontFamily,
+                    color: tokens.textPrimary,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
                 if (subtitle != null)
-                  Text(subtitle!,
-                      style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                  Text(
+                    subtitle!,
+                    style: TextStyle(
+                      fontFamily: tokens.bodyFontFamily,
+                      color: tokens.textMuted,
+                      fontSize: 12,
+                    ),
+                  ),
               ],
             ),
           ),
@@ -81,7 +97,7 @@ class StatBoardShell extends StatelessWidget {
             child: child,
           ),
           if (fillHeight) const Spacer(),
-          const Divider(color: AppColors.borderSubtle, height: 1),
+          Divider(color: tokens.border, height: 1),
           if (onMore != null) SeeMoreButton(onTap: onMore!),
         ],
       ),
@@ -112,6 +128,7 @@ class StatBoardCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     final top = rows.take(5).toList();
     final positions = rankWithTies(top.map((r) => r.tieValue).toList());
     return StatBoardShell(
@@ -122,8 +139,14 @@ class StatBoardCard extends StatelessWidget {
       child: top.isEmpty
           ? Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Text(emptyText,
-                  style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+              child: Text(
+                emptyText,
+                style: TextStyle(
+                  fontFamily: tokens.bodyFontFamily,
+                  color: tokens.textMuted,
+                  fontSize: 12,
+                ),
+              ),
             )
           : Column(
               children: [

@@ -5,10 +5,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../constants/app_colors.dart';
 import '../../models/match_model.dart';
 import '../../models/player_model.dart';
+import '../../theme/app_theme_tokens.dart';
 import '../../utils/overall_calculator.dart';
 import '../../utils/tactical_formation.dart';
 import '../../utils/team_stats_calculator.dart';
 import '../player/fifa_card.dart';
+import '../shared/app_card.dart';
 
 class TeamPitchValidator extends StatefulWidget {
   final List<PlayerModel> allPlayers;
@@ -100,15 +102,16 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
     required String? iconPath,
     required String name,
     required double size,
-    Color backgroundColor = AppColors.headerBlue,
-    Color fallbackColor = Colors.white,
+    Color? backgroundColor,
+    Color? fallbackColor,
     double? fontSize,
   }) {
+    final tokens = context.appTokens;
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: backgroundColor,
+        color: backgroundColor ?? tokens.accentSoft,
         shape: BoxShape.circle,
       ),
       child: ClipOval(
@@ -116,7 +119,7 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
           iconPath: iconPath,
           name: name,
           size: size,
-          fallbackColor: fallbackColor,
+          fallbackColor: fallbackColor ?? tokens.accentText,
           fontSize: fontSize,
         ),
       ),
@@ -164,17 +167,20 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
   }
 
   void _openPlayerSelector() {
+    final tokens = context.appTokens;
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppColors.headerBlue,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      backgroundColor: tokens.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius:
+            BorderRadius.vertical(top: Radius.circular(tokens.cardRadius)),
       ),
       isScrollControlled: true,
       builder: (context) {
         String query = '';
         return StatefulBuilder(
           builder: (context, setModalState) {
+            final t = context.appTokens;
             final available = widget.allPlayers.where((p) {
               final inTeam = _selectedIds.contains(p.id);
               final matchesQuery = p.name.toLowerCase().contains(query.toLowerCase());
@@ -195,33 +201,44 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
+                      Text(
                         'Adicionar ao Time',
                         style: TextStyle(
-                          color: Colors.white,
+                          fontFamily: t.bodyFontFamily,
+                          color: t.textPrimary,
                           fontSize: 18,
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.close, color: Colors.white70),
+                        icon: Icon(Icons.close, color: t.textMuted),
                         onPressed: () => Navigator.pop(context),
                       ),
                     ],
                   ),
                   const SizedBox(height: 8),
                   TextField(
-                    style: const TextStyle(color: Colors.white),
+                    style: TextStyle(color: t.textPrimary),
                     decoration: InputDecoration(
                       hintText: 'Buscar jogador...',
-                      hintStyle: const TextStyle(color: Colors.white38),
-                      prefixIcon: const Icon(Icons.search, color: Colors.white54),
+                      hintStyle: TextStyle(color: t.textMuted),
+                      prefixIcon: Icon(Icons.search, color: t.textMuted),
                       filled: true,
-                      fillColor: AppColors.deepBlue,
+                      fillColor: t.surfaceAlt,
                       contentPadding: const EdgeInsets.symmetric(horizontal: 14),
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: BorderSide.none,
+                        borderRadius: BorderRadius.circular(t.controlRadius),
+                        borderSide: BorderSide(
+                          color: t.border,
+                          width: t.borderWidth,
+                        ),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(t.controlRadius),
+                        borderSide: BorderSide(
+                          color: t.border,
+                          width: t.borderWidth,
+                        ),
                       ),
                     ),
                     onChanged: (val) => setModalState(() => query = val),
@@ -229,16 +246,16 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
                   const SizedBox(height: 12),
                   Expanded(
                     child: available.isEmpty
-                        ? const Center(
+                        ? Center(
                             child: Text(
                               'Nenhum jogador encontrado',
-                              style: TextStyle(color: Colors.white38),
+                              style: TextStyle(color: t.textMuted),
                             ),
                           )
                         : ListView.separated(
                             itemCount: available.length,
                             separatorBuilder: (_, _) =>
-                                const Divider(color: Colors.white10, height: 1),
+                                Divider(color: t.border, height: 1),
                             itemBuilder: (context, index) {
                               final p = available[index];
                               final meta = widget.playerMaps[p.id] ?? {};
@@ -255,9 +272,9 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
                                 ),
                                 title: Text(
                                   p.name,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
+                                  style: TextStyle(
+                                    color: t.textPrimary,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                                 trailing: Container(
@@ -266,15 +283,15 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
                                     vertical: 4,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: AppColors.deepBlue,
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(color: AppColors.accentBlue, width: 1),
+                                    color: t.accentSoft,
+                                    borderRadius: BorderRadius.circular(t.chipRadius),
+                                    border: Border.all(color: t.accent, width: 1),
                                   ),
                                   child: Text(
                                     'OVR $overall',
-                                    style: const TextStyle(
-                                      color: AppColors.accentBlue,
-                                      fontWeight: FontWeight.bold,
+                                    style: TextStyle(
+                                      color: t.accentText,
+                                      fontWeight: FontWeight.w700,
                                       fontSize: 12,
                                     ),
                                   ),
@@ -298,8 +315,9 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     if (_isLoadingPrefs) {
-      return const Center(child: CircularProgressIndicator(color: AppColors.accentBlue));
+      return Center(child: CircularProgressIndicator(color: tokens.accent));
     }
 
     final stats = _selectedIds.length >= 2
@@ -310,58 +328,62 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // ── Card Superior: Cabeçalho & Seleção de Jogadores ────────────
-        Container(
+        AppCard(
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.headerBlue,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFF1E3A6E)),
-          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: AppColors.accentBlue.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(
-                          Icons.groups_rounded,
-                          color: AppColors.accentBlue,
-                          size: 24,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      const Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Valide as Estatísticas do Time',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: tokens.accentSoft,
+                            borderRadius: BorderRadius.circular(tokens.controlRadius),
                           ),
-                          Text(
-                            'Química e retrospecto de elenco',
-                            style: TextStyle(color: Colors.white54, fontSize: 12),
+                          child: Icon(
+                            Icons.groups_rounded,
+                            color: tokens.accentText,
+                            size: 24,
                           ),
-                        ],
-                      ),
-                    ],
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Valide as Estatísticas do Time',
+                                style: TextStyle(
+                                  fontFamily: tokens.bodyFontFamily,
+                                  color: tokens.textPrimary,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                'Química e retrospecto de elenco',
+                                style: TextStyle(
+                                  fontFamily: tokens.bodyFontFamily,
+                                  color: tokens.textMuted,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   // Botão para alternar formato visual (Cards vs Chips)
                   IconButton(
                     icon: Icon(
                       _useChips ? Icons.badge_outlined : Icons.account_circle_outlined,
-                      color: AppColors.accentBlue,
+                      color: tokens.accentText,
                       size: 22,
                     ),
                     tooltip: _useChips
@@ -379,21 +401,23 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
                 children: [
                   Text(
                     _formatTitle(_selectedIds.length),
-                    style: const TextStyle(
-                      color: AppColors.highlightGreen,
+                    style: TextStyle(
+                      fontFamily: tokens.bodyFontFamily,
+                      color: tokens.success,
                       fontSize: 13,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   if (_selectedIds.isNotEmpty)
                     InkWell(
                       onTap: _clearAll,
-                      child: const Text(
+                      child: Text(
                         'Limpar',
                         style: TextStyle(
-                          color: Colors.redAccent,
+                          fontFamily: tokens.bodyFontFamily,
+                          color: tokens.error,
                           fontSize: 12,
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -412,13 +436,13 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
                   ],
                   if (_selectedIds.length < 11)
                     ActionChip(
-                      avatar: const Icon(Icons.add, color: Colors.white, size: 16),
-                      label: const Text(
+                      avatar: Icon(Icons.add, color: tokens.accentText, size: 16),
+                      label: Text(
                         'Adicionar Jogador',
-                        style: TextStyle(color: Colors.white, fontSize: 12),
+                        style: TextStyle(color: tokens.textPrimary, fontSize: 12),
                       ),
-                      backgroundColor: AppColors.deepBlue,
-                      side: const BorderSide(color: AppColors.accentBlue, width: 1),
+                      backgroundColor: tokens.surfaceAlt,
+                      side: BorderSide(color: tokens.accent, width: 1),
                       onPressed: _openPlayerSelector,
                     ),
                 ],
@@ -437,67 +461,68 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
 
         // ── Resultados & Métricas do Time ────────────────────────────
         if (_selectedIds.length < 2) ...[
-          Container(
+          AppCard(
+            color: tokens.surfaceAlt,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
-            decoration: BoxDecoration(
-              color: AppColors.headerBlue.withValues(alpha: 0.5),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.white10),
-            ),
-            child: const Column(
+            child: Column(
               children: [
-                Icon(Icons.touch_app_outlined, color: AppColors.accentBlue, size: 36),
-                SizedBox(height: 12),
+                Icon(Icons.touch_app_outlined, color: tokens.accentText, size: 36),
+                const SizedBox(height: 12),
                 Text(
                   'Escolha pelo menos 2 jogadores',
                   style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
+                    fontFamily: tokens.bodyFontFamily,
+                    color: tokens.textPrimary,
+                    fontWeight: FontWeight.w700,
                     fontSize: 15,
                   ),
                 ),
-                SizedBox(height: 6),
+                const SizedBox(height: 6),
                 Text(
                   'Adicione atletas acima para ver o retrospecto conjunto no campo tático.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white54, fontSize: 13),
+                  style: TextStyle(
+                    fontFamily: tokens.bodyFontFamily,
+                    color: tokens.textMuted,
+                    fontSize: 13,
+                  ),
                 ),
               ],
             ),
           ),
         ] else if (stats != null && stats.matches == 0) ...[
           // Time nunca jogou junto
-          Container(
+          AppCard(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
-            decoration: BoxDecoration(
-              color: AppColors.headerBlue,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFF1E3A6E)),
-            ),
             child: Column(
               children: [
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.amber.withValues(alpha: 0.15),
+                    color: tokens.warning.withValues(alpha: 0.15),
                     shape: BoxShape.circle,
                   ),
                   child: const Text('🏟️', style: TextStyle(fontSize: 36)),
                 ),
                 const SizedBox(height: 16),
-                const Text(
+                Text(
                   'Esse time nunca jogou junto!',
                   style: TextStyle(
-                    color: Colors.white,
+                    fontFamily: tokens.bodyFontFamily,
+                    color: tokens.textPrimary,
                     fontSize: 18,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Nenhuma partida foi registrada com esses atletas atuando no mesmo time no período selecionado. Uma ótima formação para testar na próxima pelada!',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white60, fontSize: 13),
+                  style: TextStyle(
+                    fontFamily: tokens.bodyFontFamily,
+                    color: tokens.textMuted,
+                    fontSize: 13,
+                  ),
                 ),
               ],
             ),
@@ -511,6 +536,7 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
   }
 
   Widget _buildSelectedPlayerChip(String playerId) {
+    final tokens = context.appTokens;
     final player = widget.allPlayers.firstWhere(
       (p) => p.id == playerId,
       orElse: () => PlayerModel(id: playerId, name: playerId),
@@ -529,16 +555,21 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
       ),
       label: Text(
         player.name,
-        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+        style: TextStyle(
+          color: tokens.textPrimary,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
       ),
-      deleteIcon: const Icon(Icons.close, size: 14, color: Colors.white70),
+      deleteIcon: Icon(Icons.close, size: 14, color: tokens.textMuted),
       onDeleted: () => _removePlayer(playerId),
-      backgroundColor: AppColors.deepBlue,
-      side: const BorderSide(color: Color(0xFF1E3A6E)),
+      backgroundColor: tokens.surfaceAlt,
+      side: BorderSide(color: tokens.border, width: tokens.borderWidth),
     );
   }
 
   Widget _buildTacticalPitchCard() {
+    final tokens = context.appTokens;
     final count = _selectedIds.length;
     final lineCount = count > 1 ? count - 1 : 1;
     final presets = formationPresets(lineCount);
@@ -548,13 +579,8 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
 
     final formationLabel = formationRowsLabel(activeRows);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.headerBlue,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF1E3A6E)),
-      ),
-      clipBehavior: Clip.antiAlias,
+    return AppCard(
+      padding: EdgeInsets.zero,
       child: Column(
         children: [
           // Barra de título do campo tático com seletor de formação
@@ -563,48 +589,56 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    const Icon(Icons.stadium, color: AppColors.highlightGreen, size: 18),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Disposição em Campo ($formationLabel)',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
+                Flexible(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.stadium, color: tokens.success, size: 18),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          'Disposição em Campo ($formationLabel)',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: tokens.bodyFontFamily,
+                            color: tokens.textPrimary,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 8),
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     InkWell(
                       onTap: _toggleUseChips,
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(tokens.chipRadius),
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
-                          color: AppColors.deepBlue,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: AppColors.accentBlue, width: 1),
+                          color: tokens.accentSoft,
+                          borderRadius: BorderRadius.circular(tokens.chipRadius),
+                          border: Border.all(color: tokens.accent, width: 1),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
                               _useChips ? Icons.badge_outlined : Icons.account_circle_outlined,
-                              color: AppColors.accentBlue,
+                              color: tokens.accentText,
                               size: 14,
                             ),
                             const SizedBox(width: 4),
                             Text(
                               _useChips ? 'Cards' : 'Chips',
-                              style: const TextStyle(
-                                color: AppColors.accentBlue,
+                              style: TextStyle(
+                                color: tokens.accentText,
                                 fontSize: 11,
-                                fontWeight: FontWeight.bold,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ],
@@ -620,25 +654,25 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
                                 (_formationPresetIndex + 1) % presets.length;
                           });
                         },
-                        borderRadius: BorderRadius.circular(6),
+                        borderRadius: BorderRadius.circular(tokens.chipRadius),
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
-                            color: AppColors.deepBlue,
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: AppColors.accentBlue, width: 1),
+                            color: tokens.accentSoft,
+                            borderRadius: BorderRadius.circular(tokens.chipRadius),
+                            border: Border.all(color: tokens.accent, width: 1),
                           ),
-                          child: const Row(
+                          child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.swap_horiz, color: AppColors.accentBlue, size: 14),
-                              SizedBox(width: 4),
+                              Icon(Icons.swap_horiz, color: tokens.accentText, size: 14),
+                              const SizedBox(width: 4),
                               Text(
                                 'Formação',
                                 style: TextStyle(
-                                  color: AppColors.accentBlue,
+                                  color: tokens.accentText,
                                   fontSize: 11,
-                                  fontWeight: FontWeight.bold,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ],
@@ -652,13 +686,13 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
             ),
           ),
 
-          // Gramado tático
+          // Gramado tático (cor semântica fixa)
           Container(
             height: 240,
             margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
             decoration: BoxDecoration(
               color: const Color(0xFF184E28), // Tom de gramado elegante
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(tokens.controlRadius),
               border: Border.all(color: Colors.white24, width: 1.5),
               gradient: const LinearGradient(
                 begin: Alignment.topCenter,
@@ -812,18 +846,19 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
   }
 
   Widget _buildStatsResultCard(TeamStats stats) {
+    final tokens = context.appTokens;
     final String badgeText;
     final Color badgeColor;
 
     if (stats.winRate >= 70) {
       badgeText = '🔥 Time Imbatível';
-      badgeColor = AppColors.highlightGreen;
+      badgeColor = tokens.success;
     } else if (stats.winRate >= 50) {
       badgeText = '⚡ Equipe Competitiva';
-      badgeColor = AppColors.accentBlue;
+      badgeColor = tokens.accentText;
     } else {
       badgeText = '⚖️ Em Busca de Entrosamento';
-      badgeColor = Colors.amber;
+      badgeColor = tokens.warning;
     }
 
     String topScorerName = 'Nenhum';
@@ -835,12 +870,8 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
       topScorerName = '${p.name} (${stats.topScorerGoals} gols)';
     }
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.headerBlue,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF1E3A6E)),
-      ),
+    return AppCard(
+      padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -850,28 +881,36 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Retrospecto do Time',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Retrospecto do Time',
+                        style: TextStyle(
+                          fontFamily: tokens.bodyFontFamily,
+                          color: tokens.textPrimary,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                    Text(
-                      '${stats.matches} ${stats.matches == 1 ? 'partida disputada' : 'partidas disputadas'}',
-                      style: const TextStyle(color: Colors.white54, fontSize: 12),
-                    ),
-                  ],
+                      Text(
+                        '${stats.matches} ${stats.matches == 1 ? 'partida disputada' : 'partidas disputadas'}',
+                        style: TextStyle(
+                          fontFamily: tokens.bodyFontFamily,
+                          color: tokens.textMuted,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: badgeColor.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(8),
+                    color: badgeColor.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(tokens.chipRadius),
                     border: Border.all(color: badgeColor, width: 1),
                   ),
                   child: Text(
@@ -879,14 +918,14 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
                     style: TextStyle(
                       color: badgeColor,
                       fontSize: 11,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
               ],
             ),
           ),
-          const Divider(color: Color(0xFF1E3A6E), height: 1),
+          Divider(color: tokens.border, height: 1),
 
           // Grid de Métricas Principais
           Padding(
@@ -900,7 +939,7 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
                         label: 'V / E / D',
                         value: '${stats.wins} - ${stats.draws} - ${stats.losses}',
                         sub: '${stats.winRate.toStringAsFixed(0)}% vitórias',
-                        color: AppColors.highlightGreen,
+                        color: tokens.success,
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -909,7 +948,7 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
                         label: 'Aproveitamento',
                         value: '${stats.pointsPct.toStringAsFixed(0)}%',
                         sub: '${stats.points} pts somados',
-                        color: AppColors.accentBlue,
+                        color: tokens.accentText,
                       ),
                     ),
                   ],
@@ -922,7 +961,7 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
                         label: 'Gols Pró (Ataque)',
                         value: '${stats.goalsFor}',
                         sub: '${stats.goalsForAvg.toStringAsFixed(1)} por partida',
-                        color: Colors.amber,
+                        color: tokens.warning,
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -931,7 +970,7 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
                         label: 'Gols Contra (Defesa)',
                         value: '${stats.goalsAgainst}',
                         sub: '${stats.goalsAgainstAvg.toStringAsFixed(1)} por partida',
-                        color: Colors.redAccent,
+                        color: tokens.error,
                       ),
                     ),
                   ],
@@ -944,7 +983,7 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
                         label: 'Saldo de Gols',
                         value: '${stats.goalDiff >= 0 ? '+' : ''}${stats.goalDiff}',
                         sub: stats.goalDiff >= 0 ? 'Saldo positivo' : 'Saldo negativo',
-                        color: stats.goalDiff >= 0 ? AppColors.highlightGreen : Colors.redAccent,
+                        color: stats.goalDiff >= 0 ? tokens.success : tokens.error,
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -953,7 +992,7 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
                         label: 'Clean Sheets',
                         value: '${stats.cleanSheets}',
                         sub: 'Jogos sem sofrer gol',
-                        color: AppColors.highlightGreen,
+                        color: tokens.success,
                       ),
                     ),
                   ],
@@ -963,25 +1002,33 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     decoration: BoxDecoration(
-                      color: AppColors.deepBlue,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFF1E3A6E)),
+                      color: tokens.surfaceAlt,
+                      borderRadius: BorderRadius.circular(tokens.controlRadius),
+                      border: Border.all(
+                        color: tokens.border,
+                        width: tokens.borderWidth,
+                      ),
                     ),
                     child: Row(
                       children: [
                         const Text('⚽', style: TextStyle(fontSize: 18)),
                         const SizedBox(width: 10),
-                        const Text(
+                        Text(
                           'Artilheiro do time:',
-                          style: TextStyle(color: Colors.white70, fontSize: 12),
+                          style: TextStyle(
+                            fontFamily: tokens.bodyFontFamily,
+                            color: tokens.textMuted,
+                            fontSize: 12,
+                          ),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             topScorerName,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
+                            style: TextStyle(
+                              fontFamily: tokens.bodyFontFamily,
+                              color: tokens.textPrimary,
+                              fontWeight: FontWeight.w700,
                               fontSize: 13,
                             ),
                             overflow: TextOverflow.ellipsis,
@@ -997,20 +1044,21 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
 
           // Lista de Partidas em ExpansionTile
           if (stats.matchesList.isNotEmpty) ...[
-            const Divider(color: Color(0xFF1E3A6E), height: 1),
+            Divider(color: tokens.border, height: 1),
             Theme(
               data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
               child: ExpansionTile(
                 title: Text(
                   'Ver Todas as Partidas (${stats.matchesList.length})',
-                  style: const TextStyle(
-                    color: AppColors.accentBlue,
+                  style: TextStyle(
+                    fontFamily: tokens.bodyFontFamily,
+                    color: tokens.accentText,
                     fontSize: 13,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                iconColor: AppColors.accentBlue,
-                collapsedIconColor: Colors.white54,
+                iconColor: tokens.accentText,
+                collapsedIconColor: tokens.textMuted,
                 children: [
                   for (final match in stats.matchesList)
                     _buildMatchHistoryRow(match),
@@ -1029,33 +1077,45 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
     required String sub,
     required Color color,
   }) {
+    final tokens = context.appTokens;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.deepBlue,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFF1E3A6E)),
+        color: tokens.surfaceAlt,
+        borderRadius: BorderRadius.circular(tokens.controlRadius),
+        border: Border.all(
+          color: tokens.border,
+          width: tokens.borderWidth,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             label,
-            style: const TextStyle(color: Colors.white60, fontSize: 11),
+            style: TextStyle(
+              fontFamily: tokens.bodyFontFamily,
+              color: tokens.textMuted,
+              fontSize: 11,
+            ),
           ),
           const SizedBox(height: 4),
           Text(
             value,
-            style: TextStyle(
+            style: tokens.numberStyle(
               color: color,
               fontSize: 16,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 2),
           Text(
             sub,
-            style: const TextStyle(color: Colors.white38, fontSize: 10),
+            style: TextStyle(
+              fontFamily: tokens.bodyFontFamily,
+              color: tokens.textMuted,
+              fontSize: 10,
+            ),
           ),
         ],
       ),
@@ -1063,6 +1123,7 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
   }
 
   Widget _buildMatchHistoryRow(MatchModel match) {
+    final tokens = context.appTokens;
     // Determina se o time selecionado jogou como Red ou White
     final redIds = match.lineups.where((l) => l.isRed).map((l) => l.playerId).toSet();
     final isTeamRed = _selectedIds.every(redIds.contains);
@@ -1075,23 +1136,29 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
 
     if (teamScore > oppScore) {
       resultLetter = 'V';
-      resultColor = AppColors.highlightGreen;
+      resultColor = tokens.success;
     } else if (teamScore == oppScore) {
       resultLetter = 'E';
-      resultColor = Colors.amber;
+      resultColor = tokens.warning;
     } else {
       resultLetter = 'D';
-      resultColor = Colors.redAccent;
+      resultColor = tokens.error;
     }
 
     final dateStr = match.startTime != null
         ? DateFormat('dd/MM/yyyy HH:mm').format(match.startTime!)
         : 'Partida';
 
+    final teamKey = isTeamRed ? 'red' : 'white';
+    final rawTeamColor = TeamStyleManager.instance.styleOf(teamKey).accent;
+    final teamLabelColor = (!isTeamRed && !tokens.isDark && rawTeamColor.computeLuminance() > 0.7)
+        ? tokens.whiteTeamBorder
+        : rawTeamColor;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Colors.white10)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: tokens.border)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1103,15 +1170,15 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
                 height: 24,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: resultColor.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(4),
+                  color: resultColor.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(tokens.chipRadius),
                   border: Border.all(color: resultColor, width: 1),
                 ),
                 child: Text(
                   resultLetter,
                   style: TextStyle(
                     color: resultColor,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w700,
                     fontSize: 12,
                   ),
                 ),
@@ -1122,12 +1189,17 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
                 children: [
                   Text(
                     dateStr,
-                    style: const TextStyle(color: Colors.white70, fontSize: 12),
+                    style: TextStyle(
+                      fontFamily: tokens.bodyFontFamily,
+                      color: tokens.textPrimary,
+                      fontSize: 12,
+                    ),
                   ),
                   Text(
-                    TeamStyleManager.instance.styleOf(isTeamRed ? 'red' : 'white').fullLabel,
+                    TeamStyleManager.instance.styleOf(teamKey).fullLabel,
                     style: TextStyle(
-                      color: TeamStyleManager.instance.styleOf(isTeamRed ? 'red' : 'white').accent,
+                      fontFamily: tokens.bodyFontFamily,
+                      color: teamLabelColor,
                       fontSize: 10,
                     ),
                   ),
@@ -1137,10 +1209,10 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
           ),
           Text(
             '$teamScore x $oppScore',
-            style: const TextStyle(
-              color: Colors.white,
+            style: tokens.numberStyle(
+              color: tokens.textPrimary,
               fontSize: 15,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],

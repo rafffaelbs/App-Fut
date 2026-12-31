@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../constants/app_colors.dart';
+import '../../theme/app_theme_tokens.dart';
 import '../../utils/stats_board_utils.dart';
 import 'stat_row.dart';
 
@@ -13,6 +13,7 @@ Future<void> showFullRanking(
   String? footer,
   void Function(StatRow row)? onTapRow,
 }) {
+  final tokens = context.appTokens;
   Widget body(ScrollController? controller) => FullRankingList(
         title: title,
         rows: rows,
@@ -29,22 +30,30 @@ Future<void> showFullRanking(
   if (MediaQuery.of(context).size.width >= 600) {
     return showDialog<void>(
       context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: AppColors.surfaceElevated,
-        insetPadding: const EdgeInsets.all(24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480, maxHeight: 640),
-          child: body(null),
-        ),
-      ),
+      builder: (ctx) {
+        final t = ctx.appTokens;
+        return Dialog(
+          backgroundColor: t.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(t.cardRadius),
+            side: BorderSide(color: t.border, width: t.borderWidth),
+          ),
+          insetPadding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480, maxHeight: 640),
+            child: body(null),
+          ),
+        );
+      },
     );
   }
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.surfaceElevated,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+    backgroundColor: tokens.surface,
+    shape: RoundedRectangleBorder(
+      borderRadius:
+          BorderRadius.vertical(top: Radius.circular(tokens.cardRadius)),
     ),
     builder: (ctx) => DraggableScrollableSheet(
       expand: false,
@@ -81,6 +90,7 @@ class _FullRankingListState extends State<FullRankingList> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     // Posição vem do ranking completo, não do filtro de busca.
     final positions = rankWithTies(widget.rows.map((r) => r.tieValue).toList());
     final q = _query.trim().toLowerCase();
@@ -95,7 +105,7 @@ class _FullRankingListState extends State<FullRankingList> {
           width: 36,
           height: 4,
           decoration: BoxDecoration(
-            color: AppColors.borderSubtle,
+            color: tokens.border,
             borderRadius: BorderRadius.circular(2),
           ),
         ),
@@ -103,26 +113,46 @@ class _FullRankingListState extends State<FullRankingList> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: Align(
             alignment: Alignment.centerLeft,
-            child: Text(widget.title,
-                style: const TextStyle(
-                    color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
+            child: Text(
+              widget.title,
+              style: TextStyle(
+                fontFamily: tokens.bodyFontFamily,
+                color: tokens.textPrimary,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: TextField(
             onChanged: (v) => setState(() => _query = v),
-            style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
+            style: TextStyle(
+              fontFamily: tokens.bodyFontFamily,
+              color: tokens.textPrimary,
+              fontSize: 14,
+            ),
             decoration: InputDecoration(
               hintText: 'Buscar por nome',
-              hintStyle: const TextStyle(color: AppColors.textMuted),
-              prefixIcon: const Icon(Icons.search, color: AppColors.textMuted),
+              hintStyle: TextStyle(color: tokens.textMuted),
+              prefixIcon: Icon(Icons.search, color: tokens.textMuted),
               filled: true,
-              fillColor: AppColors.surfaceSubtle,
+              fillColor: tokens.surfaceAlt,
               contentPadding: EdgeInsets.zero,
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide.none,
+                borderRadius: BorderRadius.circular(tokens.controlRadius),
+                borderSide: BorderSide(
+                  color: tokens.border,
+                  width: tokens.borderWidth,
+                ),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(tokens.controlRadius),
+                borderSide: BorderSide(
+                  color: tokens.border,
+                  width: tokens.borderWidth,
+                ),
               ),
             ),
           ),
@@ -130,9 +160,16 @@ class _FullRankingListState extends State<FullRankingList> {
         const SizedBox(height: 8),
         Expanded(
           child: visible.isEmpty
-              ? const Center(
-                  child: Text('Nada encontrado',
-                      style: TextStyle(color: AppColors.textMuted, fontSize: 12)))
+              ? Center(
+                  child: Text(
+                    'Nada encontrado',
+                    style: TextStyle(
+                      fontFamily: tokens.bodyFontFamily,
+                      color: tokens.textMuted,
+                      fontSize: 12,
+                    ),
+                  ),
+                )
               : ListView.builder(
                   controller: widget.controller,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -144,7 +181,9 @@ class _FullRankingListState extends State<FullRankingList> {
                       position: positions[i],
                       height: 56,
                       showAvatar: true,
-                      onTap: widget.onTapRow == null ? null : () => widget.onTapRow!(widget.rows[i]),
+                      onTap: widget.onTapRow == null
+                          ? null
+                          : () => widget.onTapRow!(widget.rows[i]),
                     );
                   },
                 ),
@@ -152,8 +191,14 @@ class _FullRankingListState extends State<FullRankingList> {
         if (widget.footer != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-            child: Text(widget.footer!,
-                style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+            child: Text(
+              widget.footer!,
+              style: TextStyle(
+                fontFamily: tokens.bodyFontFamily,
+                color: tokens.textMuted,
+                fontSize: 12,
+              ),
+            ),
           ),
       ],
     );

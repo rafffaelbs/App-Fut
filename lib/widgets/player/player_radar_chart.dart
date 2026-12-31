@@ -1,7 +1,8 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
-import '../../constants/app_colors.dart';
+import '../../theme/app_theme_tokens.dart';
+import '../shared/app_card.dart';
 
 /// Gráfico radar "Perfil do Jogador" com Ataque, Visão, Defesa, Tática e Gana.
 class PlayerRadarChart extends StatelessWidget {
@@ -16,6 +17,7 @@ class PlayerRadarChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     final int games = playerStats['games'] ?? 0;
     if (games == 0) return const SizedBox();
 
@@ -45,66 +47,73 @@ class PlayerRadarChart extends StatelessWidget {
     double ganaScore = 0;
     if (games > 0) ganaScore = ((wins * 3 + draws * 1) / (games * 3)) * 100;
 
-    return Container(
+    return AppCard(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.headerBlue,
-        borderRadius: BorderRadius.circular(18),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Row(
+              Row(
                 children: [
-                  Icon(Icons.radar, color: AppColors.accentBlue),
-                  SizedBox(width: 8),
+                  Icon(Icons.radar, color: tokens.accentText),
+                  const SizedBox(width: 8),
                   Text(
                     'Perfil do Jogador',
                     style: TextStyle(
-                      color: Colors.white,
+                      fontFamily: tokens.bodyFontFamily,
+                      color: tokens.textPrimary,
                       fontSize: 18,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ],
               ),
               IconButton(
-                icon: const Icon(
+                icon: Icon(
                   Icons.info_outline,
-                  color: Colors.white54,
+                  color: tokens.textMuted,
                   size: 20,
                 ),
                 onPressed: () {
                   showDialog(
                     context: context,
-                    builder: (ctx) => AlertDialog(
-                      backgroundColor: AppColors.deepBlue,
-                      title: const Text(
-                        'Entenda o Gráfico',
-                        style: TextStyle(color: Colors.white, fontSize: 18),
-                      ),
-                      content: const Text(
-                        'Ataque: Média de Gols por jogo.\n\n'
-                        'Visão: Média de Assistências por jogo.\n\n'
-                        'Defesa: Frequência de jogos sem sofrer gol (Clean Sheets).\n\n'
-                        'Tática: Porcentagem de gols do time sem sua participação direta.\n\n'
-                        'Gana: Taxa de vitórias e empates (Aproveitamento).',
-                        style: TextStyle(color: Colors.white70, fontSize: 14),
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          child: const Text(
-                            'Entendi',
-                            style: TextStyle(color: AppColors.accentBlue),
+                    builder: (ctx) {
+                      final t = ctx.appTokens;
+                      return AlertDialog(
+                        backgroundColor: t.surface,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(t.cardRadius),
+                          side: BorderSide(
+                            color: t.border,
+                            width: t.borderWidth,
                           ),
                         ),
-                      ],
-                    ),
+                        title: Text(
+                          'Entenda o Gráfico',
+                          style: TextStyle(color: t.textPrimary, fontSize: 18),
+                        ),
+                        content: Text(
+                          'Ataque: Média de Gols por jogo.\n\n'
+                          'Visão: Média de Assistências por jogo.\n\n'
+                          'Defesa: Frequência de jogos sem sofrer gol (Clean Sheets).\n\n'
+                          'Tática: Porcentagem de gols do time sem sua participação direta.\n\n'
+                          'Gana: Taxa de vitórias e empates (Aproveitamento).',
+                          style: TextStyle(color: t.textMuted, fontSize: 14),
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            child: Text(
+                              'Entendi',
+                              style: TextStyle(color: t.accentText),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
                   );
                 },
               ),
@@ -117,10 +126,17 @@ class PlayerRadarChart extends StatelessWidget {
               RadarChartData(
                 tickCount: 5,
                 ticksTextStyle: const TextStyle(color: Colors.transparent),
-                tickBorderData: const BorderSide(color: Colors.white12),
-                gridBorderData: const BorderSide(
-                  color: Colors.white24,
+                tickBorderData:
+                    BorderSide(color: tokens.border.withValues(alpha: 0.6)),
+                gridBorderData: BorderSide(
+                  color: tokens.border,
                   width: 1.5,
+                ),
+                titleTextStyle: TextStyle(
+                  fontFamily: tokens.bodyFontFamily,
+                  color: tokens.textMuted,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
                 ),
                 radarBackgroundColor: Colors.transparent,
                 borderData: FlBorderData(show: false),
@@ -137,8 +153,8 @@ class PlayerRadarChart extends StatelessWidget {
                 },
                 dataSets: [
                   RadarDataSet(
-                    fillColor: AppColors.accentBlue.withValues(alpha: 0.4),
-                    borderColor: AppColors.accentBlue,
+                    fillColor: tokens.accent.withValues(alpha: 0.35),
+                    borderColor: tokens.accent,
                     entryRadius: 3,
                     dataEntries: [
                       RadarEntry(value: attackScore),
@@ -150,8 +166,8 @@ class PlayerRadarChart extends StatelessWidget {
                   ),
                 ],
               ),
-              swapAnimationDuration: const Duration(milliseconds: 150),
-              swapAnimationCurve: Curves.linear,
+              duration: const Duration(milliseconds: 150),
+              curve: Curves.linear,
             ),
           ),
         ],
