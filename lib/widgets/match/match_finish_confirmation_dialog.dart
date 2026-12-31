@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../theme/app_theme_tokens.dart';
 import '../../utils/constants.dart';
 import '../../utils/player_identity.dart';
+import '../shared/app_sheet_drag_handle.dart';
 
 enum MatchExitType {
   removeWhite,
@@ -181,11 +182,12 @@ class _MatchFinishConfirmationDialogState
         final tokens = bCtx.appTokens;
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16),
+            padding: const EdgeInsets.only(bottom: 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                const AppSheetDragHandle(),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                   child: Text(
@@ -426,77 +428,97 @@ class _MatchFinishConfirmationDialogState
           ),
         ),
         actions: [
-          Row(
+          Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              // Botão 1: "Alterar na Mão" com mesmo peso visual
-              Expanded(
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: tokens.textPrimary,
-                    side: BorderSide(color: tokens.border),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(tokens.controlRadius),
+              Row(
+                children: [
+                  // Botão 1: "Alterar na Mão" com mesmo peso visual
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: tokens.textPrimary,
+                        side: BorderSide(color: tokens.border),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(tokens.controlRadius),
+                        ),
+                      ),
+                      onPressed: _openManualSelection,
+                      icon: const Icon(Icons.tune, size: 18),
+                      label: const Text(
+                        'Alterar na Mão',
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                      ),
                     ),
                   ),
-                  onPressed: _openManualSelection,
-                  icon: const Icon(Icons.tune, size: 18),
-                  label: const Text(
-                    'Alterar na Mão',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                  const SizedBox(width: 10),
+                  // Botão 2: "Confirmar" com timer de proteção
+                  Expanded(
+                    child: Semantics(
+                      enabled: !isConfirmDisabled,
+                      label: isConfirmDisabled
+                          ? 'Confirmar ação, aguarde $_remainingSeconds segundos'
+                          : 'Confirmar ação',
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: isConfirmDisabled
+                              ? tokens.surfaceAlt
+                              : tokens.accent,
+                          foregroundColor: isConfirmDisabled
+                              ? tokens.textMuted
+                              : tokens.onAccent,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          elevation: isConfirmDisabled ? 0 : 2,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(tokens.controlRadius),
+                          ),
+                        ),
+                        onPressed: isConfirmDisabled
+                            ? null
+                            : () {
+                                Navigator.pop(context);
+                                if (widget.onConfirmFull != null) {
+                                  widget.onConfirmFull!(
+                                    _currentAction,
+                                    _mixAll,
+                                    _restCoringas,
+                                  );
+                                } else if (widget.onConfirmMix != null) {
+                                  widget.onConfirmMix!(_currentAction, _mixAll);
+                                } else {
+                                  widget.onConfirm(_currentAction);
+                                }
+                              },
+                        icon: Icon(
+                          isConfirmDisabled ? Icons.hourglass_top : Icons.check,
+                          size: 18,
+                        ),
+                        label: Text(
+                          isConfirmDisabled
+                              ? 'Confirmar ($_remainingSeconds)'
+                              : 'Confirmar',
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
-              const SizedBox(width: 10),
-              // Botão 2: "Confirmar" com timer de proteção
-              Expanded(
-                child: Semantics(
-                  enabled: !isConfirmDisabled,
-                  label: isConfirmDisabled
-                      ? 'Confirmar ação, aguarde $_remainingSeconds segundos'
-                      : 'Confirmar ação',
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: isConfirmDisabled
-                          ? tokens.surfaceAlt
-                          : tokens.accent,
-                      foregroundColor: isConfirmDisabled
-                          ? tokens.textMuted
-                          : tokens.onAccent,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      elevation: isConfirmDisabled ? 0 : 2,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(tokens.controlRadius),
-                      ),
-                    ),
-                    onPressed: isConfirmDisabled
-                        ? null
-                        : () {
-                            Navigator.pop(context);
-                            if (widget.onConfirmFull != null) {
-                              widget.onConfirmFull!(
-                                _currentAction,
-                                _mixAll,
-                                _restCoringas,
-                              );
-                            } else if (widget.onConfirmMix != null) {
-                              widget.onConfirmMix!(_currentAction, _mixAll);
-                            } else {
-                              widget.onConfirm(_currentAction);
-                            }
-                          },
-                    icon: Icon(
-                      isConfirmDisabled ? Icons.hourglass_top : Icons.check,
-                      size: 18,
-                    ),
-                    label: Text(
-                      isConfirmDisabled
-                          ? 'Confirmar ($_remainingSeconds)'
-                          : 'Confirmar',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                      ),
+              const SizedBox(height: 6),
+              SizedBox(
+                width: double.infinity,
+                child: TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(
+                    'Cancelar',
+                    style: TextStyle(
+                      color: tokens.textMuted,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),

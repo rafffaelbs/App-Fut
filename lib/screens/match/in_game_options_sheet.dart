@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../app/app_services.dart';
 import '../../theme/app_theme_tokens.dart';
 import '../../utils/constants.dart';
+import '../../widgets/shared/app_sheet_drag_handle.dart';
 
 void showMatchActionSheet({
   required BuildContext context,
@@ -21,6 +22,7 @@ void showMatchActionSheet({
       final tokens = c.appTokens;
       return Wrap(
         children: [
+          const AppSheetDragHandle(),
           ListTile(
             leading: Icon(Icons.person_add, color: tokens.success),
             title: Text(
@@ -188,16 +190,68 @@ void showInGameOptionsSheet({
   final parentTokens = context.appTokens;
   showModalBottomSheet(
     context: context,
+    isScrollControlled: true,
     backgroundColor: parentTokens.surface,
     builder: (ctx) {
       final tokens = ctx.appTokens;
+      final managementChips = <Widget>[
+        if (isGk)
+          chip(tokens, Icons.swap_horiz_rounded, const Color(0xFFEA580C),
+              'Trocar goleiro', onSwapGoalkeeper,
+              ctx: ctx),
+        if (isLinePlayer || isGk)
+          chip(tokens, Icons.sync_alt, tokens.textMuted, 'Substituir',
+              onSubstitute,
+              ctx: ctx),
+        if (coringaEnabled && isLinePlayer && !isCoringaPlayer)
+          chip(
+            tokens,
+            Icons.auto_awesome,
+            isCoringaPending ? tokens.textMuted : const Color(0xFFD97706),
+            isCoringaPending
+                ? 'Coringa após o jogo'
+                : 'Ativar coringa (após jogo)',
+            () => onActivateCoringaAfterMatch?.call(),
+            ctx: ctx,
+          ),
+        if (coringaEnabled && isLinePlayer && isCoringaPlayer) ...[
+          if (onSwapWithNextCoringa != null)
+            chip(
+              tokens,
+              Icons.swap_horiz,
+              const Color(0xFFD97706),
+              'Trocar coringa',
+              onSwapWithNextCoringa,
+              ctx: ctx,
+            ),
+          if (onRemoveCoringaWithoutSub != null)
+            chip(
+              tokens,
+              Icons.person_remove_outlined,
+              const Color(0xFFEA580C),
+              'Tirar coringa',
+              onRemoveCoringaWithoutSub,
+              ctx: ctx,
+            ),
+          chip(
+            tokens,
+            Icons.block,
+            tokens.textMuted,
+            'Desativar coringa (bloqueado)',
+            () => onDeactivateCoringaBlocked?.call(),
+            ctx: ctx,
+          ),
+        ],
+      ];
+
       return SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              const AppSheetDragHandle(),
               Text(
                 "${player['name']}",
                 style: TextStyle(
@@ -207,12 +261,33 @@ void showInGameOptionsSheet({
                 ),
               ),
               const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: tokens.success,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(tokens.controlRadius),
+                    ),
+                  ),
+                  icon: const Icon(Icons.sports_soccer, size: 20),
+                  label: const Text(
+                    'Gol',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                  ),
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    onGoal();
+                  },
+                ),
+              ),
+              const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  chip(tokens, Icons.sports_soccer, tokens.success, 'Gol', onGoal,
-                      ctx: ctx),
                   chip(tokens, Icons.error_outline, tokens.error, 'Gol contra',
                       onOwnGoal,
                       ctx: ctx),
@@ -221,57 +296,18 @@ void showInGameOptionsSheet({
                       ctx: ctx),
                   chip(tokens, Icons.style, tokens.error, 'Vermelho', onRedCard,
                       ctx: ctx),
-                  if (isGk)
-                    chip(tokens, Icons.swap_horiz_rounded, const Color(0xFFEA580C),
-                        'Trocar goleiro', onSwapGoalkeeper,
-                        ctx: ctx),
-                  if (isLinePlayer || isGk)
-                    chip(tokens, Icons.sync_alt, tokens.textMuted, 'Substituir',
-                        onSubstitute,
-                        ctx: ctx),
-                  if (coringaEnabled && isLinePlayer && !isCoringaPlayer)
-                    chip(
-                      tokens,
-                      Icons.auto_awesome,
-                      isCoringaPending
-                          ? tokens.textMuted
-                          : const Color(0xFFD97706),
-                      isCoringaPending
-                          ? 'Coringa após o jogo'
-                          : 'Ativar coringa (após jogo)',
-                      () => onActivateCoringaAfterMatch?.call(),
-                      ctx: ctx,
-                    ),
-                  if (coringaEnabled && isLinePlayer && isCoringaPlayer) ...[
-                    if (onSwapWithNextCoringa != null)
-                      chip(
-                        tokens,
-                        Icons.swap_horiz,
-                        const Color(0xFFD97706),
-                        'Trocar coringa',
-                        onSwapWithNextCoringa,
-                        ctx: ctx,
-                      ),
-                    if (onRemoveCoringaWithoutSub != null)
-                      chip(
-                        tokens,
-                        Icons.person_remove_outlined,
-                        const Color(0xFFEA580C),
-                        'Tirar coringa',
-                        onRemoveCoringaWithoutSub,
-                        ctx: ctx,
-                      ),
-                    chip(
-                      tokens,
-                      Icons.block,
-                      tokens.textMuted,
-                      'Desativar coringa (bloqueado)',
-                      () => onDeactivateCoringaBlocked?.call(),
-                      ctx: ctx,
-                    ),
-                  ],
                 ],
               ),
+              if (managementChips.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Divider(color: tokens.border, height: 1),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: managementChips,
+                ),
+              ],
             ],
           ),
         ),
@@ -315,23 +351,41 @@ void showMatchSettingsSheet({
     builder: (ctx) => StatefulBuilder(
       builder: (context, setModalState) {
         final tokens = context.appTokens;
+        Widget sectionHeader(String title) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Text(
+              title,
+              style: TextStyle(
+                color: tokens.accentText,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.6,
+              ),
+            ),
+          );
+        }
+
         return SafeArea(
           child: SingleChildScrollView(
-            child: Wrap(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                const AppSheetDragHandle(),
                 Padding(
-                  padding: const EdgeInsets.all(16.0),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                   child: Text(
                     "Configurações da Partida",
                     style: TextStyle(
-                      color: tokens.textMuted,
+                      color: tokens.textPrimary,
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
+                sectionHeader("Visual do campo"),
                 SwitchListTile(
-                  activeThumbColor: tokens.accent,
                   title: Text(
                     "Campo tático ou lista",
                     style: TextStyle(color: tokens.textPrimary),
@@ -347,7 +401,6 @@ void showMatchSettingsSheet({
                   },
                 ),
                 SwitchListTile(
-                  activeThumbColor: tokens.accent,
                   title: Text(
                     "Campo tático horizontal",
                     style: TextStyle(color: tokens.textPrimary),
@@ -365,7 +418,6 @@ void showMatchSettingsSheet({
                   },
                 ),
                 SwitchListTile(
-                  activeThumbColor: tokens.accent,
                   title: Text(
                     "Usar cards no campo tático",
                     style: TextStyle(color: tokens.textPrimary),
@@ -385,8 +437,9 @@ void showMatchSettingsSheet({
                     await prefs.setBool('pitch_use_chips', !val);
                   },
                 ),
+                Divider(color: tokens.border),
+                sectionHeader("Regras desta pelada"),
                 SwitchListTile(
-                  activeThumbColor: tokens.accent,
                   title: Text(
                     "Obrigatório ter goleiro para começar",
                     style: TextStyle(color: tokens.textPrimary),
@@ -404,7 +457,6 @@ void showMatchSettingsSheet({
                   },
                 ),
                 SwitchListTile(
-                  activeThumbColor: tokens.accent,
                   title: Text(
                     "Timer de proteção ao confirmar",
                     style: TextStyle(color: tokens.textPrimary),
@@ -422,7 +474,6 @@ void showMatchSettingsSheet({
                   },
                 ),
                 SwitchListTile(
-                  activeThumbColor: tokens.accent,
                   title: Text(
                     "Fila equilibrada",
                     style: TextStyle(color: tokens.textPrimary),
@@ -440,9 +491,7 @@ void showMatchSettingsSheet({
                   },
                 ),
                 if (onSetCoringaConfig != null) ...[
-                  Divider(color: tokens.border),
                   SwitchListTile(
-                    activeThumbColor: const Color(0xFFD97706),
                     title: Text(
                       "Fila de coringa",
                       style: TextStyle(color: tokens.textPrimary),
