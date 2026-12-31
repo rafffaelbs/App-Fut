@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import '../utils/friendly_error.dart';
-import '../constants/app_colors.dart';
 import '../models/session_model.dart';
 import 'package:app_do_fut/app/app_services.dart';
+import '../theme/app_theme_tokens.dart';
 import '../utils/session_grouping.dart';
 import '../widgets/session/session_delete_dialog.dart';
 import '../widgets/session/session_form_sheet.dart';
 import '../widgets/session/session_list_tile.dart';
+import '../widgets/shared/app_state_views.dart';
 import '../services/admin_action_gate.dart';
 import '../services/coringa_config_store.dart';
 import 'tournament_dashboard_screen.dart';
@@ -235,15 +236,15 @@ class _SessionsScreenState extends State<SessionsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     final groups = groupSessionsByMonth(sessions);
     return Scaffold(
-      backgroundColor: AppColors.deepBlue,
+      backgroundColor: Colors.transparent,
       body: isLoading && sessions.isEmpty
-          ? const Center(
-              child: CircularProgressIndicator(color: AppColors.accentBlue))
+          ? const AppLoadingState()
           : RefreshIndicator(
-              color: AppColors.accentBlue,
-              backgroundColor: AppColors.surfaceElevated,
+              color: tokens.accent,
+              backgroundColor: tokens.surface,
               onRefresh: _loadSessions,
               child: sessions.isEmpty
                   ? ListView(
@@ -278,9 +279,10 @@ class _SessionsScreenState extends State<SessionsScreen> {
             ),
       floatingActionButton: _canAdminister
           ? FloatingActionButton(
-              backgroundColor: AppColors.accentBlue,
+              backgroundColor: tokens.accent,
+              foregroundColor: tokens.onAccent,
               onPressed: () => _openSessionForm(),
-              child: const Icon(Icons.add, color: Colors.white),
+              child: Icon(Icons.add, color: tokens.onAccent),
             )
           : null,
     );
@@ -301,22 +303,24 @@ class _MonthHeaderDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    final tokens = context.appTokens;
     return Container(
       height: _height,
       alignment: Alignment.centerLeft,
       padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: AppColors.deepBlue,
+        color: tokens.bg,
         border: Border(
           bottom: BorderSide(
-            color: overlapsContent ? AppColors.borderSubtle : Colors.transparent,
+            color: overlapsContent ? tokens.border : Colors.transparent,
           ),
         ),
       ),
       child: Text(
         title.toUpperCase(),
-        style: const TextStyle(
-          color: AppColors.textMuted,
+        style: TextStyle(
+          fontFamily: tokens.bodyFontFamily,
+          color: tokens.textMuted,
           fontSize: 12,
           fontWeight: FontWeight.w600,
           letterSpacing: 0.8,
@@ -335,31 +339,11 @@ class _EmptySessions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.only(top: MediaQuery.of(context).size.height * 0.22),
-      child: Column(
-        children: [
-          Container(
-            width: 96,
-            height: 96,
-            decoration: BoxDecoration(
-              color: AppColors.headerBlue,
-              shape: BoxShape.circle,
-              border: Border.all(color: AppColors.borderSubtle),
-            ),
-            child: const Icon(Icons.sports_soccer,
-                size: 44, color: AppColors.textDim),
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Nenhuma pelada criada neste grupo.',
-            style: TextStyle(color: AppColors.textMuted, fontSize: 14),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Puxe para atualizar ou crie a primeira no botão +.',
-            style: TextStyle(color: AppColors.textDim, fontSize: 12),
-          ),
-        ],
+      padding: EdgeInsets.only(top: MediaQuery.of(context).size.height * 0.2),
+      child: const AppEmptyState(
+        icon: Icons.sports_soccer,
+        title: 'Nenhuma pelada criada neste grupo.',
+        subtitle: 'Puxe para atualizar ou crie a primeira no botão +.',
       ),
     );
   }

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:app_do_fut/app/app_services.dart';
-import '../constants/app_colors.dart';
+import '../theme/app_theme_tokens.dart';
 
 // --- IMPORT YOUR ACTUAL SCREENS ---
 import 'match_screen.dart';
@@ -69,24 +69,25 @@ class _TournamentDashboardScreenState extends State<TournamentDashboardScreen> {
       ),
     ];
 
+    final tokens = context.appTokens;
     final safeIndex = _currentIndex.clamp(0, screens.length - 1);
 
     return Scaffold(
-      backgroundColor: AppColors.deepBlue,
+      backgroundColor: tokens.bg,
       body: screens[safeIndex],
 
       bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          color: AppColors.headerBlue,
+        decoration: BoxDecoration(
+          color: tokens.surface,
           border: Border(
-            top: BorderSide(color: AppColors.borderSubtle, width: 1),
+            top: BorderSide(color: tokens.border, width: tokens.borderWidth),
           ),
         ),
         child: BottomNavigationBar(
-          backgroundColor: AppColors.headerBlue,
+          backgroundColor: tokens.surface,
           elevation: 0,
-          selectedItemColor: AppColors.accentBlue,
-          unselectedItemColor: AppColors.textDim,
+          selectedItemColor: tokens.accent,
+          unselectedItemColor: tokens.textMuted,
           selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
           unselectedLabelStyle: const TextStyle(fontSize: 12),
           currentIndex: safeIndex,

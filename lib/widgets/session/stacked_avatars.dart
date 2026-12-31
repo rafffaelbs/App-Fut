@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../constants/app_colors.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/app_theme_tokens.dart';
 import '../shared/ranking_player_bits.dart';
 
 /// Avatares sobrepostos (30%) dos confirmados: no máximo [maxVisible] e um
@@ -21,6 +20,7 @@ class StackedAvatars extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (players.isEmpty) return const SizedBox.shrink();
+    final tokens = context.appTokens;
     final visible = players.take(maxVisible).toList();
     final extra = players.length - visible.length;
     final step = size * 0.7;
@@ -48,14 +48,14 @@ class StackedAvatars extends StatelessWidget {
                   width: size - 4,
                   height: size - 4,
                   alignment: Alignment.center,
-                  decoration: const BoxDecoration(
-                    color: AppColors.surfaceSubtle,
+                  decoration: BoxDecoration(
+                    color: tokens.surfaceAlt,
                     shape: BoxShape.circle,
                   ),
                   child: Text(
                     '+$extra',
-                    style: AppTheme.number(
-                      color: AppColors.textMuted,
+                    style: tokens.numberStyle(
+                      color: tokens.textMuted,
                       fontSize: 10,
                       fontWeight: FontWeight.w600,
                     ),
@@ -81,8 +81,8 @@ class _Ring extends StatelessWidget {
         width: size,
         height: size,
         alignment: Alignment.center,
-        decoration: const BoxDecoration(
-          color: AppColors.headerBlue,
+        decoration: BoxDecoration(
+          color: context.appTokens.surface,
           shape: BoxShape.circle,
         ),
         child: child,

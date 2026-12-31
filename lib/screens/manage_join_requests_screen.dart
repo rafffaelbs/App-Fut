@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
-import '../constants/app_colors.dart';
 import '../models/player_model.dart';
+import '../theme/app_theme_tokens.dart';
+import '../widgets/shared/app_card.dart';
+import '../widgets/shared/app_state_views.dart';
 import 'package:app_do_fut/app/app_services.dart';
 
 class ManageJoinRequestsScreen extends StatefulWidget {
@@ -112,11 +114,14 @@ class _ManageJoinRequestsScreenState extends State<ManageJoinRequestsScreen> {
 
     await showModalBottomSheet(
       context: context,
-      backgroundColor: AppColors.headerBlue,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      backgroundColor: context.appTokens.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(context.appTokens.cardRadius),
+        ),
       ),
       builder: (sheetContext) {
+        final tokens = sheetContext.appTokens;
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -126,31 +131,39 @@ class _ManageJoinRequestsScreenState extends State<ManageJoinRequestsScreen> {
               children: [
                 Text(
                   'Aprovar "$requestedName"',
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+                  style: TextStyle(
+                    color: tokens.textPrimary,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
                 ),
                 const SizedBox(height: 4),
-                const Text(
+                Text(
                   'Crie um perfil novo ou vincule a um jogador que já existe no elenco (sem login), pra não perder o histórico e as estatísticas dele.',
-                  style: TextStyle(color: Colors.white54, fontSize: 12),
+                  style: TextStyle(color: tokens.textMuted, fontSize: 12),
                 ),
                 const SizedBox(height: 16),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const CircleAvatar(
-                    backgroundColor: AppColors.accentBlue,
-                    child: Icon(Icons.person_add, color: Colors.white),
+                  leading: CircleAvatar(
+                    backgroundColor: tokens.accent,
+                    child: Icon(Icons.person_add, color: tokens.onAccent),
                   ),
-                  title: const Text('Criar perfil novo', style: TextStyle(color: Colors.white)),
+                  title: Text('Criar perfil novo', style: TextStyle(color: tokens.textPrimary)),
                   onTap: () {
                     Navigator.pop(sheetContext);
                     _approve(request);
                   },
                 ),
                 if (ghostPlayers.isNotEmpty) ...[
-                  const Divider(color: Colors.white24, height: 24),
-                  const Text(
+                  Divider(color: tokens.border, height: 24),
+                  Text(
                     'Ou vincular a um jogador existente:',
-                    style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      color: tokens.textMuted,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   ConstrainedBox(
@@ -162,12 +175,15 @@ class _ManageJoinRequestsScreenState extends State<ManageJoinRequestsScreen> {
                         final player = ghostPlayers[index];
                         return ListTile(
                           contentPadding: EdgeInsets.zero,
-                          leading: const CircleAvatar(
-                            backgroundColor: AppColors.highlightGreen,
-                            child: Icon(Icons.groups, color: AppColors.deepBlue),
+                          leading: CircleAvatar(
+                            backgroundColor: tokens.success,
+                            child: const Icon(Icons.groups, color: Colors.white),
                           ),
-                          title: Text(player.displayName, style: const TextStyle(color: Colors.white)),
-                          subtitle: const Text('Jogador sem login (fantasma)', style: TextStyle(color: Colors.white38, fontSize: 11)),
+                          title: Text(player.displayName, style: TextStyle(color: tokens.textPrimary)),
+                          subtitle: Text(
+                            'Jogador sem login (fantasma)',
+                            style: TextStyle(color: tokens.textMuted, fontSize: 11),
+                          ),
                           onTap: () {
                             Navigator.pop(sheetContext);
                             _approve(request, existingPlayerId: player.id);
@@ -187,18 +203,27 @@ class _ManageJoinRequestsScreenState extends State<ManageJoinRequestsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     return Scaffold(
-      backgroundColor: AppColors.deepBlue,
+      backgroundColor: tokens.bg,
       appBar: AppBar(
-        backgroundColor: AppColors.headerBlue,
-        title: const Text('Solicitações de entrada', style: TextStyle(color: Colors.white)),
-        iconTheme: const IconThemeData(color: Colors.white),
+        backgroundColor:
+            tokens.headerGradient == null ? tokens.headerBg : Colors.transparent,
+        flexibleSpace: tokens.headerGradient != null
+            ? Container(decoration: BoxDecoration(gradient: tokens.headerGradient))
+            : null,
+        title: Text(
+          'Solicitações de entrada',
+          style: tokens.displayStyle(fontSize: 20, color: tokens.headerText),
+        ),
+        iconTheme: IconThemeData(color: tokens.headerText),
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.accentBlue))
+          ? const AppLoadingState()
           : _requests.isEmpty
-              ? const Center(
-                  child: Text('Nenhuma solicitação pendente.', style: TextStyle(color: Colors.white54)),
+              ? const AppEmptyState(
+                  icon: Icons.person_add_outlined,
+                  title: 'Nenhuma solicitação pendente.',
                 )
               : ListView.builder(
                   padding: const EdgeInsets.all(16),
@@ -207,43 +232,45 @@ class _ManageJoinRequestsScreenState extends State<ManageJoinRequestsScreen> {
                     final req = _requests[index];
                     final requestId = req['id'].toString();
                     final isProcessing = _processingIds.contains(requestId);
-                    return Container(
+                    return AppCard(
                       margin: const EdgeInsets.only(bottom: 12),
                       padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: AppColors.headerBlue,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
                       child: Row(
                         children: [
-                          const CircleAvatar(
-                            backgroundColor: AppColors.accentBlue,
-                            child: Icon(Icons.person, color: Colors.white),
+                          CircleAvatar(
+                            backgroundColor: tokens.accent,
+                            child: Icon(Icons.person, color: tokens.onAccent),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
                               (req['requested_name'] ?? '').toString(),
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                              style: TextStyle(
+                                color: tokens.textPrimary,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                           if (isProcessing)
-                            const Padding(
-                              padding: EdgeInsets.symmetric(horizontal: 12),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 12),
                               child: SizedBox(
                                 width: 20,
                                 height: 20,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accentBlue),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: tokens.accent,
+                                ),
                               ),
                             )
                           else if (_canAdminister) ...[
                             IconButton(
-                              icon: const Icon(Icons.check_circle, color: AppColors.highlightGreen),
+                              icon: Icon(Icons.check_circle, color: tokens.success),
                               tooltip: 'Aprovar',
                               onPressed: () => _openApproveOptions(req),
                             ),
                             IconButton(
-                              icon: const Icon(Icons.cancel, color: Colors.redAccent),
+                              icon: Icon(Icons.cancel, color: tokens.error),
                               tooltip: 'Rejeitar',
                               onPressed: () => _reject(req),
                             ),

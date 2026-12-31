@@ -4,12 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import 'package:audioplayers/audioplayers.dart';
-import '../constants/app_colors.dart';
 import 'package:app_do_fut/app/app_services.dart';
 import '../constants/cosmetic_effects.dart';
 import '../models/cosmetic_effect.dart';
+import '../theme/app_theme_tokens.dart';
 import '../utils/constants.dart';
 import '../utils/cosmetic_resolver.dart';
+import '../widgets/shared/app_card.dart';
+import '../widgets/shared/app_confirm_dialog.dart';
+import '../widgets/shared/app_state_views.dart';
 import '../widgets/shared/player_name_text.dart';
 import '../widgets/shared/player_avatar_frame.dart';
 
@@ -204,10 +207,16 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
+          final tokens = ctx.appTokens;
           return Container(
-            decoration: const BoxDecoration(
-              color: AppColors.headerBlue,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+            decoration: BoxDecoration(
+              color: tokens.surface,
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(tokens.cardRadius),
+              ),
+              border: Border(
+                top: BorderSide(color: tokens.border, width: tokens.borderWidth),
+              ),
             ),
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
             child: Column(
@@ -220,23 +229,23 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                     height: 4,
                     margin: const EdgeInsets.only(bottom: 16),
                     decoration: BoxDecoration(
-                      color: Colors.white24,
+                      color: tokens.border,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                 ),
                 Text(
                   "Som de Gol: $playerName",
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: tokens.textPrimary,
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
                 const SizedBox(height: 4),
-                const Text(
+                Text(
                   "Toque nos sons na ordem desejada para criar um loop de gols (1º gol, 2º gol...).",
-                  style: TextStyle(color: Colors.white54, fontSize: 12),
+                  style: TextStyle(color: tokens.textMuted, fontSize: 12),
                 ),
                 if (selectedFiles.isNotEmpty) ...[
                   const SizedBox(height: 12),
@@ -244,9 +253,9 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                     width: double.infinity,
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: AppColors.deepBlue.withValues(alpha: 0.5),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: Colors.amber.withValues(alpha: 0.3)),
+                      color: tokens.surfaceAlt,
+                      borderRadius: BorderRadius.circular(tokens.controlRadius),
+                      border: Border.all(color: Colors.amber.withValues(alpha: 0.45)),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -269,12 +278,12 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                                 visualDensity: VisualDensity.compact,
                                 padding: const EdgeInsets.symmetric(horizontal: 4),
                                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                backgroundColor: Colors.amber.withValues(alpha: 0.2),
+                                backgroundColor: Colors.amber.withValues(alpha: 0.18),
                                 side: const BorderSide(color: Colors.amber, width: 0.8),
                                 label: Text(
                                   "${i + 1}º ${getGoalAudioLabel(selectedFiles[i])}",
-                                  style: const TextStyle(
-                                    color: Colors.white,
+                                  style: TextStyle(
+                                    color: tokens.textPrimary,
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -304,7 +313,7 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                   child: ListView.separated(
                     shrinkWrap: true,
                     itemCount: availableGoalAudios.length,
-                    separatorBuilder: (_, __) => const Divider(color: Colors.white10, height: 1),
+                    separatorBuilder: (_, __) => Divider(color: tokens.border, height: 1),
                     itemBuilder: (c, idx) {
                       final item = availableGoalAudios[idx];
                       final file = item['file']!;
@@ -342,13 +351,13 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                         title: Text(
                           label,
                           style: TextStyle(
-                            color: isSelected ? Colors.amber : Colors.white,
+                            color: isSelected ? Colors.amber : tokens.textPrimary,
                             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                           ),
                         ),
                         subtitle: Text(
                           file,
-                          style: const TextStyle(color: Colors.white38, fontSize: 11),
+                          style: TextStyle(color: tokens.textMuted, fontSize: 11),
                         ),
                         trailing: IconButton(
                           icon: isSelected
@@ -409,7 +418,7 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                       backgroundColor: Colors.amber,
                       foregroundColor: Colors.black,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(tokens.controlRadius),
                       ),
                     ),
                     icon: const Icon(Icons.check, size: 20),
@@ -433,7 +442,7 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                     width: double.infinity,
                     child: TextButton.icon(
                       style: TextButton.styleFrom(
-                        foregroundColor: Colors.redAccent,
+                        foregroundColor: tokens.error,
                       ),
                       icon: const Icon(Icons.delete_outline, size: 18),
                       label: const Text("Redefinir para Padrão"),
@@ -479,6 +488,7 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, st) {
+          final tokens = c.appTokens;
           final filtered = candidates
               .where((p) => (p['name']?.toString() ?? '')
                   .toLowerCase()
@@ -486,10 +496,14 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
               .toList();
 
           return AlertDialog(
-            backgroundColor: AppColors.headerBlue,
-            title: const Text(
+            backgroundColor: tokens.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(tokens.cardRadius),
+              side: BorderSide(color: tokens.border, width: tokens.borderWidth),
+            ),
+            title: Text(
               "Escolher Jogador",
-              style: TextStyle(color: Colors.white),
+              style: TextStyle(color: tokens.textPrimary),
             ),
             contentPadding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
             content: SizedBox(
@@ -499,17 +513,21 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                 children: [
                   TextField(
                     autofocus: true,
-                    style: const TextStyle(color: Colors.white),
+                    style: TextStyle(color: tokens.textPrimary),
                     decoration: InputDecoration(
                       hintText: "Buscar nome...",
-                      hintStyle: const TextStyle(color: Colors.white30),
-                      prefixIcon: const Icon(Icons.search, color: Colors.white54),
+                      hintStyle: TextStyle(color: tokens.textMuted),
+                      prefixIcon: Icon(Icons.search, color: tokens.textMuted),
                       filled: true,
-                      fillColor: AppColors.deepBlue,
+                      fillColor: tokens.surfaceAlt,
                       contentPadding: const EdgeInsets.symmetric(vertical: 0),
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: BorderSide.none,
+                        borderRadius: BorderRadius.circular(tokens.controlRadius),
+                        borderSide: BorderSide(color: tokens.border),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(tokens.controlRadius),
+                        borderSide: BorderSide(color: tokens.border),
                       ),
                     ),
                     onChanged: (val) => st(() => searchQuery = val),
@@ -517,20 +535,20 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                   const SizedBox(height: 12),
                   Expanded(
                     child: filtered.isEmpty
-                        ? const Center(
+                        ? Center(
                             child: Text(
                               "Nenhum jogador encontrado.",
-                              style: TextStyle(color: Colors.white54),
+                              style: TextStyle(color: tokens.textMuted),
                             ),
                           )
                         : ListView.builder(
                             itemCount: filtered.length,
                             itemBuilder: (c, i) => ListTile(
                               contentPadding: EdgeInsets.zero,
-                              leading: const Icon(Icons.person, color: Colors.white54),
+                              leading: Icon(Icons.person, color: tokens.textMuted),
                               title: Text(
                                 filtered[i]['name']?.toString() ?? '',
-                                style: const TextStyle(color: Colors.white),
+                                style: TextStyle(color: tokens.textPrimary),
                               ),
                               onTap: () {
                                 Navigator.pop(c);
@@ -548,7 +566,7 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(c),
-                child: const Text("Cancelar", style: TextStyle(color: Colors.redAccent)),
+                child: Text("Cancelar", style: TextStyle(color: tokens.error)),
               ),
             ],
           );
@@ -667,25 +685,40 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, st) {
+          final tokens = c.appTokens;
           Widget effectRadio(String? value, String label, Color? swatch, String desc) {
             return RadioListTile<String?>(
               value: value,
               groupValue: selectedEffect,
               activeColor: swatch ?? Colors.amber,
-              title: Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14)),
-              subtitle: Text(desc, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+              title: Text(
+                label,
+                style: TextStyle(
+                  color: tokens.textPrimary,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                ),
+              ),
+              subtitle: Text(desc, style: TextStyle(color: tokens.textMuted, fontSize: 11)),
               onChanged: (v) => st(() => selectedEffect = v),
             );
           }
 
           return AlertDialog(
-            backgroundColor: AppColors.headerBlue,
+            backgroundColor: tokens.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(tokens.cardRadius),
+              side: BorderSide(color: tokens.border, width: tokens.borderWidth),
+            ),
             title: Row(
               children: [
                 Expanded(
                   child: Text(
                     player['name']?.toString() ?? 'Jogador',
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      color: tokens.textPrimary,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ],
@@ -704,23 +737,26 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                       decoration: BoxDecoration(
                         color: isBolaDeOuro
                             ? Colors.amber.withValues(alpha: 0.15)
-                            : Colors.white.withValues(alpha: 0.04),
-                        borderRadius: BorderRadius.circular(12),
+                            : tokens.surfaceAlt,
+                        borderRadius: BorderRadius.circular(tokens.controlRadius),
                         border: Border.all(
-                          color: isBolaDeOuro ? Colors.amber : Colors.white12,
+                          color: isBolaDeOuro ? Colors.amber : tokens.border,
                           width: isBolaDeOuro ? 1.5 : 1,
                         ),
                       ),
                       child: SwitchListTile(
                         value: isBolaDeOuro,
-                        activeColor: Colors.amber,
-                        title: const Text(
+                        activeThumbColor: Colors.amber,
+                        title: Text(
                           "👑 Bola de Ouro",
-                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                            color: tokens.textPrimary,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                        subtitle: const Text(
+                        subtitle: Text(
                           "Melhor da temporada (moldura dourada)",
-                          style: TextStyle(color: Colors.white70, fontSize: 11),
+                          style: TextStyle(color: tokens.textMuted, fontSize: 11),
                         ),
                         onChanged: (v) {
                           st(() {
@@ -743,23 +779,26 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                     ),
 
                     // Ordem lógica e hierárquica dos efeitos:
-                    effectRadio(null, kNoCosmeticEffectLabel, Colors.white54, kNoCosmeticEffectDescription),
+                    effectRadio(null, kNoCosmeticEffectLabel, tokens.textMuted, kNoCosmeticEffectDescription),
                     for (final d in kCosmeticEffects)
                       effectRadio(d.effect.dbValue, d.legendLabel, d.frameColor, d.description),
 
-                    const Divider(color: Colors.white12),
+                    Divider(color: tokens.border),
 
                     // Craque do Mês
                     CheckboxListTile(
                       value: monthlyHighlight,
                       activeColor: const Color(0xFF00E5FF),
-                      title: const Text(
+                      title: Text(
                         "Craque do Mês 🏅",
-                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                        style: TextStyle(
+                          color: tokens.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                      subtitle: const Text(
+                      subtitle: Text(
                         "Moldura safira + estrelas cumulativas no card",
-                        style: TextStyle(color: Colors.white54, fontSize: 11),
+                        style: TextStyle(color: tokens.textMuted, fontSize: 11),
                       ),
                       onChanged: (v) => st(() => monthlyHighlight = v ?? false),
                     ),
@@ -771,9 +810,9 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            Text(
                               "Quantas vezes ganhou?",
-                              style: TextStyle(color: Colors.white70, fontSize: 12),
+                              style: TextStyle(color: tokens.textMuted, fontSize: 12),
                             ),
                             const SizedBox(height: 8),
                             Wrap(
@@ -788,12 +827,12 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                                     decoration: BoxDecoration(
                                       color: selected
                                           ? const Color(0xFF2979FF)
-                                          : AppColors.deepBlue,
+                                          : tokens.surfaceAlt,
                                       borderRadius: BorderRadius.circular(20),
                                       border: Border.all(
                                         color: selected
                                             ? const Color(0xFF00E5FF)
-                                            : Colors.white24,
+                                            : tokens.border,
                                         width: selected ? 1.5 : 1,
                                       ),
                                     ),
@@ -803,7 +842,7 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                                         Text(
                                           '$n',
                                           style: TextStyle(
-                                            color: selected ? Colors.white : Colors.white54,
+                                            color: selected ? Colors.white : tokens.textMuted,
                                             fontWeight: FontWeight.w700,
                                             fontSize: 13,
                                           ),
@@ -812,7 +851,7 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                                           Icons.star_rounded,
                                           color: selected
                                               ? const Color(0xFFFFD700)
-                                              : Colors.white24,
+                                              : tokens.textMuted,
                                           size: 13,
                                         ),
                                       ],
@@ -832,7 +871,7 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(c),
-                child: const Text("Cancelar", style: TextStyle(color: Colors.white54)),
+                child: Text("Cancelar", style: TextStyle(color: tokens.textMuted)),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(backgroundColor: Colors.amber),
@@ -910,6 +949,7 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, st) {
+          final tokens = c.appTokens;
           final filtered = candidates
               .where((p) => (p['name']?.toString() ?? '')
                   .toLowerCase()
@@ -917,8 +957,15 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
               .toList();
 
           return AlertDialog(
-            backgroundColor: AppColors.headerBlue,
-            title: const Text("Escolher Jogador", style: TextStyle(color: Colors.white)),
+            backgroundColor: tokens.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(tokens.cardRadius),
+              side: BorderSide(color: tokens.border, width: tokens.borderWidth),
+            ),
+            title: Text(
+              "Escolher Jogador",
+              style: TextStyle(color: tokens.textPrimary),
+            ),
             contentPadding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
             content: SizedBox(
               width: double.maxFinite,
@@ -927,17 +974,21 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                 children: [
                   TextField(
                     autofocus: true,
-                    style: const TextStyle(color: Colors.white),
+                    style: TextStyle(color: tokens.textPrimary),
                     decoration: InputDecoration(
                       hintText: "Buscar nome...",
-                      hintStyle: const TextStyle(color: Colors.white30),
-                      prefixIcon: const Icon(Icons.search, color: Colors.white54),
+                      hintStyle: TextStyle(color: tokens.textMuted),
+                      prefixIcon: Icon(Icons.search, color: tokens.textMuted),
                       filled: true,
-                      fillColor: AppColors.deepBlue,
+                      fillColor: tokens.surfaceAlt,
                       contentPadding: const EdgeInsets.symmetric(vertical: 0),
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: BorderSide.none,
+                        borderRadius: BorderRadius.circular(tokens.controlRadius),
+                        borderSide: BorderSide(color: tokens.border),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(tokens.controlRadius),
+                        borderSide: BorderSide(color: tokens.border),
                       ),
                     ),
                     onChanged: (val) => st(() => searchQuery = val),
@@ -945,18 +996,21 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                   const SizedBox(height: 12),
                   Expanded(
                     child: filtered.isEmpty
-                        ? const Center(
-                            child: Text("Nenhum jogador encontrado.", style: TextStyle(color: Colors.white54)),
+                        ? Center(
+                            child: Text(
+                              "Nenhum jogador encontrado.",
+                              style: TextStyle(color: tokens.textMuted),
+                            ),
                           )
                         : ListView.builder(
                             itemCount: filtered.length,
                             itemBuilder: (c, i) => ListTile(
                               contentPadding: EdgeInsets.zero,
-                              leading: const Icon(Icons.person, color: Colors.white54),
+                              leading: Icon(Icons.person, color: tokens.textMuted),
                               title: PlayerNameText(
                                 name: filtered[i]['name']?.toString() ?? '',
                                 nameEffect: filtered[i]['name_effect']?.toString(),
-                                style: const TextStyle(color: Colors.white),
+                                style: TextStyle(color: tokens.textPrimary),
                               ),
                               onTap: () {
                                 Navigator.pop(c);
@@ -971,7 +1025,7 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(c),
-                child: const Text("Cancelar", style: TextStyle(color: Colors.redAccent)),
+                child: Text("Cancelar", style: TextStyle(color: tokens.error)),
               ),
             ],
           );
@@ -980,9 +1034,9 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
     );
   }
 
-  Widget _buildEffectsTab() {
+  Widget _buildEffectsTab(AppThemeTokens tokens) {
     if (_isLoading) {
-      return const Center(child: CircularProgressIndicator(color: AppColors.accentBlue));
+      return const AppLoadingState();
     }
 
     final withEffect = _allPlayers
@@ -1003,24 +1057,19 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
       children: [
         Column(
           children: [
-            Container(
-              width: double.infinity,
+            AppCard(
               margin: const EdgeInsets.all(16),
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.headerBlue,
-                borderRadius: BorderRadius.circular(12),
-              ),
               child: Row(
                 children: [
-                  const Icon(Icons.info_outline, color: Colors.white54, size: 18),
+                  Icon(Icons.info_outline, color: tokens.textMuted, size: 18),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       _canEditCosmetics
                           ? "Nome dourado/prata/bronze aparece em toda tela (partida, ranking, elenco, etc). O selo de craque do mês só aparece no pódio do ranking."
                           : "Somente administradores podem alterar efeitos de jogadores.",
-                      style: const TextStyle(color: Colors.white70, fontSize: 12),
+                      style: TextStyle(color: tokens.textMuted, fontSize: 12),
                     ),
                   ),
                 ],
@@ -1028,15 +1077,9 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
             ),
             Expanded(
               child: withEffect.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: const [
-                          Icon(Icons.auto_awesome_outlined, color: Colors.white24, size: 64),
-                          SizedBox(height: 12),
-                          Text("Nenhum efeito definido ainda.", style: TextStyle(color: Colors.white54)),
-                        ],
-                      ),
+                  ? const AppEmptyState(
+                      icon: Icons.auto_awesome_outlined,
+                      title: "Nenhum efeito definido ainda.",
                     )
                   : ListView.builder(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 88),
@@ -1061,14 +1104,10 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                           return d == null ? (e ?? '') : d.legendLabel;
                         }
 
-                        return Container(
+                        return AppCard(
                           margin: const EdgeInsets.only(bottom: 12),
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: AppColors.headerBlue,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: effectColor.withValues(alpha: 0.4)),
-                          ),
+                          borderColor: effectColor.withValues(alpha: 0.45),
                           child: ListTile(
                             contentPadding: EdgeInsets.zero,
                             leading: PlayerAvatarFrame(
@@ -1088,7 +1127,10 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                             title: PlayerNameText(
                               name: player['name']?.toString() ?? 'Jogador',
                               nameEffect: effect,
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                              style: TextStyle(
+                                color: tokens.textPrimary,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                             subtitle: Text(
                               [
@@ -1103,13 +1145,16 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                               style: TextStyle(color: effectColor.withValues(alpha: 0.9), fontSize: 12),
                             ),
                             trailing: isSaving
-                                ? const SizedBox(
+                                ? SizedBox(
                                     width: 20,
                                     height: 20,
-                                    child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accentBlue),
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: tokens.accent,
+                                    ),
                                   )
                                 : IconButton(
-                                    icon: const Icon(Icons.edit_outlined, color: Colors.white70),
+                                    icon: Icon(Icons.edit_outlined, color: tokens.textMuted),
                                     tooltip: "Editar efeito",
                                     onPressed: _canEditCosmetics ? () => _showEffectConfigDialog(player) : null,
                                   ),
@@ -1209,9 +1254,10 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.deepBlue,
+      backgroundColor: context.appTokens.surface,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setSheetState) {
+          final tokens = context.appTokens;
           return Padding(
             padding: EdgeInsets.only(
               bottom: MediaQuery.of(ctx).viewInsets.bottom,
@@ -1229,8 +1275,8 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                     const SizedBox(width: 8),
                     Text(
                       isEditing ? "Editar Troféu" : "Criar Novo Troféu",
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: tokens.textPrimary,
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                       ),
@@ -1238,9 +1284,9 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                   ],
                 ),
                 const SizedBox(height: 20),
-                const Text(
+                Text(
                   "Escolha o Ícone (Assets):",
-                  style: TextStyle(color: Colors.white70, fontSize: 12),
+                  style: TextStyle(color: tokens.textMuted, fontSize: 12),
                 ),
                 const SizedBox(height: 8),
                 SizedBox(
@@ -1258,11 +1304,11 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                           margin: const EdgeInsets.only(right: 12),
                           decoration: BoxDecoration(
                             color: isSelected
-                                ? AppColors.headerBlue
+                                ? tokens.surfaceAlt
                                 : Colors.transparent,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(tokens.controlRadius),
                             border: Border.all(
-                              color: isSelected ? Colors.amber : Colors.white12,
+                              color: isSelected ? Colors.amber : tokens.border,
                               width: isSelected ? 2 : 1,
                             ),
                           ),
@@ -1272,9 +1318,9 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                               asset,
                               fit: BoxFit.contain,
                               // Caso a imagem não exista ainda, mostra um ícone genérico
-                              errorBuilder: (c, e, s) => const Icon(
+                              errorBuilder: (c, e, s) => Icon(
                                 Icons.image_not_supported,
-                                color: Colors.white24,
+                                color: tokens.textMuted,
                               ),
                             ),
                           ),
@@ -1286,19 +1332,19 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                 const SizedBox(height: 16),
                 TextField(
                   controller: titleController,
-                  style: const TextStyle(color: Colors.white),
-                  decoration: const InputDecoration(
+                  style: TextStyle(color: tokens.textPrimary),
+                  decoration: InputDecoration(
                     labelText: "Nome do Prêmio (ex: Melhor de Março)",
-                    labelStyle: TextStyle(color: Colors.white54),
+                    labelStyle: TextStyle(color: tokens.textMuted),
                   ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: descController,
-                  style: const TextStyle(color: Colors.white),
-                  decoration: const InputDecoration(
+                  style: TextStyle(color: tokens.textPrimary),
+                  decoration: InputDecoration(
                     labelText: "Descrição curta (ex: Artilheiro e MVP)",
-                    labelStyle: TextStyle(color: Colors.white54),
+                    labelStyle: TextStyle(color: tokens.textMuted),
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -1347,11 +1393,9 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
     );
   }
 
-  Widget _buildAudiosTab() {
+  Widget _buildAudiosTab(AppThemeTokens tokens) {
     if (_isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.accentBlue),
-      );
+      return const AppLoadingState();
     }
 
     final withAudio = _allPlayers
@@ -1365,24 +1409,19 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
       children: [
         Column(
           children: [
-            Container(
-              width: double.infinity,
+            AppCard(
               margin: const EdgeInsets.all(16),
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.headerBlue,
-                borderRadius: BorderRadius.circular(12),
-              ),
               child: Row(
                 children: [
-                  const Icon(Icons.info_outline, color: Colors.white54, size: 18),
+                  Icon(Icons.info_outline, color: tokens.textMuted, size: 18),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       _canEditGoalSounds
                           ? "Jogadores com áudio de comemoração configurado (assets/audio). Quem não estiver aqui usa o som padrão do gol."
                           : "Somente administradores podem alterar os áudios de gol por esta tela.",
-                      style: const TextStyle(color: Colors.white70, fontSize: 12),
+                      style: TextStyle(color: tokens.textMuted, fontSize: 12),
                     ),
                   ),
                 ],
@@ -1390,18 +1429,9 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
             ),
             Expanded(
               child: withAudio.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.music_off, color: Colors.white24, size: 64),
-                          const SizedBox(height: 12),
-                          const Text(
-                            "Nenhum jogador com áudio customizado ainda.",
-                            style: TextStyle(color: Colors.white54),
-                          ),
-                        ],
-                      ),
+                  ? const AppEmptyState(
+                      icon: Icons.music_off,
+                      title: "Nenhum jogador com áudio customizado ainda.",
                     )
                   : ListView.builder(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 88),
@@ -1413,38 +1443,39 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                         final bool isUploading = _uploadingPlayerId == playerId;
                         final bool isPlaying = _playingPreviewId == playerId;
 
-                        return Container(
+                        return AppCard(
                           margin: const EdgeInsets.only(bottom: 12),
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: AppColors.headerBlue,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: Colors.amber.withOpacity(0.4)),
-                          ),
+                          borderColor: Colors.amber.withValues(alpha: 0.4),
                           child: ListTile(
                             contentPadding: EdgeInsets.zero,
                             leading: CircleAvatar(
-                              backgroundColor: Colors.amber.withOpacity(0.15),
+                              backgroundColor: Colors.amber.withValues(alpha: 0.15),
                               child: const Icon(Icons.music_note, color: Colors.amber),
                             ),
                             title: Text(
                               player['name']?.toString() ?? 'Jogador',
-                              style: const TextStyle(
-                                color: Colors.white,
+                              style: TextStyle(
+                                color: tokens.textPrimary,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
                             subtitle: Text(
                               getGoalAudioLabel(soundUrl),
-                              style: TextStyle(color: Colors.amber.shade200, fontSize: 12),
+                              style: TextStyle(
+                                color: tokens.isDark
+                                    ? Colors.amber.shade200
+                                    : const Color(0xFF92400E),
+                                fontSize: 12,
+                              ),
                             ),
                             trailing: isUploading
-                                ? const SizedBox(
+                                ? SizedBox(
                                     width: 20,
                                     height: 20,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
-                                      color: AppColors.accentBlue,
+                                      color: tokens.accent,
                                     ),
                                   )
                                 : Row(
@@ -1459,7 +1490,7 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                                       ),
                                       if (_canEditGoalSounds)
                                         IconButton(
-                                          icon: const Icon(Icons.swap_horiz, color: Colors.white70),
+                                          icon: Icon(Icons.swap_horiz, color: tokens.textMuted),
                                           tooltip: "Trocar áudio",
                                           onPressed: () => _showAudioPickerModal(
                                             playerId,
@@ -1468,7 +1499,7 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                                         ),
                                       if (_canEditGoalSounds)
                                         IconButton(
-                                          icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                                          icon: Icon(Icons.delete_outline, color: tokens.error),
                                           tooltip: "Remover áudio",
                                           onPressed: () => _removeGoalSound(playerId),
                                         ),
@@ -1501,14 +1532,19 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     return Scaffold(
-      backgroundColor: AppColors.deepBlue,
+      backgroundColor: tokens.bg,
       appBar: AppBar(
-        backgroundColor: AppColors.headerBlue,
-        iconTheme: const IconThemeData(color: Colors.white),
+        backgroundColor:
+            tokens.headerGradient == null ? tokens.headerBg : Colors.transparent,
+        flexibleSpace: tokens.headerGradient != null
+            ? Container(decoration: BoxDecoration(gradient: tokens.headerGradient))
+            : null,
+        iconTheme: IconThemeData(color: tokens.headerText),
         title: Text(
           _showOnlyBadgesTab ? "Troféus e Insígnias" : "Customizações",
-          style: const TextStyle(color: Colors.white),
+          style: tokens.displayStyle(fontSize: 20, color: tokens.headerText),
         ),
         centerTitle: true,
         bottom: _showOnlyBadgesTab
@@ -1516,8 +1552,8 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
             : TabBar(
                 controller: _tabController,
                 indicatorColor: Colors.amber,
-                labelColor: Colors.amber,
-                unselectedLabelColor: Colors.white54,
+                labelColor: tokens.headerText,
+                unselectedLabelColor: tokens.headerText.withValues(alpha: 0.65),
                 tabs: const [
                   Tab(text: "Troféus", icon: Icon(Icons.emoji_events)),
                   Tab(text: "Efeitos", icon: Icon(Icons.auto_awesome)),
@@ -1530,42 +1566,24 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
         children: [
             // ABA 1: Troféus
             _isLoading
-                ? const Center(
-                    child: CircularProgressIndicator(
-                      color: AppColors.accentBlue,
-                    ),
-                  )
+                ? const AppLoadingState()
                 : _customBadges.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(
-                          Icons.emoji_events_outlined,
-                          color: Colors.white24,
-                          size: 80,
+                ? AppEmptyState(
+                    icon: Icons.emoji_events_outlined,
+                    title: "Nenhum troféu criado.",
+                    action: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.amber,
+                      ),
+                      icon: const Icon(Icons.add, color: Colors.black),
+                      label: const Text(
+                        "Criar Primeiro Troféu",
+                        style: TextStyle(
+                          color: Colors.black,
+                          fontWeight: FontWeight.bold,
                         ),
-                        const SizedBox(height: 16),
-                        const Text(
-                          "Nenhum troféu criado.",
-                          style: TextStyle(color: Colors.white54, fontSize: 16),
-                        ),
-                        const SizedBox(height: 24),
-                        ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.amber,
-                          ),
-                          icon: const Icon(Icons.add, color: Colors.black),
-                          label: const Text(
-                            "Criar Primeiro Troféu",
-                            style: TextStyle(
-                              color: Colors.black,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          onPressed: !AppServices.instance.features.isReadOnly ? () => _showBadgeSheet() : null,
-                        ),
-                      ],
+                      ),
+                      onPressed: !AppServices.instance.features.isReadOnly ? () => _showBadgeSheet() : null,
                     ),
                   )
                 : ListView.builder(
@@ -1587,17 +1605,12 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                       }
                       final bool isClaimed = claimedByName != null;
 
-                      return Container(
+                      return AppCard(
                         margin: const EdgeInsets.only(bottom: 12),
-                        decoration: BoxDecoration(
-                          color: AppColors.headerBlue,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: isClaimed
-                                ? Colors.white10
-                                : Colors.amber.withOpacity(0.3),
-                          ),
-                        ),
+                        padding: EdgeInsets.zero,
+                        borderColor: isClaimed
+                            ? tokens.border
+                            : Colors.amber.withValues(alpha: 0.4),
                         child: ListTile(
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 16,
@@ -1607,8 +1620,8 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                             width: 50,
                             height: 50,
                             decoration: BoxDecoration(
-                              color: Colors.white10,
-                              borderRadius: BorderRadius.circular(12),
+                              color: tokens.surfaceAlt,
+                              borderRadius: BorderRadius.circular(tokens.controlRadius),
                             ),
                             child: Padding(
                               padding: const EdgeInsets.all(8.0),
@@ -1642,9 +1655,9 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                                       ),
                                 child: Image.asset(
                                   badge['icon'],
-                                  errorBuilder: (c, e, s) => const Icon(
+                                  errorBuilder: (c, e, s) => Icon(
                                     Icons.broken_image,
-                                    color: Colors.white54,
+                                    color: tokens.textMuted,
                                   ),
                                 ),
                               ),
@@ -1653,7 +1666,7 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                           title: Text(
                             badge['title'],
                             style: TextStyle(
-                              color: isClaimed ? Colors.white54 : Colors.amber,
+                              color: isClaimed ? tokens.textMuted : Colors.amber,
                               fontWeight: FontWeight.bold,
                               fontSize: 16,
                             ),
@@ -1664,8 +1677,8 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                                 : badge['desc'],
                             style: TextStyle(
                               color: isClaimed
-                                  ? Colors.redAccent.withOpacity(0.8)
-                                  : Colors.white70,
+                                  ? tokens.error.withValues(alpha: 0.85)
+                                  : tokens.textMuted,
                               fontSize: 12,
                               fontStyle: isClaimed
                                   ? FontStyle.italic
@@ -1687,44 +1700,20 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                                       ),
                                     ),
                                     IconButton(
-                                      icon: const Icon(
+                                      icon: Icon(
                                         Icons.delete_outline,
-                                        color: Colors.redAccent,
+                                        color: tokens.error,
                                       ),
-                                      onPressed: () {
-                                        showDialog(
-                                          context: context,
-                                          builder: (c) => AlertDialog(
-                                            backgroundColor: AppColors.headerBlue,
-                                            title: const Text(
-                                              "Remover Troféu?",
-                                              style: TextStyle(color: Colors.white),
-                                            ),
-                                            actions: [
-                                              TextButton(
-                                                onPressed: () => Navigator.pop(c),
-                                                child: const Text(
-                                                  "Cancelar",
-                                                  style: TextStyle(
-                                                    color: Colors.white54,
-                                                  ),
-                                                ),
-                                              ),
-                                              TextButton(
-                                                onPressed: () {
-                                                  _removeBadge(i);
-                                                  Navigator.pop(c);
-                                                },
-                                                child: const Text(
-                                                  "Remover",
-                                                  style: TextStyle(
-                                                    color: Colors.redAccent,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
+                                      onPressed: () async {
+                                        final ok = await showAppConfirmDialog(
+                                          context,
+                                          title: "Remover Troféu?",
+                                          message: "",
+                                          confirmLabel: "Remover",
+                                          cancelLabel: "Cancelar",
+                                          destructive: true,
                                         );
+                                        if (ok) _removeBadge(i);
                                       },
                                     ),
                                   ],
@@ -1737,10 +1726,10 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
 
             if (!_showOnlyBadgesTab) ...[
               // ABA 2: Efeitos
-              _buildEffectsTab(),
+              _buildEffectsTab(tokens),
 
               // ABA 3: Áudios
-              _buildAudiosTab(),
+              _buildAudiosTab(tokens),
             ],
           ],
         ),

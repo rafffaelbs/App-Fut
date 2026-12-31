@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 import '../utils/friendly_error.dart';
-import '../constants/app_colors.dart';
 import 'package:app_do_fut/app/app_services.dart';
 import '../utils/rating_calculator.dart';
 import '../utils/stats_calculator.dart';
 import '../utils/group_history_mapper.dart';
 import '../models/player_model.dart';
+import '../widgets/shared/app_card.dart';
+import '../widgets/shared/app_confirm_dialog.dart';
+import '../widgets/shared/app_segmented_tabs.dart';
+import '../widgets/shared/app_state_views.dart';
 import '../widgets/shared/icon_picker_modal.dart';
 import '../utils/overall_calculator.dart';
 import '../widgets/player/fifa_card.dart';
-import '../theme/app_theme.dart';
+import '../theme/app_theme_tokens.dart';
 import '../widgets/shared/player_avatar_frame.dart';
 import '../widgets/shared/ranking_player_bits.dart';
 import '../services/group_bootstrap.dart';
@@ -211,31 +214,15 @@ class _PlayersScreenState extends State<PlayersScreen> {
   }
 
   Future<void> _confirmRemove(Map<String, dynamic> player) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surfaceElevated,
-        title: const Text('Remover jogador?',
-            style: TextStyle(color: AppColors.textWhite)),
-        content: Text(
-          '${player['name']} sai do elenco do grupo.',
-          style: const TextStyle(color: AppColors.textMuted),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar',
-                style: TextStyle(color: AppColors.textMuted)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Remover',
-                style: TextStyle(color: AppColors.danger)),
-          ),
-        ],
-      ),
+    final ok = await showAppConfirmDialog(
+      context,
+      title: 'Remover jogador?',
+      message: '${player['name']} sai do elenco do grupo.',
+      confirmLabel: 'Remover',
+      cancelLabel: 'Cancelar',
+      destructive: true,
     );
-    if (ok == true) await _removePlayer(player);
+    if (ok) await _removePlayer(player);
   }
 
   Future<void> _removePlayer(Map<String, dynamic> player) async {
@@ -264,77 +251,45 @@ class _PlayersScreenState extends State<PlayersScreen> {
   // ─────────────────────────────────────────────────────────────
 
   Widget _buildGroupingToggle() {
-    return Container(
+    return AppSegmentedTabs<String>(
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceSubtle,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.borderSubtle),
-      ),
-      child: Row(
-        children: [
-          _toggleOption('Alfabética (A–Z)', 'A-Z'),
-          _toggleOption('Por Nível',        'Nível'),
-        ],
-      ),
+      selected: _groupBy,
+      items: const [
+        AppTabItem(value: 'A-Z', label: 'Alfabética (A–Z)'),
+        AppTabItem(value: 'Nível', label: 'Por Nível'),
+      ],
+      onChanged: (value) => setState(() => _groupBy = value),
     );
   }
 
-  Widget _toggleOption(String label, String value) {
-    final bool active = _groupBy == value;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() => _groupBy = value),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            color: active ? AppColors.accentBlue : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Center(
-            child: Text(
-              label,
-              style: TextStyle(
-                color: active ? AppColors.textWhite : AppColors.textMuted,
-                fontWeight: FontWeight.bold,
-                fontSize: 13,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSearchBar() {
+  Widget _buildSearchBar(AppThemeTokens tokens) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       child: TextField(
         onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
-        style: const TextStyle(color: AppColors.textWhite, fontSize: 14),
+        style: TextStyle(color: tokens.textPrimary, fontSize: 14),
         decoration: InputDecoration(
           hintText: 'Buscar jogador',
-          hintStyle: const TextStyle(color: AppColors.textDim),
-          prefixIcon: const Icon(Icons.search, color: AppColors.textDim),
+          hintStyle: TextStyle(color: tokens.textMuted),
+          prefixIcon: Icon(Icons.search, color: tokens.textMuted),
           filled: true,
-          fillColor: AppColors.headerBlue,
+          fillColor: tokens.surface,
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(vertical: 10),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: AppColors.borderSubtle),
+            borderRadius: BorderRadius.circular(tokens.controlRadius),
+            borderSide: BorderSide(color: tokens.border, width: tokens.borderWidth),
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: AppColors.borderFocused),
+            borderRadius: BorderRadius.circular(tokens.controlRadius),
+            borderSide: BorderSide(color: tokens.accent, width: 1.5),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildFilterChips() {
+  Widget _buildFilterChips(AppThemeTokens tokens) {
     return SizedBox(
       height: 36,
       child: ListView(
@@ -349,11 +304,16 @@ class _PlayersScreenState extends State<PlayersScreen> {
                 selected: _filter == f,
                 onSelected: (_) => setState(() => _filter = f),
                 showCheckmark: false,
-                backgroundColor: AppColors.surfaceSubtle,
-                selectedColor: AppColors.accentBlue,
-                side: const BorderSide(color: AppColors.borderSubtle),
+                backgroundColor: tokens.surface,
+                selectedColor: tokens.accent,
+                side: BorderSide(
+                  color: _filter == f ? tokens.accent : tokens.border,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(tokens.chipRadius),
+                ),
                 labelStyle: TextStyle(
-                  color: _filter == f ? AppColors.textWhite : AppColors.textMuted,
+                  color: _filter == f ? tokens.onAccent : tokens.textMuted,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -364,32 +324,32 @@ class _PlayersScreenState extends State<PlayersScreen> {
     );
   }
 
-  Widget _buildSortBar(int count) {
+  Widget _buildSortBar(AppThemeTokens tokens, int count) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
       child: Row(
         children: [
           Text('$count jogadores',
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+              style: TextStyle(color: tokens.textMuted, fontSize: 12)),
           const Spacer(),
           PopupMenuButton<_RosterSort>(
             tooltip: 'Ordenar por',
-            color: AppColors.surfaceElevated,
+            color: tokens.surface,
             onSelected: (v) => setState(() => _sort = v),
             itemBuilder: (_) => [
               for (final o in _RosterSort.values)
                 PopupMenuItem(
                   value: o,
                   child: Text(_sortLabels[o]!,
-                      style: const TextStyle(color: AppColors.textPrimary)),
+                      style: TextStyle(color: tokens.textPrimary)),
                 ),
             ],
             child: Row(
               children: [
-                const Icon(Icons.sort_rounded, size: 18, color: AppColors.textMuted),
+                Icon(Icons.sort_rounded, size: 18, color: tokens.textMuted),
                 const SizedBox(width: 4),
                 Text(_sortLabels[_sort]!,
-                    style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                    style: TextStyle(color: tokens.textMuted, fontSize: 12)),
                 const SizedBox(width: 8),
               ],
             ),
@@ -397,7 +357,7 @@ class _PlayersScreenState extends State<PlayersScreen> {
           IconButton(
             tooltip: _grid ? 'Ver em lista' : 'Ver em grade',
             icon: Icon(_grid ? Icons.view_list_rounded : Icons.grid_view_rounded,
-                color: AppColors.textMuted),
+                color: tokens.textMuted),
             onPressed: () => setState(() => _grid = !_grid),
           ),
         ],
@@ -463,23 +423,23 @@ class _PlayersScreenState extends State<PlayersScreen> {
   }
 
   /// Menu ⋮ (só admin): remover exige confirmação.
-  Widget _removeMenu(Map<String, dynamic> player) {
+  Widget _removeMenu(AppThemeTokens tokens, Map<String, dynamic> player) {
     return PopupMenuButton<String>(
       tooltip: 'Mais ações',
       padding: EdgeInsets.zero,
-      color: AppColors.surfaceElevated,
-      icon: const Icon(Icons.more_vert, size: 18, color: AppColors.textMuted),
+      color: tokens.surface,
+      icon: Icon(Icons.more_vert, size: 18, color: tokens.textMuted),
       onSelected: (_) => _confirmRemove(player),
-      itemBuilder: (_) => const [
+      itemBuilder: (_) => [
         PopupMenuItem(
           value: 'remove',
-          child: Text('Remover do elenco', style: TextStyle(color: AppColors.danger)),
+          child: Text('Remover do elenco', style: TextStyle(color: tokens.error)),
         ),
       ],
     );
   }
 
-  Widget _buildPlayerCard(Map<String, dynamic> player) {
+  Widget _buildPlayerCard(AppThemeTokens tokens, Map<String, dynamic> player) {
     final card = FifaCard(
       name: player['name'] ?? '',
       iconPath: player['icon'],
@@ -499,30 +459,25 @@ class _PlayersScreenState extends State<PlayersScreen> {
             right: 0,
             width: 32,
             height: 32,
-            child: _removeMenu(player),
+            child: _removeMenu(tokens, player),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildPlayerRow(Map<String, dynamic> player) {
+  Widget _buildPlayerRow(AppThemeTokens tokens, Map<String, dynamic> player) {
     final overall = _overallOf(player);
     final games = (player['totalGames'] ?? 0) as int;
     final gkGames = (player['gkGames'] ?? 0) as int;
     final rating = ((player['rating'] ?? kRatingBase) as num).toDouble();
-    return InkWell(
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       onTap: () => _openPlayer(player),
-      onLongPress: _canAdminister ? () => _confirmRemove(player) : null,
-      child: Container(
-        height: 64,
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: AppColors.headerBlue,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.borderSubtle),
-        ),
+      child: GestureDetector(
+        onLongPress: _canAdminister ? () => _confirmRemove(player) : null,
+        behavior: HitTestBehavior.translucent,
         child: Row(
           children: [
             RankAvatar(player: player, size: 40),
@@ -536,19 +491,19 @@ class _PlayersScreenState extends State<PlayersScreen> {
                   const SizedBox(height: 2),
                   Text(
                     '$games ${games == 1 ? 'jogo' : 'jogos'}${gkGames > 0 ? ' + $gkGames no gol' : ''} · nota ${rating.toStringAsFixed(1)}',
-                    style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                    style: TextStyle(color: tokens.textMuted, fontSize: 12),
                   ),
                 ],
               ),
             ),
             Text(
               '$overall',
-              style: AppTheme.number(
+              style: tokens.numberStyle(
                 fontSize: 22,
                 color: overallColor(overall),
               ),
             ),
-            if (_canAdminister) _removeMenu(player),
+            if (_canAdminister) _removeMenu(tokens, player),
           ],
         ),
       ),
@@ -558,7 +513,11 @@ class _PlayersScreenState extends State<PlayersScreen> {
   /// Cabeçalho fixo (letra ou nível) seguido do conteúdo do grupo.
   /// Header sem `pinned`: header fixo gera SliverGeometry inválida (layoutExtent >
   /// paintExtent) no Flutter 3.44 e derruba a semântica, sumindo com as cartas.
-  List<Widget> _buildGroupSlivers(String title, List<Map<String, dynamic>> group) {
+  List<Widget> _buildGroupSlivers(
+    AppThemeTokens tokens,
+    String title,
+    List<Map<String, dynamic>> group,
+  ) {
     return [
         SliverPersistentHeader(
           pinned: false,
@@ -575,13 +534,13 @@ class _PlayersScreenState extends State<PlayersScreen> {
                     childAspectRatio: FifaCard.designWidth / FifaCard.designHeight,
                   ),
                   delegate: SliverChildBuilderDelegate(
-                    (_, i) => _buildPlayerCard(group[i]),
+                    (_, i) => _buildPlayerCard(tokens, group[i]),
                     childCount: group.length,
                   ),
                 )
               : SliverList(
                   delegate: SliverChildBuilderDelegate(
-                    (_, i) => _buildPlayerRow(group[i]),
+                    (_, i) => _buildPlayerRow(tokens, group[i]),
                     childCount: group.length,
                   ),
                 ),
@@ -619,11 +578,12 @@ class _PlayersScreenState extends State<PlayersScreen> {
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setStateDialog) {
+            final tokens = context.appTokens;
             return Dialog(
-              backgroundColor: AppColors.surfaceElevated,
+              backgroundColor: tokens.surface,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: const BorderSide(color: AppColors.borderSubtle),
+                borderRadius: BorderRadius.circular(tokens.cardRadius),
+                side: BorderSide(color: tokens.border, width: tokens.borderWidth),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(24),
@@ -631,10 +591,10 @@ class _PlayersScreenState extends State<PlayersScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Novo Jogador',
                       style: TextStyle(
-                        color: AppColors.textWhite,
+                        color: tokens.textPrimary,
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.2,
@@ -669,9 +629,9 @@ class _PlayersScreenState extends State<PlayersScreen> {
                               height: 72,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: AppColors.deepBlue,
+                                color: tokens.surfaceAlt,
                                 border: Border.all(
-                                  color: AppColors.borderSubtle,
+                                  color: tokens.border,
                                   width: 1.5,
                                 ),
                               ),
@@ -682,31 +642,31 @@ class _PlayersScreenState extends State<PlayersScreen> {
                                         child: Image.asset(
                                           selectedIcon!,
                                           fit: BoxFit.contain,
-                                          errorBuilder: (_, _, _) => const Icon(
+                                          errorBuilder: (_, _, _) => Icon(
                                             Icons.person_outline,
-                                            color: AppColors.textDim,
+                                            color: tokens.textMuted,
                                             size: 32,
                                           ),
                                         ),
                                       ),
                                     )
-                                  : const Icon(
+                                  : Icon(
                                       Icons.person_outline,
-                                      color: AppColors.textDim,
+                                      color: tokens.textMuted,
                                       size: 32,
                                     ),
                             ),
                             Container(
                               width: 22,
                               height: 22,
-                              decoration: const BoxDecoration(
+                              decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: AppColors.accentBlue,
+                                color: tokens.accent,
                               ),
-                              child: const Icon(
+                              child: Icon(
                                 Icons.add,
                                 size: 14,
-                                color: Colors.white,
+                                color: tokens.onAccent,
                               ),
                             ),
                           ],
@@ -714,10 +674,10 @@ class _PlayersScreenState extends State<PlayersScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    const Center(
+                    Center(
                       child: Text(
                         "Toque para escolher ícone",
-                        style: TextStyle(color: AppColors.textMuted, fontSize: 11),
+                        style: TextStyle(color: tokens.textMuted, fontSize: 11),
                       ),
                     ),
                     const SizedBox(height: 20),
@@ -725,24 +685,24 @@ class _PlayersScreenState extends State<PlayersScreen> {
                     // Name field
                     TextField(
                       controller: controller,
-                      style: const TextStyle(color: AppColors.textWhite, fontSize: 15),
+                      style: TextStyle(color: tokens.textPrimary, fontSize: 15),
                       decoration: InputDecoration(
                         hintText: "Nome do jogador",
-                        hintStyle: const TextStyle(color: AppColors.textDim),
+                        hintStyle: TextStyle(color: tokens.textMuted),
                         filled: true,
-                        fillColor: AppColors.deepBlue,
+                        fillColor: tokens.surfaceAlt,
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 14,
                           vertical: 12,
                         ),
                         enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: AppColors.borderSubtle),
+                          borderRadius: BorderRadius.circular(tokens.controlRadius),
+                          borderSide: BorderSide(color: tokens.border),
                         ),
                         focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(
-                            color: AppColors.accentBlue,
+                          borderRadius: BorderRadius.circular(tokens.controlRadius),
+                          borderSide: BorderSide(
+                            color: tokens.accent,
                             width: 1.5,
                           ),
                         ),
@@ -759,12 +719,12 @@ class _PlayersScreenState extends State<PlayersScreen> {
                             style: TextButton.styleFrom(
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: BorderRadius.circular(tokens.controlRadius),
                               ),
                             ),
-                            child: const Text(
+                            child: Text(
                               'Cancelar',
-                              style: TextStyle(color: AppColors.textMuted),
+                              style: TextStyle(color: tokens.textMuted),
                             ),
                           ),
                         ),
@@ -782,12 +742,12 @@ class _PlayersScreenState extends State<PlayersScreen> {
                               }
                             },
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.accentBlue,
-                              foregroundColor: Colors.white,
+                              backgroundColor: tokens.accent,
+                              foregroundColor: tokens.onAccent,
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               elevation: 0,
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: BorderRadius.circular(tokens.controlRadius),
                               ),
                             ),
                             child: const Text(
@@ -816,32 +776,37 @@ class _PlayersScreenState extends State<PlayersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     final groups = (!isLoading && players.isNotEmpty)
         ? _groups()
         : <MapEntry<String, List<Map<String, dynamic>>>>[];
     final total = groups.fold<int>(0, (n, g) => n + g.value.length);
 
     return Scaffold(
-      backgroundColor: AppColors.deepBlue,
+      backgroundColor: Colors.transparent,
       body: isLoading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.accentBlue))
+          ? const AppLoadingState()
           : players.isEmpty
-              ? const Center(child: Text('Nenhum jogador no elenco.', style: TextStyle(color: AppColors.textMuted)))
+              ? const AppEmptyState(
+                  icon: Icons.groups_outlined,
+                  title: 'Nenhum jogador no elenco.',
+                )
               : Column(
                   children: [
                     _buildGroupingToggle(),
-                    _buildSearchBar(),
-                    _buildFilterChips(),
-                    _buildSortBar(total),
+                    _buildSearchBar(tokens),
+                    _buildFilterChips(tokens),
+                    _buildSortBar(tokens, total),
                     Expanded(
                       child: total == 0
-                          ? const Center(
-                              child: Text('Nenhum jogador encontrado.',
-                                  style: TextStyle(color: AppColors.textMuted)),
+                          ? const AppEmptyState(
+                              icon: Icons.search_off,
+                              title: 'Nenhum jogador encontrado.',
                             )
                           : CustomScrollView(
                               slivers: [
-                                for (final g in groups) ..._buildGroupSlivers(g.key, g.value),
+                                for (final g in groups)
+                                  ..._buildGroupSlivers(tokens, g.key, g.value),
                                 // Margem para o botão flutuante não cobrir as cartas.
                                 const SliverToBoxAdapter(child: SizedBox(height: 100)),
                               ],
@@ -851,9 +816,10 @@ class _PlayersScreenState extends State<PlayersScreen> {
                 ),
       floatingActionButton: _canAdminister
           ? FloatingActionButton(
-              backgroundColor: AppColors.accentBlue,
-              onPressed:       _showAddPlayerDialog,
-              child:           const Icon(Icons.person_add_rounded, color: Colors.white),
+              backgroundColor: tokens.accent,
+              foregroundColor: tokens.onAccent,
+              onPressed: _showAddPlayerDialog,
+              child: Icon(Icons.person_add_rounded, color: tokens.onAccent),
             )
           : null,
     );
@@ -871,22 +837,23 @@ class _SectionHeaderDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    final tokens = context.appTokens;
     return Container(
-      color: AppColors.deepBlue,
+      color: tokens.bg,
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Row(
         children: [
           Text(
             title,
-            style: const TextStyle(
-              color: AppColors.textPrimary,
+            style: TextStyle(
+              color: tokens.textPrimary,
               fontSize: 15,
               fontWeight: FontWeight.w800,
               letterSpacing: 0.5,
             ),
           ),
           const SizedBox(width: 10),
-          const Expanded(child: Divider(color: AppColors.borderSubtle, thickness: 1)),
+          Expanded(child: Divider(color: tokens.border, thickness: 1)),
         ],
       ),
     );

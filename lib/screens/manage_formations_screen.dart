@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../constants/app_colors.dart';
+import '../theme/app_theme_tokens.dart';
 import '../utils/tactical_formation.dart';
+import '../widgets/shared/app_card.dart';
+import '../widgets/shared/app_state_views.dart';
 
 class ManageFormationsScreen extends StatefulWidget {
   final String groupId;
@@ -56,11 +58,12 @@ class _ManageFormationsScreenState extends State<ManageFormationsScreen> {
     });
 
     if (mounted) {
+      final tokens = context.appTokens;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Formação padrão para ${teamSize}x$teamSize definida como $label'),
           duration: const Duration(seconds: 2),
-          backgroundColor: AppColors.highlightGreen,
+          backgroundColor: tokens.success,
         ),
       );
     }
@@ -68,35 +71,40 @@ class _ManageFormationsScreenState extends State<ManageFormationsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     return Scaffold(
-      backgroundColor: AppColors.deepBlue,
+      backgroundColor: tokens.bg,
       appBar: AppBar(
-        backgroundColor: AppColors.headerBlue,
-        iconTheme: const IconThemeData(color: Colors.white),
-        title: const Text(
+        backgroundColor:
+            tokens.headerGradient == null ? tokens.headerBg : Colors.transparent,
+        flexibleSpace: tokens.headerGradient != null
+            ? Container(decoration: BoxDecoration(gradient: tokens.headerGradient))
+            : null,
+        iconTheme: IconThemeData(color: tokens.headerText),
+        title: Text(
           'Formações Táticas Padrão',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: tokens.displayStyle(fontSize: 20, color: tokens.headerText),
         ),
         centerTitle: true,
         elevation: 0,
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.accentBlue))
+          ? const AppLoadingState()
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Banner explicativo
                 Container(
                   padding: const EdgeInsets.all(16),
-                  color: AppColors.headerBlue.withValues(alpha: 0.5),
-                  child: const Row(
+                  color: tokens.surface,
+                  child: Row(
                     children: [
-                      Icon(Icons.tune, color: AppColors.accentBlue, size: 28),
-                      SizedBox(width: 12),
+                      Icon(Icons.tune, color: tokens.accentText, size: 28),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Text(
                           'Escolha a formação tática padrão para cada formato de jogo. Ela será usada no campinho da pelada e no validador de times.',
-                          style: TextStyle(color: Colors.white70, fontSize: 13),
+                          style: TextStyle(color: tokens.textMuted, fontSize: 13),
                         ),
                       ),
                     ],
@@ -109,7 +117,7 @@ class _ManageFormationsScreenState extends State<ManageFormationsScreen> {
                   child: Text(
                     'FORMATO DO JOGO',
                     style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.6),
+                      color: tokens.textMuted,
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
                       letterSpacing: 1.1,
@@ -130,15 +138,21 @@ class _ManageFormationsScreenState extends State<ManageFormationsScreen> {
 
                       return ChoiceChip(
                         selected: isSelected,
-                        selectedColor: AppColors.accentBlue,
-                        backgroundColor: AppColors.headerBlue,
+                        selectedColor: tokens.accent,
+                        backgroundColor: tokens.surface,
+                        side: BorderSide(
+                          color: isSelected ? tokens.accent : tokens.border,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(tokens.chipRadius),
+                        ),
                         label: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
                               '${size}x$size',
                               style: TextStyle(
-                                color: isSelected ? Colors.white : Colors.white70,
+                                color: isSelected ? tokens.onAccent : tokens.textPrimary,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 13,
                               ),
@@ -147,7 +161,9 @@ class _ManageFormationsScreenState extends State<ManageFormationsScreen> {
                               Text(
                                 currentLabel,
                                 style: TextStyle(
-                                  color: isSelected ? Colors.white70 : Colors.white38,
+                                  color: isSelected
+                                      ? tokens.onAccent.withValues(alpha: 0.8)
+                                      : tokens.textMuted,
                                   fontSize: 10,
                                 ),
                               ),
@@ -164,18 +180,18 @@ class _ManageFormationsScreenState extends State<ManageFormationsScreen> {
                 ),
 
                 const SizedBox(height: 16),
-                const Divider(color: Color(0xFF1E3A6E), height: 1),
+                Divider(color: tokens.border, height: 1),
 
                 // Lista de opções de formações para o tamanho selecionado
                 Expanded(
-                  child: _buildFormationsListForSize(_selectedTeamSize),
+                  child: _buildFormationsListForSize(tokens, _selectedTeamSize),
                 ),
               ],
             ),
     );
   }
 
-  Widget _buildFormationsListForSize(int teamSize) {
+  Widget _buildFormationsListForSize(AppThemeTokens tokens, int teamSize) {
     final lineCount = teamSize - 1;
     final presets = formationPresets(lineCount);
     final currentLabel = _currentDefaults[teamSize] ?? formationRowsLabel(formationRows(lineCount));
@@ -186,9 +202,9 @@ class _ManageFormationsScreenState extends State<ManageFormationsScreen> {
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: Text(
-            'FORMAÇÕES DISPONÍVEIS PARA ${teamSize}x$teamSize (${lineCount} jogadores de linha + goleiro)',
+            'FORMAÇÕES DISPONÍVEIS PARA ${teamSize}x$teamSize ($lineCount jogadores de linha + goleiro)',
             style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.6),
+              color: tokens.textMuted,
               fontSize: 11,
               fontWeight: FontWeight.bold,
               letterSpacing: 1.0,
@@ -196,104 +212,96 @@ class _ManageFormationsScreenState extends State<ManageFormationsScreen> {
           ),
         ),
         for (final rows in presets) ...[
-          _buildFormationCard(teamSize, rows, currentLabel == formationRowsLabel(rows)),
+          _buildFormationCard(
+            tokens,
+            teamSize,
+            rows,
+            currentLabel == formationRowsLabel(rows),
+          ),
           const SizedBox(height: 12),
         ],
       ],
     );
   }
 
-  Widget _buildFormationCard(int teamSize, List<int> rows, bool isSelected) {
+  Widget _buildFormationCard(
+    AppThemeTokens tokens,
+    int teamSize,
+    List<int> rows,
+    bool isSelected,
+  ) {
     final label = formationRowsLabel(rows);
-    return InkWell(
+    return AppCard(
       onTap: () => _selectFormation(teamSize, rows),
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.headerBlue,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isSelected ? AppColors.highlightGreen : const Color(0xFF1E3A6E),
-            width: isSelected ? 2 : 1,
-          ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: AppColors.highlightGreen.withValues(alpha: 0.2),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
-              : null,
-        ),
-        child: Row(
-          children: [
-            // Miniatura visual do campinho tático
-            Container(
-              width: 80,
-              height: 90,
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: const Color(0xFF152A4A),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.white12),
-              ),
-              child: _buildMiniField(rows),
+      padding: const EdgeInsets.all(14),
+      borderColor: isSelected ? tokens.success : tokens.border,
+      borderWidth: isSelected ? 2 : tokens.borderWidth,
+      child: Row(
+        children: [
+          // Miniatura visual do campinho tático
+          Container(
+            width: 80,
+            height: 90,
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: const Color(0xFF14532D),
+              borderRadius: BorderRadius.circular(tokens.controlRadius),
+              border: Border.all(color: tokens.border),
             ),
-            const SizedBox(width: 16),
-            // Informações da formação
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        label,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
+            child: _buildMiniField(rows),
+          ),
+          const SizedBox(width: 16),
+          // Informações da formação
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      label,
+                      style: TextStyle(
+                        color: tokens.textPrimary,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    if (isSelected) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: tokens.success.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(tokens.chipRadius),
+                          border: Border.all(color: tokens.success, width: 1),
+                        ),
+                        child: Text(
+                          'PADRÃO',
+                          style: TextStyle(
+                            color: tokens.success,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
-                      if (isSelected) ...[
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: AppColors.highlightGreen.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: AppColors.highlightGreen, width: 1),
-                          ),
-                          child: const Text(
-                            'PADRÃO',
-                            style: TextStyle(
-                              color: AppColors.highlightGreen,
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
                     ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    _describeFormation(rows),
-                    style: const TextStyle(color: Colors.white54, fontSize: 12),
-                  ),
-                ],
-              ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _describeFormation(rows),
+                  style: TextStyle(color: tokens.textMuted, fontSize: 12),
+                ),
+              ],
             ),
-            // Ícone de seleção
-            Icon(
-              isSelected ? Icons.check_circle : Icons.radio_button_unchecked,
-              color: isSelected ? AppColors.highlightGreen : Colors.white30,
-              size: 24,
-            ),
-          ],
-        ),
+          ),
+          // Ícone de seleção
+          Icon(
+            isSelected ? Icons.check_circle : Icons.radio_button_unchecked,
+            color: isSelected ? tokens.success : tokens.textMuted,
+            size: 24,
+          ),
+        ],
       ),
     );
   }
@@ -316,7 +324,7 @@ class _ManageFormationsScreenState extends State<ManageFormationsScreen> {
                   width: 8,
                   height: 8,
                   decoration: const BoxDecoration(
-                    color: AppColors.accentBlue,
+                    color: Colors.white,
                     shape: BoxShape.circle,
                   ),
                 ),

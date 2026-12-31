@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
-import '../constants/app_colors.dart';
 import '../models/season_model.dart';
+import '../theme/app_theme_tokens.dart';
+import '../widgets/shared/app_card.dart';
+import '../widgets/shared/app_confirm_dialog.dart';
+import '../widgets/shared/app_state_views.dart';
 import 'package:app_do_fut/app/app_services.dart';
 
 class ManageSeasonsScreen extends StatefulWidget {
@@ -48,11 +51,16 @@ class _ManageSeasonsScreenState extends State<ManageSeasonsScreen> {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setStateDialog) {
+            final tokens = context.appTokens;
             return AlertDialog(
-              backgroundColor: AppColors.headerBlue,
+              backgroundColor: tokens.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(tokens.cardRadius),
+                side: BorderSide(color: tokens.border, width: tokens.borderWidth),
+              ),
               title: Text(
                 season == null ? 'Nova Temporada' : 'Editar Temporada',
-                style: const TextStyle(color: Colors.white),
+                style: TextStyle(color: tokens.textPrimary),
               ),
               content: SingleChildScrollView(
                 child: Column(
@@ -60,14 +68,14 @@ class _ManageSeasonsScreenState extends State<ManageSeasonsScreen> {
                   children: [
                     TextField(
                       controller: nameCtrl,
-                      style: const TextStyle(color: Colors.white),
-                      decoration: const InputDecoration(
+                      style: TextStyle(color: tokens.textPrimary),
+                      decoration: InputDecoration(
                         labelText: 'Nome (ex: 2026.1)',
-                        labelStyle: TextStyle(color: Colors.white54),
+                        labelStyle: TextStyle(color: tokens.textMuted),
                         enabledBorder: UnderlineInputBorder(
-                            borderSide: BorderSide(color: Colors.white24)),
+                            borderSide: BorderSide(color: tokens.border)),
                         focusedBorder: UnderlineInputBorder(
-                            borderSide: BorderSide(color: AppColors.accentBlue)),
+                            borderSide: BorderSide(color: tokens.accent)),
                       ),
                     ),
                     const SizedBox(height: 20),
@@ -76,7 +84,9 @@ class _ManageSeasonsScreenState extends State<ManageSeasonsScreen> {
                         Expanded(
                           child: ElevatedButton(
                             style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.deepBlue),
+                              backgroundColor: tokens.surfaceAlt,
+                              foregroundColor: tokens.textPrimary,
+                            ),
                             onPressed: () async {
                               final date = await showDatePicker(
                                 context: context,
@@ -90,7 +100,7 @@ class _ManageSeasonsScreenState extends State<ManageSeasonsScreen> {
                               startDate == null
                                   ? 'Início'
                                   : '${startDate!.day}/${startDate!.month}/${startDate!.year}',
-                              style: const TextStyle(color: Colors.white70),
+                              style: TextStyle(color: tokens.textPrimary),
                             ),
                           ),
                         ),
@@ -98,7 +108,9 @@ class _ManageSeasonsScreenState extends State<ManageSeasonsScreen> {
                         Expanded(
                           child: ElevatedButton(
                             style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.deepBlue),
+                              backgroundColor: tokens.surfaceAlt,
+                              foregroundColor: tokens.textPrimary,
+                            ),
                             onPressed: () async {
                               final date = await showDatePicker(
                                 context: context,
@@ -112,7 +124,7 @@ class _ManageSeasonsScreenState extends State<ManageSeasonsScreen> {
                               endDate == null
                                   ? 'Fim'
                                   : '${endDate!.day}/${endDate!.month}/${endDate!.year}',
-                              style: const TextStyle(color: Colors.white70),
+                              style: TextStyle(color: tokens.textPrimary),
                             ),
                           ),
                         ),
@@ -120,11 +132,11 @@ class _ManageSeasonsScreenState extends State<ManageSeasonsScreen> {
                     ),
                     const SizedBox(height: 10),
                     CheckboxListTile(
-                      title: const Text('Temporada atual?',
-                          style: TextStyle(color: Colors.white)),
+                      title: Text('Temporada atual?',
+                          style: TextStyle(color: tokens.textPrimary)),
                       value: isActiveFlag,
-                      activeColor: AppColors.accentBlue,
-                      checkColor: Colors.white,
+                      activeColor: tokens.accent,
+                      checkColor: tokens.onAccent,
                       onChanged: (val) {
                         setStateDialog(() => isActiveFlag = val ?? false);
                       },
@@ -136,8 +148,8 @@ class _ManageSeasonsScreenState extends State<ManageSeasonsScreen> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Cancelar',
-                      style: TextStyle(color: Colors.white54)),
+                  child: Text('Cancelar',
+                      style: TextStyle(color: tokens.textMuted)),
                 ),
                 TextButton(
                   onPressed: () async {
@@ -186,8 +198,11 @@ class _ManageSeasonsScreenState extends State<ManageSeasonsScreen> {
                       if (mounted) setState(() => _isLoading = false);
                     }
                   },
-                  child: const Text('Salvar',
-                      style: TextStyle(color: AppColors.highlightGreen)),
+                  child: Text('Salvar',
+                      style: TextStyle(
+                        color: tokens.success,
+                        fontWeight: FontWeight.bold,
+                      )),
                 ),
               ],
             );
@@ -199,32 +214,17 @@ class _ManageSeasonsScreenState extends State<ManageSeasonsScreen> {
 
   Future<void> _deleteSeason(SeasonModel season) async {
     if (!_canAdminister) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.headerBlue,
-        title: const Text('Excluir temporada?',
-            style: TextStyle(color: Colors.white)),
-        content: Text(
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: 'Excluir temporada?',
+      message:
           'Deseja excluir "${season.name}"? Isso removerá as sessões e partidas vinculadas.',
-          style: const TextStyle(color: Colors.white70),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child:
-                const Text('Cancelar', style: TextStyle(color: Colors.white54)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Excluir',
-                style: TextStyle(color: Colors.redAccent)),
-          ),
-        ],
-      ),
+      confirmLabel: 'Excluir',
+      cancelLabel: 'Cancelar',
+      destructive: true,
     );
 
-    if (confirmed != true) return;
+    if (!confirmed) return;
 
     setState(() => _isLoading = true);
     try {
@@ -247,40 +247,45 @@ class _ManageSeasonsScreenState extends State<ManageSeasonsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     return Scaffold(
-      backgroundColor: AppColors.deepBlue,
+      backgroundColor: tokens.bg,
       appBar: AppBar(
-        title: const Text('Gerenciar Temporadas',
-            style: TextStyle(color: Colors.white)),
-        backgroundColor: AppColors.headerBlue,
-        iconTheme: const IconThemeData(color: Colors.white),
+        title: Text(
+          'Gerenciar Temporadas',
+          style: tokens.displayStyle(fontSize: 20, color: tokens.headerText),
+        ),
+        backgroundColor:
+            tokens.headerGradient == null ? tokens.headerBg : Colors.transparent,
+        flexibleSpace: tokens.headerGradient != null
+            ? Container(decoration: BoxDecoration(gradient: tokens.headerGradient))
+            : null,
+        iconTheme: IconThemeData(color: tokens.headerText),
       ),
       body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppColors.accentBlue))
+          ? const AppLoadingState()
           : _seasons.isEmpty
-              ? const Center(
-                  child: Text(
-                    'Nenhuma temporada cadastrada.\nClique no + para criar.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white54),
-                  ),
+              ? const AppEmptyState(
+                  icon: Icons.calendar_today_outlined,
+                  title: 'Nenhuma temporada cadastrada.\nClique no + para criar.',
                 )
               : ListView.builder(
                   padding: const EdgeInsets.all(16),
                   itemCount: _seasons.length,
                   itemBuilder: (context, index) {
                     final s = _seasons[index];
-                    return Card(
-                      color: AppColors.headerBlue,
+                    return AppCard(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: EdgeInsets.zero,
                       child: ListTile(
                         title: Row(
                           children: [
                             Text(
                               s.name,
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold),
+                              style: TextStyle(
+                                color: tokens.textPrimary,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                             if (s.isActive) ...[
                               const SizedBox(width: 8),
@@ -288,13 +293,13 @@ class _ManageSeasonsScreenState extends State<ManageSeasonsScreen> {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: AppColors.highlightGreen,
-                                  borderRadius: BorderRadius.circular(4),
+                                  color: tokens.success,
+                                  borderRadius: BorderRadius.circular(tokens.chipRadius),
                                 ),
                                 child: const Text(
                                   'Atual',
                                   style: TextStyle(
-                                      color: Colors.black,
+                                      color: Colors.white,
                                       fontSize: 10,
                                       fontWeight: FontWeight.bold),
                                 ),
@@ -307,22 +312,22 @@ class _ManageSeasonsScreenState extends State<ManageSeasonsScreen> {
                                 '${s.startDate!.day.toString().padLeft(2, '0')}/${s.startDate!.month.toString().padLeft(2, '0')}/${s.startDate!.year}'
                                 ' - '
                                 '${s.endDate!.day.toString().padLeft(2, '0')}/${s.endDate!.month.toString().padLeft(2, '0')}/${s.endDate!.year}',
-                                style: const TextStyle(color: Colors.white54),
+                                style: TextStyle(color: tokens.textMuted),
                               )
-                            : const Text('Sem datas definidas',
-                                style: TextStyle(color: Colors.white38)),
+                            : Text('Sem datas definidas',
+                                style: TextStyle(color: tokens.textMuted)),
                         trailing: _canAdminister
                             ? Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   IconButton(
-                                    icon: const Icon(Icons.edit,
-                                        color: AppColors.accentBlue),
+                                    icon: Icon(Icons.edit,
+                                        color: tokens.accentText),
                                     onPressed: () => _showSeasonDialog(season: s),
                                   ),
                                   IconButton(
-                                    icon: const Icon(Icons.delete,
-                                        color: Colors.redAccent),
+                                    icon: Icon(Icons.delete,
+                                        color: tokens.error),
                                     onPressed: () => _deleteSeason(s),
                                   ),
                                 ],
@@ -334,9 +339,10 @@ class _ManageSeasonsScreenState extends State<ManageSeasonsScreen> {
                 ),
       floatingActionButton: _canAdminister
           ? FloatingActionButton(
-              backgroundColor: AppColors.accentBlue,
+              backgroundColor: tokens.accent,
+              foregroundColor: tokens.onAccent,
               onPressed: () => _showSeasonDialog(),
-              child: const Icon(Icons.add, color: Colors.white),
+              child: Icon(Icons.add, color: tokens.onAccent),
             )
           : null,
     );

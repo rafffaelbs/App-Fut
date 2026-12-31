@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../constants/app_colors.dart';
 import '../../models/milestone_update.dart';
+import '../../theme/app_theme_tokens.dart';
+import 'app_card.dart';
+import 'app_state_views.dart';
 
 class NotificationsSheet extends StatefulWidget {
   final String groupId;
@@ -74,15 +76,21 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     final updates = widget.myUpdates;
 
     return Container(
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.85,
       ),
-      decoration: const BoxDecoration(
-        color: AppColors.deepBlue,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      decoration: BoxDecoration(
+        color: tokens.bg,
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(tokens.cardRadius),
+        ),
+        border: Border(
+          top: BorderSide(color: tokens.border, width: tokens.borderWidth),
+        ),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -94,7 +102,7 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.white24,
+                color: tokens.border,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -108,15 +116,15 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: AppColors.accentBlue.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(12),
+                    color: tokens.accentSoft,
+                    borderRadius: BorderRadius.circular(tokens.controlRadius),
                     border: Border.all(
-                      color: AppColors.accentBlue.withValues(alpha: 0.3),
+                      color: tokens.accent.withValues(alpha: 0.35),
                     ),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.notifications_active,
-                    color: AppColors.accentBlueLight,
+                    color: tokens.accentText,
                     size: 22,
                   ),
                 ),
@@ -125,10 +133,11 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Minhas Notificações',
                         style: TextStyle(
-                          color: AppColors.textWhite,
+                          fontFamily: tokens.bodyFontFamily,
+                          color: tokens.textPrimary,
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
                         ),
@@ -136,8 +145,9 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
                       const SizedBox(height: 2),
                       Text(
                         'Atualizações de ${widget.playerName}',
-                        style: const TextStyle(
-                          color: AppColors.textMuted,
+                        style: TextStyle(
+                          fontFamily: tokens.bodyFontFamily,
+                          color: tokens.textMuted,
                           fontSize: 12,
                         ),
                       ),
@@ -145,59 +155,22 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close, color: Colors.white70),
+                  icon: Icon(Icons.close, color: tokens.textMuted),
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
             ),
           ),
-          const Divider(color: AppColors.borderSubtle, height: 1),
+          Divider(color: tokens.border, height: 1),
 
           // List or Empty
           Flexible(
             child: updates.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 32,
-                      vertical: 48,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(20),
-                          decoration: BoxDecoration(
-                            color: AppColors.headerBlue,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: AppColors.borderSubtle),
-                          ),
-                          child: const Icon(
-                            Icons.emoji_events_outlined,
-                            size: 48,
-                            color: Colors.amber,
-                          ),
-                        ),
-                        const SizedBox(height: 18),
-                        const Text(
-                          'Nenhuma notificação por enquanto',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: AppColors.textWhite,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Suas marcas de gols, jogos e feitos especiais aparecerão aqui conforme você joga!',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: AppColors.textDim,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ],
-                    ),
+                ? const AppEmptyState(
+                    icon: Icons.emoji_events_outlined,
+                    title: 'Nenhuma notificação por enquanto',
+                    subtitle:
+                        'Suas marcas de gols, jogos e feitos especiais aparecerão aqui conforme você joga!',
                   )
                 : ListView.separated(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
@@ -205,22 +178,9 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
                     separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (context, i) {
                       final item = updates[i];
-                      return Container(
+                      return AppCard(
                         padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: AppColors.headerBlue,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: item.color.withValues(alpha: 0.35),
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: item.color.withValues(alpha: 0.08),
-                              blurRadius: 6,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
+                        borderColor: item.color.withValues(alpha: 0.4),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -248,8 +208,9 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
                                             widget.playerName,
                                             'Você',
                                           ),
-                                          style: const TextStyle(
-                                            color: AppColors.textWhite,
+                                          style: TextStyle(
+                                            fontFamily: tokens.bodyFontFamily,
+                                            color: tokens.textPrimary,
                                             fontWeight: FontWeight.bold,
                                             fontSize: 14,
                                           ),
@@ -257,8 +218,9 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
                                       ),
                                       Text(
                                         _formatDate(item.date),
-                                        style: const TextStyle(
-                                          color: AppColors.textDim,
+                                        style: TextStyle(
+                                          fontFamily: tokens.bodyFontFamily,
+                                          color: tokens.textMuted,
                                           fontSize: 11,
                                         ),
                                       ),
@@ -267,8 +229,9 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
                                   const SizedBox(height: 4),
                                   Text(
                                     item.description,
-                                    style: const TextStyle(
-                                      color: AppColors.textMuted,
+                                    style: TextStyle(
+                                      fontFamily: tokens.bodyFontFamily,
+                                      color: tokens.textMuted,
                                       fontSize: 12,
                                     ),
                                   ),

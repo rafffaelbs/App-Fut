@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '../constants/app_colors.dart';
 import '../app/app_services.dart';
 import '../domain/services/diagnostics_service.dart';
+import '../theme/app_theme_tokens.dart';
+import '../widgets/shared/app_card.dart';
+import '../widgets/shared/app_state_views.dart';
 
 class AdminDebugScreen extends StatefulWidget {
   final String groupId;
@@ -53,48 +55,50 @@ class _AdminDebugScreenState extends State<AdminDebugScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     final diagnosticsActive = AppServices.instance.diagnostics != null;
     return Scaffold(
-      backgroundColor: AppColors.deepBlue,
+      backgroundColor: tokens.bg,
       appBar: AppBar(
-        backgroundColor: AppColors.headerBlue,
-        iconTheme: const IconThemeData(color: Colors.white),
-        title: const Text(
+        backgroundColor:
+            tokens.headerGradient == null ? tokens.headerBg : Colors.transparent,
+        flexibleSpace: tokens.headerGradient != null
+            ? Container(decoration: BoxDecoration(gradient: tokens.headerGradient))
+            : null,
+        iconTheme: IconThemeData(color: tokens.headerText),
+        title: Text(
           'Admin & Debug de Cache',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: tokens.displayStyle(fontSize: 20, color: tokens.headerText),
         ),
         centerTitle: true,
         actions: [
           if (diagnosticsActive)
             IconButton(
-              icon: const Icon(Icons.refresh, color: Colors.white),
+              icon: Icon(Icons.refresh, color: tokens.headerText),
               tooltip: 'Atualizar Status',
               onPressed: _isLoading || _isActionRunning ? null : _loadData,
             ),
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.highlightGreen))
+          ? const AppLoadingState()
           : RefreshIndicator(
+              color: tokens.accent,
+              backgroundColor: tokens.surface,
               onRefresh: diagnosticsActive ? _loadData : () async {},
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
                   if (diagnosticsActive) ...[
-                    _buildSupabaseConnectionCard(),
+                    _buildSupabaseConnectionCard(tokens),
                     const SizedBox(height: 16),
-                    _buildCacheStatusCard(),
+                    _buildCacheStatusCard(tokens),
                     const SizedBox(height: 16),
-                    _buildStorageInspectorCard(),
+                    _buildStorageInspectorCard(tokens),
                   ] else ...[
-                    const Padding(
-                      padding: EdgeInsets.all(32.0),
-                      child: Center(
-                        child: Text(
-                          'Recurso de diagnóstico desativado.',
-                          style: TextStyle(color: Colors.white70),
-                        ),
-                      ),
+                    const AppEmptyState(
+                      icon: Icons.build_outlined,
+                      title: 'Recurso de diagnóstico desativado.',
                     ),
                   ],
                 ],
@@ -103,163 +107,167 @@ class _AdminDebugScreenState extends State<AdminDebugScreen> {
     );
   }
 
-  Widget _buildSupabaseConnectionCard() {
+  Widget _buildSupabaseConnectionCard(AppThemeTokens tokens) {
     final isOnline = _status?.isSupabaseConnected ?? false;
     final ping = _status?.pingMs;
     final error = _status?.connectionError;
+    final statusColor = isOnline ? tokens.success : tokens.error;
 
-    return Card(
-      color: AppColors.headerBlue.withOpacity(0.5),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: isOnline ? Colors.green.withOpacity(0.5) : Colors.red.withOpacity(0.5),
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  isOnline ? Icons.cloud_done : Icons.cloud_off,
-                  color: isOnline ? Colors.greenAccent : Colors.redAccent,
-                ),
-                const SizedBox(width: 8),
-                const Text(
-                  'Conectividade Supabase',
-                  style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-                const Spacer(),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: isOnline ? Colors.green.withOpacity(0.2) : Colors.red.withOpacity(0.2),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    isOnline ? 'ONLINE' : 'OFFLINE',
-                    style: TextStyle(
-                      color: isOnline ? Colors.greenAccent : Colors.redAccent,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            if (ping != null) ...[
-              const SizedBox(height: 12),
-              Text(
-                'Latência (Ping): ${ping}ms',
-                style: const TextStyle(color: Colors.white70, fontSize: 13),
+    return AppCard(
+      padding: const EdgeInsets.all(16),
+      borderColor: statusColor.withValues(alpha: 0.5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                isOnline ? Icons.cloud_done : Icons.cloud_off,
+                color: statusColor,
               ),
-            ],
-            if (error != null) ...[
-              const SizedBox(height: 8),
+              const SizedBox(width: 8),
+              Text(
+                'Conectividade Supabase',
+                style: TextStyle(
+                  color: tokens.textPrimary,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const Spacer(),
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: Colors.red.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
+                  color: statusColor.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(tokens.chipRadius),
                 ),
                 child: Text(
-                  'Erro de conexão: $error',
-                  style: const TextStyle(color: Colors.redAccent, fontSize: 12),
+                  isOnline ? 'ONLINE' : 'OFFLINE',
+                  style: TextStyle(
+                    color: statusColor,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                  ),
                 ),
               ),
             ],
+          ),
+          if (ping != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              'Latência (Ping): ${ping}ms',
+              style: TextStyle(color: tokens.textMuted, fontSize: 13),
+            ),
           ],
-        ),
+          if (error != null) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: tokens.error.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(tokens.controlRadius),
+              ),
+              child: Text(
+                'Erro de conexão: $error',
+                style: TextStyle(color: tokens.error, fontSize: 12),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
 
-  Widget _buildCacheStatusCard() {
+  Widget _buildCacheStatusCard(AppThemeTokens tokens) {
     final hasPending = _status?.hasPendingChanges ?? false;
     final lastSync = _status?.lastCloudSyncAt;
     final lastFetch = _status?.lastCloudFetchAt;
     final totalKeys = _status?.localKeysCount ?? 0;
+    final syncColor = hasPending ? tokens.warning : tokens.success;
 
-    return Card(
-      color: AppColors.headerBlue.withOpacity(0.5),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.storage, color: AppColors.highlightGreen),
-                const SizedBox(width: 8),
-                const Text(
-                  'Status do Cache (SharedPreferences)',
-                  style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+    return AppCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.storage, color: tokens.accentText),
+              const SizedBox(width: 8),
+              Text(
+                'Status do Cache (SharedPreferences)',
+                style: TextStyle(
+                  color: tokens.textPrimary,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
                 ),
-              ],
-            ),
-            const Divider(color: Colors.white12, height: 24),
-            Row(
-              children: [
-                Icon(
-                  hasPending ? Icons.warning_amber_rounded : Icons.check_circle_outline,
-                  color: hasPending ? Colors.amberAccent : Colors.greenAccent,
-                  size: 20,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    hasPending
-                        ? 'Existem modificações locais não enviadas para a nuvem.'
-                        : 'Cache local 100% atualizado com o Supabase.',
-                    style: TextStyle(
-                      color: hasPending ? Colors.amberAccent : Colors.greenAccent,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
+              ),
+            ],
+          ),
+          Divider(color: tokens.border, height: 24),
+          Row(
+            children: [
+              Icon(
+                hasPending ? Icons.warning_amber_rounded : Icons.check_circle_outline,
+                color: syncColor,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  hasPending
+                      ? 'Existem modificações locais não enviadas para a nuvem.'
+                      : 'Cache local 100% atualizado com o Supabase.',
+                  style: TextStyle(
+                    color: syncColor,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            _buildInfoRow('Último envio para a nuvem (Push):', _formatDate(lastSync)),
-            const SizedBox(height: 6),
-            _buildInfoRow('Último download da nuvem (Pull):', _formatDate(lastFetch)),
-            const SizedBox(height: 6),
-            _buildInfoRow('Total de chaves no SharedPreferences:', '$totalKeys chaves salvas'),
-          ],
-        ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _buildInfoRow(tokens, 'Último envio para a nuvem (Push):', _formatDate(lastSync)),
+          const SizedBox(height: 6),
+          _buildInfoRow(tokens, 'Último download da nuvem (Pull):', _formatDate(lastFetch)),
+          const SizedBox(height: 6),
+          _buildInfoRow(tokens, 'Total de chaves no SharedPreferences:', '$totalKeys chaves salvas'),
+        ],
       ),
     );
   }
 
-  Widget _buildInfoRow(String label, String value) {
+  Widget _buildInfoRow(AppThemeTokens tokens, String label, String value) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(color: Colors.white54, fontSize: 12)),
-        Text(value, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500)),
+        Text(label, style: TextStyle(color: tokens.textMuted, fontSize: 12)),
+        Text(
+          value,
+          style: TextStyle(
+            color: tokens.textPrimary,
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
       ],
     );
   }
 
-  Widget _buildStorageInspectorCard() {
-    return Card(
-      color: AppColors.headerBlue.withOpacity(0.5),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+  Widget _buildStorageInspectorCard(AppThemeTokens tokens) {
+    return AppCard(
+      padding: EdgeInsets.zero,
       child: ExpansionTile(
-        iconColor: AppColors.highlightGreen,
-        collapsedIconColor: Colors.white70,
+        iconColor: tokens.accentText,
+        collapsedIconColor: tokens.textMuted,
         title: Text(
           'Inspetor de Dados (${_storageDump.length} Chaves)',
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: TextStyle(color: tokens.textPrimary, fontWeight: FontWeight.bold),
         ),
-        subtitle: const Text(
+        subtitle: Text(
           'Toque para inspecionar os valores salvos no SharedPreferences',
-          style: TextStyle(color: Colors.white54, fontSize: 12),
+          style: TextStyle(color: tokens.textMuted, fontSize: 12),
         ),
         children: [
           Container(
@@ -268,7 +276,7 @@ class _AdminDebugScreenState extends State<AdminDebugScreen> {
             child: ListView.separated(
               shrinkWrap: true,
               itemCount: _storageDump.entries.length,
-              separatorBuilder: (_, __) => const Divider(color: Colors.white10),
+              separatorBuilder: (_, __) => Divider(color: tokens.border),
               itemBuilder: (context, index) {
                 final entry = _storageDump.entries.elementAt(index);
                 return Padding(
@@ -278,8 +286,8 @@ class _AdminDebugScreenState extends State<AdminDebugScreen> {
                     children: [
                       Text(
                         entry.key,
-                        style: const TextStyle(
-                          color: AppColors.highlightGreen,
+                        style: TextStyle(
+                          color: tokens.accentText,
                           fontWeight: FontWeight.bold,
                           fontSize: 13,
                         ),
@@ -287,8 +295,8 @@ class _AdminDebugScreenState extends State<AdminDebugScreen> {
                       const SizedBox(height: 2),
                       Text(
                         entry.value,
-                        style: const TextStyle(
-                          color: Colors.white70,
+                        style: TextStyle(
+                          color: tokens.textMuted,
                           fontSize: 12,
                           fontFamily: 'monospace',
                         ),
