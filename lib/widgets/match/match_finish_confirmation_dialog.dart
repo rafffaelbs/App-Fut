@@ -30,6 +30,23 @@ class MatchExitAction {
   /// Linha extra "Fila:" quando a fila foi ajustada para equilibrar. Opcional.
   final String? queueNote;
 
+  /// Coringas que entram ou continuam no time esquerdo (Vermelho).
+  final List<Map<String, dynamic>> coringasToRed;
+
+  /// Coringas que entram ou continuam no time direito (Branco).
+  final List<Map<String, dynamic>> coringasToWhite;
+
+  /// Coringas que entram/continuam quando o lado ainda não pode ser conhecido
+  /// ("misturar" ou dividir após empate).
+  final List<Map<String, dynamic>> coringasNoSide;
+
+  /// Verdadeiro quando a própria ação não define o lado antes da confirmação
+  /// (ex.: dividir um dos times após empate).
+  final bool coringaSideUnknown;
+
+  final String leftTeamLabel;
+  final String rightTeamLabel;
+
   const MatchExitAction({
     required this.type,
     required this.title,
@@ -43,6 +60,12 @@ class MatchExitAction {
     this.splitLosers,
     this.balanceNote,
     this.queueNote,
+    this.coringasToRed = const [],
+    this.coringasToWhite = const [],
+    this.coringasNoSide = const [],
+    this.coringaSideUnknown = false,
+    this.leftTeamLabel = 'Vermelho',
+    this.rightTeamLabel = 'Branco',
   });
 }
 
@@ -334,7 +357,11 @@ class _MatchFinishConfirmationDialogState
                       icon: Icons.login,
                       iconColor: tokens.accentText,
                       label: 'Entra:',
-                      value: _formatEnteringPlayers(_currentAction.entering),
+                      value: _formatEnteringPlayers(
+                        _currentAction,
+                        mixAll: _mixAll,
+                        restCoringas: _restCoringas,
+                      ),
                     ),
                     if (_currentAction.queueNote != null) ...[
                       const SizedBox(height: 6),
@@ -514,10 +541,48 @@ class _MatchFinishConfirmationDialogState
     );
   }
 
-  String _formatEnteringPlayers(List<Map<String, dynamic>> entering) {
-    if (entering.isEmpty) return 'Nenhum jogador na fila';
-    return entering
-        .map((p) => (p['name'] ?? playerIdFromObject(p)).toString())
-        .join(', ');
+  String _formatEnteringPlayers(
+    MatchExitAction action, {
+    required bool mixAll,
+    required bool restCoringas,
+  }) {
+    String nameOf(Map<String, dynamic> p) =>
+        (p['name'] ?? playerIdFromObject(p)).toString();
+
+    final normalText = action.entering.map(nameOf).join(', ');
+    String coringaText = '';
+
+    if (!restCoringas) {
+      final sideUnknown = mixAll || action.coringaSideUnknown;
+      if (sideUnknown) {
+        final list = action.coringasNoSide.isNotEmpty
+            ? action.coringasNoSide
+            : [...action.coringasToRed, ...action.coringasToWhite];
+        if (list.isNotEmpty) {
+          coringaText = 'Coringas: ${list.map(nameOf).join(', ')}';
+        }
+      } else if (action.coringasToRed.isNotEmpty ||
+          action.coringasToWhite.isNotEmpty) {
+        final parts = <String>[];
+        if (action.coringasToRed.isNotEmpty) {
+          parts.add(
+            '${action.leftTeamLabel}: ${action.coringasToRed.map(nameOf).join(', ')}',
+          );
+        }
+        if (action.coringasToWhite.isNotEmpty) {
+          parts.add(
+            '${action.rightTeamLabel}: ${action.coringasToWhite.map(nameOf).join(', ')}',
+          );
+        }
+        coringaText = 'Coringas: ${parts.join(' · ')}';
+      }
+    }
+
+    if (normalText.isEmpty && coringaText.isEmpty) {
+      return 'Nenhum jogador na fila';
+    }
+    if (normalText.isEmpty) return coringaText;
+    if (coringaText.isEmpty) return normalText;
+    return '$normalText\n$coringaText';
   }
 }
