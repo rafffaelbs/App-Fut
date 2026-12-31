@@ -36,6 +36,10 @@ class LocalSessionsRepository implements SessionsRepository {
       getSessionById(sessionId);
 
   @override
+  Future<List<SessionModel>?> getCachedSessionsByGroup(String groupId) =>
+      getSessionsByGroup(groupId);
+
+  @override
   Future<SessionModel?> getSessionById(String sessionId) async {
     final row = await (_db.select(_db.sessions)
           ..where((t) => t.id.equals(sessionId)))

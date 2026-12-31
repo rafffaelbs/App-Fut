@@ -2,6 +2,7 @@ import 'package:uuid/uuid.dart';
 import 'supabase_permission_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'supabase_config.dart';
+import 'cache_store.dart';
 import '../../models/season_model.dart';
 import '../../domain/services/permission_service.dart';
 import '../../domain/repositories/seasons_repository.dart';
@@ -33,26 +34,56 @@ Map<String, dynamic> buildCreateSeasonPayload({
 class SupabaseSeasonsRepository implements SeasonsRepository {
   final SupabaseClient _client;
   final PermissionService _permissions;
+  final CacheStore _cache;
 
   SupabaseSeasonsRepository({
     SupabaseClient? client,
     PermissionService? permissions,
+    CacheStore? cache,
   })  : _client = client ?? supabase,
-        _permissions = permissions ?? SupabasePermissionService();
+        _permissions = permissions ?? SupabasePermissionService(),
+        _cache = cache ?? CacheStore();
+
+  /// Lê imediatamente o cache local das temporadas do grupo (sem rede).
+  @override
+  Future<List<SeasonModel>?> getCachedSeasons(String groupId) async {
+    final cached = await _cache.read('seasons:group:$groupId');
+    if (cached != null) {
+      return cached.asMapList().map(SeasonModel.fromMap).toList();
+    }
+    return null;
+  }
 
   /// Lists all seasons for a group.
+  @override
   Future<List<SeasonModel>> getSeasons(String groupId) async {
-    final response = await _client
-        .from('seasons')
-        .select()
-        .eq('group_id', groupId)
-        .order('is_active', ascending: false)
-        .order('start_date', ascending: false);
+    final cacheKey = 'seasons:group:$groupId';
+    if (OfflineCooldown.isOffline) {
+      final cached = await getCachedSeasons(groupId);
+      if (cached != null) return cached;
+    }
+    try {
+      final response = await _client
+          .from('seasons')
+          .select()
+          .eq('group_id', groupId)
+          .order('is_active', ascending: false)
+          .order('start_date', ascending: false)
+          .timeout(const Duration(seconds: 8));
 
-    return (response as List)
-        .whereType<Map>()
-        .map((item) => SeasonModel.fromMap(Map<String, dynamic>.from(item)))
-        .toList();
+      OfflineCooldown.markOnline();
+      final rows = (response as List)
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList();
+      await _cache.write(cacheKey, rows);
+      return rows.map(SeasonModel.fromMap).toList();
+    } catch (e) {
+      OfflineCooldown.recordError(e);
+      final cached = await getCachedSeasons(groupId);
+      if (cached != null) return cached;
+      rethrow;
+    }
   }
 
   /// Returns the active/current season of a group.

@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../services/group_bootstrap.dart';
+import '../models/match_model.dart';
+import '../models/player_model.dart';
+import '../utils/group_history_mapper.dart';
 import '../utils/player_identity.dart';
 import '../utils/rating_calculator.dart';
 import '../utils/stats_calculator.dart';
@@ -40,6 +43,7 @@ class _PlayerComparisonScreenState extends State<PlayerComparisonScreen> {
   int h2hTotal = 0;
 
   bool _showRadarChart = true;
+  int _loadGeneration = 0;
 
   @override
   void initState() {
@@ -77,68 +81,193 @@ class _PlayerComparisonScreenState extends State<PlayerComparisonScreen> {
     return {};
   }
 
-  Future<void> _loadData() async {
-    final prefs = await SharedPreferences.getInstance();
-    final String playersKey = 'players_${widget.groupId}';
-    
-    bool showRadar = prefs.getBool('show_radar_chart') ?? true;
-
-    List<Map<String, dynamic>> allPlayers = [];
-    if (prefs.containsKey(playersKey)) {
-      allPlayers = ensurePlayerIds(List<Map<String, dynamic>>.from(jsonDecode(prefs.getString(playersKey)!)));
-    }
-
-    final p1 = await _findOrFetchPlayer(widget.player1Id, allPlayers);
-    final p2 = await _findOrFetchPlayer(widget.player2Id, allPlayers);
-
-    final List<dynamic> allHistory = await getAllGroupMatches(widget.groupId);
+  void _applyComparisonData({
+    required Map<String, dynamic> p1,
+    required Map<String, dynamic> p2,
+    required List<dynamic> allHistory,
+    required bool showRadar,
+  }) {
     final globalStats = calculateGlobalStats(allHistory);
 
-    Map<String, dynamic> st1 = globalStats[widget.player1Id] ?? {'games': 0, 'goals': 0, 'assists': 0, 'ga': 0, 'wins': 0, 'draws': 0, 'losses': 0, 'yellow': 0, 'red': 0, 'nota': kRatingBase};
-    Map<String, dynamic> st2 = globalStats[widget.player2Id] ?? {'games': 0, 'goals': 0, 'assists': 0, 'ga': 0, 'wins': 0, 'draws': 0, 'losses': 0, 'yellow': 0, 'red': 0, 'nota': kRatingBase};
+    final Map<String, dynamic> st1 = globalStats[widget.player1Id] ??
+        {
+          'games': 0,
+          'goals': 0,
+          'assists': 0,
+          'ga': 0,
+          'wins': 0,
+          'draws': 0,
+          'losses': 0,
+          'yellow': 0,
+          'red': 0,
+          'nota': kRatingBase,
+        };
+    final Map<String, dynamic> st2 = globalStats[widget.player2Id] ??
+        {
+          'games': 0,
+          'goals': 0,
+          'assists': 0,
+          'ga': 0,
+          'wins': 0,
+          'draws': 0,
+          'losses': 0,
+          'yellow': 0,
+          'red': 0,
+          'nota': kRatingBase,
+        };
 
     final a1 = _calcAdvStats(widget.player1Id, allHistory);
     final a2 = _calcAdvStats(widget.player2Id, allHistory);
 
     int p1W = 0, p2W = 0, drw = 0, tot = 0;
     for (final match in allHistory) {
-      final redPlayers = [...(match['players']['red'] ?? []), match['players']['gk_red']].where((p) => p != null).toList();
-      final whitePlayers = [...(match['players']['white'] ?? []), match['players']['gk_white']].where((p) => p != null).toList();
+      final redPlayers = [
+        ...(match['players']['red'] ?? []),
+        match['players']['gk_red'],
+      ].where((p) => p != null).toList();
+      final whitePlayers = [
+        ...(match['players']['white'] ?? []),
+        match['players']['gk_white'],
+      ].where((p) => p != null).toList();
 
-      final bool p1InRed = redPlayers.any((p) => playerIdFromObject(p) == widget.player1Id);
-      final bool p1InWhite = whitePlayers.any((p) => playerIdFromObject(p) == widget.player1Id);
-      final bool p2InRed = redPlayers.any((p) => playerIdFromObject(p) == widget.player2Id);
-      final bool p2InWhite = whitePlayers.any((p) => playerIdFromObject(p) == widget.player2Id);
+      final bool p1InRed =
+          redPlayers.any((p) => playerIdFromObject(p) == widget.player1Id);
+      final bool p1InWhite =
+          whitePlayers.any((p) => playerIdFromObject(p) == widget.player1Id);
+      final bool p2InRed =
+          redPlayers.any((p) => playerIdFromObject(p) == widget.player2Id);
+      final bool p2InWhite =
+          whitePlayers.any((p) => playerIdFromObject(p) == widget.player2Id);
 
       if ((p1InRed && p2InWhite) || (p1InWhite && p2InRed)) {
         tot++;
         final int scoreRed = match['scoreRed'] ?? 0;
         final int scoreWhite = match['scoreWhite'] ?? 0;
-        
+
         if (scoreRed > scoreWhite) {
-          if (p1InRed) p1W++; else p2W++;
+          if (p1InRed) {
+            p1W++;
+          } else {
+            p2W++;
+          }
         } else if (scoreWhite > scoreRed) {
-          if (p1InWhite) p1W++; else p2W++;
+          if (p1InWhite) {
+            p1W++;
+          } else {
+            p2W++;
+          }
         } else {
           drw++;
         }
       }
     }
 
-    setState(() {
-      player1 = p1;
-      player2 = p2;
-      stats1 = st1;
-      stats2 = st2;
-      adv1 = a1;
-      adv2 = a2;
-      p1WinsH2h = p1W;
-      p2WinsH2h = p2W;
-      h2hDraws = drw;
-      h2hTotal = tot;
-      _showRadarChart = showRadar;
-      isLoading = false;
-    });
+    player1 = p1;
+    player2 = p2;
+    stats1 = st1;
+    stats2 = st2;
+    adv1 = a1;
+    adv2 = a2;
+    p1WinsH2h = p1W;
+    p2WinsH2h = p2W;
+    h2hDraws = drw;
+    h2hTotal = tot;
+    _showRadarChart = showRadar;
+  }
+
+  Map<String, dynamic> _findInList(
+    String playerId,
+    List<Map<String, dynamic>> players,
+  ) {
+    return players.firstWhere(
+      (p) => (p['id'] ?? '').toString() == playerId,
+      orElse: () => {},
+    );
+  }
+
+  Future<void> _loadData() async {
+    final generation = ++_loadGeneration;
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted || generation != _loadGeneration) return;
+    final String playersKey = 'players_${widget.groupId}';
+    final bool showRadar = prefs.getBool('show_radar_chart') ?? true;
+
+    List<Map<String, dynamic>> snapshotPlayers = [];
+    if (prefs.containsKey(playersKey)) {
+      snapshotPlayers = ensurePlayerIds(
+        List<Map<String, dynamic>>.from(
+          jsonDecode(prefs.getString(playersKey)!),
+        ),
+      );
+    }
+
+    // 1. Mostra o cache local na hora (sem esperar a rede).
+    final cachedResults = await Future.wait([
+      AppServices.instance.players.getCachedPlayersByGroup(widget.groupId),
+      AppServices.instance.matches.getCachedMatchesByGroup(widget.groupId),
+    ]);
+    if (!mounted || generation != _loadGeneration) return;
+    final cachedPlayers = cachedResults[0] as List<PlayerModel>?;
+    final cachedMatches = cachedResults[1] as List<MatchModel>?;
+
+    final List<Map<String, dynamic>> cachedPlayerMaps = cachedPlayers != null
+        ? [
+            for (final p in cachedPlayers)
+              GroupBootstrap.playerSnapshotMap(p, p.rating ?? kRatingBase),
+          ]
+        : snapshotPlayers;
+
+    final cachedP1 = _findInList(widget.player1Id, cachedPlayerMaps);
+    final cachedP2 = _findInList(widget.player2Id, cachedPlayerMaps);
+    final cachedHistory = cachedMatches != null
+        ? mapMatchesToLegacyHistory(cachedMatches, cachedPlayers ?? const [])
+        : const <dynamic>[];
+
+    if (cachedP1.isNotEmpty || cachedP2.isNotEmpty || cachedMatches != null) {
+      setState(() {
+        _applyComparisonData(
+          p1: cachedP1,
+          p2: cachedP2,
+          allHistory: cachedHistory,
+          showRadar: showRadar,
+        );
+        isLoading = false;
+      });
+    }
+
+    // 2. Atualiza em segundo plano pela rede; falha não apaga os dados.
+    try {
+      final fetchedP1 =
+          await _findOrFetchPlayer(widget.player1Id, snapshotPlayers);
+      final fetchedP2 =
+          await _findOrFetchPlayer(widget.player2Id, snapshotPlayers);
+      if (!mounted || generation != _loadGeneration) return;
+
+      final List<dynamic> allHistory = await getAllGroupMatches(widget.groupId);
+      if (!mounted || generation != _loadGeneration) return;
+
+      final effectiveP1 = fetchedP1.isNotEmpty ? fetchedP1 : player1;
+      final effectiveP2 = fetchedP2.isNotEmpty ? fetchedP2 : player2;
+      final effectiveHistory =
+          allHistory.isNotEmpty || cachedHistory.isEmpty
+              ? allHistory
+              : cachedHistory;
+
+      setState(() {
+        _applyComparisonData(
+          p1: effectiveP1,
+          p2: effectiveP2,
+          allHistory: effectiveHistory,
+          showRadar: showRadar,
+        );
+        isLoading = false;
+      });
+    } catch (e) {
+      debugPrint('Error loading comparison: $e');
+      if (mounted && generation == _loadGeneration && isLoading) {
+        setState(() => isLoading = false);
+      }
+    }
   }
 
   Map<String, dynamic> _calcAdvStats(String playerId, List<dynamic> allHistory) {

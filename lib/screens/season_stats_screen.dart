@@ -179,6 +179,7 @@ class SeasonStatsScreen extends StatefulWidget {
 
 class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
   bool isLoading = true;
+  int _loadGeneration = 0;
   List<MatchModel> _allMatches = [];
   List<PlayerModel> _allPlayers = [];
   List<SeasonModel> _allSeasons = [];
@@ -228,8 +229,71 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
     _loadData();
   }
 
+  void _applyStatsData({
+    required List<MatchModel> matchesList,
+    required List<PlayerModel> playersList,
+    required List<SeasonModel> seasonsList,
+  }) {
+    final sortedMatches = List<MatchModel>.from(matchesList)
+      ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+
+    _allMatches = sortedMatches;
+    _allPlayers = playersList;
+    _allSeasons = seasonsList;
+    _now = DateTime.now();
+    _playerMapList = [
+      for (final p in playersList)
+        GroupBootstrap.playerSnapshotMap(p, p.rating ?? kRatingBase),
+    ];
+    _playerMaps = {for (final m in _playerMapList) m['id'] as String: m};
+
+    // If there's an active season, set it as the default
+    if (seasonsList.isNotEmpty) {
+      final activeSeason = seasonsList.firstWhere(
+        (s) => s.isActive,
+        orElse: () => seasonsList.first,
+      );
+      _selectedPeriodKey = activeSeason.id;
+    }
+
+    _recomputeStats();
+  }
+
   Future<void> _loadData() async {
-    setState(() => isLoading = true);
+    final generation = ++_loadGeneration;
+    final hadExistingData =
+        _allPlayers.isNotEmpty || _allMatches.isNotEmpty;
+    if (!hadExistingData) {
+      setState(() => isLoading = true);
+    }
+
+    // 1. Mostra o cache local na hora (sem esperar a rede).
+    if (!hadExistingData) {
+      try {
+        final cachedResults = await Future.wait([
+          AppServices.instance.matches.getCachedMatchesByGroup(widget.groupId),
+          AppServices.instance.players.getCachedPlayersByGroup(widget.groupId),
+          AppServices.instance.seasons.getCachedSeasons(widget.groupId),
+        ]);
+        if (!mounted || generation != _loadGeneration) return;
+        final cachedMatches = cachedResults[0] as List<MatchModel>?;
+        final cachedPlayers = cachedResults[1] as List<PlayerModel>?;
+        final cachedSeasons = cachedResults[2] as List<SeasonModel>?;
+
+        if (cachedMatches != null || cachedPlayers != null) {
+          _applyStatsData(
+            matchesList: cachedMatches ?? const [],
+            playersList: cachedPlayers ?? const [],
+            seasonsList: cachedSeasons ?? const [],
+          );
+          setState(() => isLoading = false);
+        }
+      } catch (e) {
+        debugPrint('Error reading cached stats: $e');
+      }
+    }
+
+    // 2. Atualiza em segundo plano pela rede; falha não apaga os dados.
     try {
       // As 3 buscas são independentes entre si -- rodar em paralelo em vez
       // de sequencialmente (await, await, await) corta a espera de
@@ -239,37 +303,24 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
         AppServices.instance.players.getPlayersByGroup(widget.groupId),
         AppServices.instance.seasons.getSeasons(widget.groupId),
       ]);
+      if (!mounted || generation != _loadGeneration) return;
 
       final matchesList = results[0] as List<MatchModel>;
       final playersList = results[1] as List<PlayerModel>;
       final seasonsList = results[2] as List<SeasonModel>;
 
-      matchesList.sort((a, b) => a.timestamp.compareTo(b.timestamp));
-
-      _allMatches = matchesList;
-      _allPlayers = playersList;
-      _allSeasons = seasonsList;
-      _now = DateTime.now();
-      _playerMapList = [
-        for (final p in playersList)
-          GroupBootstrap.playerSnapshotMap(p, p.rating ?? kRatingBase),
-      ];
-      _playerMaps = {for (final m in _playerMapList) m['id'] as String: m};
-
-      // If there's an active season, set it as the default
-      if (seasonsList.isNotEmpty) {
-        final activeSeason = seasonsList.firstWhere(
-          (s) => s.isActive,
-          orElse: () => seasonsList.first,
-        );
-        _selectedPeriodKey = activeSeason.id;
-      }
-
-      _recomputeStats();
+      _applyStatsData(
+        matchesList: matchesList,
+        playersList: playersList,
+        seasonsList: seasonsList,
+      );
+      setState(() => isLoading = false);
     } catch (e) {
       debugPrint('Error loading stats: $e');
     } finally {
-      if (mounted) setState(() => isLoading = false);
+      if (mounted && generation == _loadGeneration && isLoading) {
+        setState(() => isLoading = false);
+      }
     }
   }
 

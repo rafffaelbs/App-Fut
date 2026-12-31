@@ -9,6 +9,10 @@ class TokenSeasonsRepository implements SeasonsRepository {
   TokenSeasonsRepository(this._source);
 
   @override
+  Future<List<SeasonModel>?> getCachedSeasons(String groupId) =>
+      getSeasons(groupId);
+
+  @override
   Future<List<SeasonModel>> getSeasons(String groupId) async {
     final list = _source.seasons;
     final seasons = list

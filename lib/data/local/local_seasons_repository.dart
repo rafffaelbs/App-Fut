@@ -31,6 +31,10 @@ class LocalSeasonsRepository implements SeasonsRepository {
   }
 
   @override
+  Future<List<SeasonModel>?> getCachedSeasons(String groupId) =>
+      getSeasons(groupId);
+
+  @override
   Future<List<SeasonModel>> getSeasons(String groupId) async {
     final rows = await (_db.select(_db.seasons)
           ..where((t) => t.groupId.equals(groupId))

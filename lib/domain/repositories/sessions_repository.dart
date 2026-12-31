@@ -3,6 +3,10 @@ import '../../models/session_model.dart';
 abstract class SessionsRepository {
   Future<SessionModel?> getCachedSession(String sessionId);
 
+  /// Lê imediatamente o cache local das peladas do grupo (sem rede), ou `null`
+  /// quando não há cache disponível.
+  Future<List<SessionModel>?> getCachedSessionsByGroup(String groupId);
+
   Future<SessionModel?> getSessionById(String sessionId);
 
   Future<List<SessionModel>> getSessionsByGroup(String groupId);

@@ -24,6 +24,9 @@ import '../widgets/player/player_radar_chart.dart';
 import '../utils/overall_calculator.dart';
 import '../utils/rating_calculator.dart';
 import '../utils/stats_calculator.dart';
+import '../utils/group_history_mapper.dart';
+import '../models/match_model.dart';
+import '../models/player_model.dart';
 import '../models/player_stat_distribution.dart';
 import '../widgets/player/fifa_card.dart';
 import '../widgets/shared/icon_picker_modal.dart';
@@ -112,6 +115,7 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
 
   bool _showRadarChart = true;
   bool _isAdmin = false;
+  int _loadGeneration = 0;
 
   /// Atributos da comunidade (RIT/FIN/PAS/DRI/DEF/FIS + override).
   CommunityAttributes _community = CommunityAttributes.empty;
@@ -147,39 +151,27 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
   // CARREGAMENTO PRINCIPAL
   // ─────────────────────────────────────────────────────────────
 
-  Future<void> _loadPlayerDetails() async {
-    List<Map<String, dynamic>> players = [];
-    try {
-      final fetched = await AppServices.instance.players.getPlayersByGroup(
-        widget.groupId,
-      );
-      players = fetched
-          .map(
-            (j) => {
-              'id': j.id,
-              'name': j.name,
-              'icon': j.avatarUrl,
-              'creator_id': j.creatorId,
-              'goal_sound_url': j.goalSoundUrl,
-              'manual_badges': j.manualBadges.map((b) => b.toMap()).toList(),
-              'community': j.community,
-            },
-          )
-          .toList();
-    } catch (_) {}
+  List<Map<String, dynamic>> _mapDetailPlayers(List<PlayerModel> fetched) {
+    return fetched
+        .map(
+          (j) => {
+            'id': j.id,
+            'name': j.name,
+            'icon': j.avatarUrl,
+            'creator_id': j.creatorId,
+            'goal_sound_url': j.goalSoundUrl,
+            'manual_badges': j.manualBadges.map((b) => b.toMap()).toList(),
+            'community': j.community,
+          },
+        )
+        .toList();
+  }
 
-    if (players.isEmpty) {
-      final prefs = await SharedPreferences.getInstance();
-      final String playersKey = 'players_${widget.groupId}';
-      if (prefs.containsKey(playersKey)) {
-        players = ensurePlayerIds(
-          List<Map<String, dynamic>>.from(
-            jsonDecode(prefs.getString(playersKey)!),
-          ),
-        );
-      }
-    }
-
+  Future<void> _applyPlayerDetailsData({
+    required List<Map<String, dynamic>> players,
+    required List<dynamic> rawHistory,
+    required List<SeasonModel> seasons,
+  }) async {
     final Map<String, dynamic>? player = players.firstWhere(
       (p) => (p['id'] ?? '').toString() == widget.playerId,
       orElse: () => {},
@@ -222,15 +214,6 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
       }
     }
 
-    final List<dynamic> rawHistory = await getAllGroupMatches(widget.groupId);
-
-    List<SeasonModel> seasons = [];
-    try {
-      seasons = await AppServices.instance.seasons.getSeasons(
-        widget.groupId,
-      );
-    } catch (_) {}
-
     // Filtro padrão: temporada ativa (igual à tela de estatísticas do grupo).
     // Se não houver temporadas cadastradas, mostra o histórico completo.
     String defaultPeriodKey = 'all';
@@ -253,6 +236,121 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
     _selectedPeriodKey = defaultPeriodKey;
 
     _applyFilter();
+  }
+
+  Future<void> _loadPlayerDetails() async {
+    final generation = ++_loadGeneration;
+    final hadExistingData =
+        _allPlayers.isNotEmpty || _rawHistory.isNotEmpty;
+
+    // 1. Mostra o cache local na hora (sem esperar a rede).
+    if (!hadExistingData) {
+      try {
+        final cachedResults = await Future.wait([
+          AppServices.instance.players.getCachedPlayersByGroup(widget.groupId),
+          AppServices.instance.matches.getCachedMatchesByGroup(widget.groupId),
+          AppServices.instance.seasons.getCachedSeasons(widget.groupId),
+        ]);
+        if (!mounted || generation != _loadGeneration) return;
+        final cachedPlayers = cachedResults[0] as List<PlayerModel>?;
+        final cachedMatches = cachedResults[1] as List<MatchModel>?;
+        final cachedSeasons = cachedResults[2] as List<SeasonModel>?;
+
+        List<Map<String, dynamic>> players =
+            cachedPlayers != null ? _mapDetailPlayers(cachedPlayers) : [];
+
+        if (players.isEmpty) {
+          final prefs = await SharedPreferences.getInstance();
+          final String playersKey = 'players_${widget.groupId}';
+          if (prefs.containsKey(playersKey)) {
+            players = ensurePlayerIds(
+              List<Map<String, dynamic>>.from(
+                jsonDecode(prefs.getString(playersKey)!),
+              ),
+            );
+          }
+        }
+
+        if (!mounted || generation != _loadGeneration) return;
+        if (players.isNotEmpty || cachedMatches != null) {
+          final rawHistory = cachedMatches != null
+              ? mapMatchesToLegacyHistory(
+                  cachedMatches,
+                  cachedPlayers ?? const [],
+                )
+              : const <dynamic>[];
+          await _applyPlayerDetailsData(
+            players: players,
+            rawHistory: rawHistory,
+            seasons: cachedSeasons ?? const [],
+          );
+          if (!mounted || generation != _loadGeneration) return;
+          setState(() => isLoading = false);
+        }
+      } catch (e) {
+        debugPrint('Error reading cached player details: $e');
+      }
+    }
+
+    // 2. Atualiza em segundo plano pela rede; falha não apaga os dados.
+    bool gotNetworkPlayers = false;
+    List<Map<String, dynamic>> players = [];
+    try {
+      final fetched = await AppServices.instance.players.getPlayersByGroup(
+        widget.groupId,
+      );
+      if (!mounted || generation != _loadGeneration) return;
+      players = _mapDetailPlayers(fetched);
+      gotNetworkPlayers = true;
+    } catch (_) {}
+
+    if (players.isEmpty && !gotNetworkPlayers) {
+      // Se já estávamos exibindo cache/dados e a rede falhou, não apagamos.
+      if (_allPlayers.isNotEmpty || _rawHistory.isNotEmpty) {
+        if (mounted && generation == _loadGeneration && isLoading) {
+          setState(() => isLoading = false);
+        }
+        return;
+      }
+      final prefs = await SharedPreferences.getInstance();
+      final String playersKey = 'players_${widget.groupId}';
+      if (prefs.containsKey(playersKey)) {
+        players = ensurePlayerIds(
+          List<Map<String, dynamic>>.from(
+            jsonDecode(prefs.getString(playersKey)!),
+          ),
+        );
+      }
+    }
+
+    if (!mounted || generation != _loadGeneration) return;
+
+    List<dynamic> rawHistory = _rawHistory;
+    try {
+      final fetchedHistory = await getAllGroupMatches(widget.groupId);
+      if (fetchedHistory.isNotEmpty || rawHistory.isEmpty) {
+        rawHistory = fetchedHistory;
+      }
+    } catch (_) {}
+
+    if (!mounted || generation != _loadGeneration) return;
+
+    List<SeasonModel> seasons = _allSeasons;
+    try {
+      final fetchedSeasons = await AppServices.instance.seasons.getSeasons(
+        widget.groupId,
+      );
+      seasons = fetchedSeasons;
+    } catch (_) {}
+
+    if (!mounted || generation != _loadGeneration) return;
+
+    await _applyPlayerDetailsData(
+      players: players,
+      rawHistory: rawHistory,
+      seasons: seasons,
+    );
+    if (!mounted || generation != _loadGeneration) return;
     setState(() => isLoading = false);
   }
 

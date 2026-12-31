@@ -37,6 +37,11 @@ class TokenSessionsRepository implements SessionsRepository {
   }
 
   @override
+  Future<List<SessionModel>?> getCachedSessionsByGroup(String groupId) {
+    return getSessionsByGroup(groupId);
+  }
+
+  @override
   Future<Map<String, dynamic>?> getRuntimeState(String sessionId) async {
     final list = _source.sessions;
     final raw = list.whereType<Map>().firstWhereOrNull(

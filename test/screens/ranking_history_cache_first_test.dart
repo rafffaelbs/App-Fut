@@ -37,6 +37,10 @@ class _ControlledMatchesRepository implements MatchesRepository {
       cachedMatches;
 
   @override
+  Future<List<MatchModel>?> getCachedMatchesByGroup(String groupId) async =>
+      null;
+
+  @override
   Future<List<MatchModel>> getMatchesBySession(String sessionId) =>
       onFetchSession(sessionId);
 

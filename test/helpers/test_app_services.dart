@@ -305,6 +305,9 @@ class StubSeasonsRepository implements SeasonsRepository {
   Future<SeasonModel?> getCurrentSeason(String groupId) async => null;
 
   @override
+  Future<List<SeasonModel>?> getCachedSeasons(String groupId) async => null;
+
+  @override
   Future<List<SeasonModel>> getSeasons(String groupId) async => [];
 
   @override
@@ -323,6 +326,10 @@ class StubSessionsRepository implements SessionsRepository {
 
   @override
   Future<SessionModel?> getCachedSession(String sessionId) async => null;
+
+  @override
+  Future<List<SessionModel>?> getCachedSessionsByGroup(String groupId) async =>
+      null;
 
   @override
   Future<Map<String, dynamic>?> getRuntimeState(String sessionId) async => null;
@@ -357,6 +364,10 @@ class StubMatchesRepository implements MatchesRepository {
 
   @override
   Future<List<MatchModel>?> getCachedMatchesBySession(String sessionId) async =>
+      cachedMatches;
+
+  @override
+  Future<List<MatchModel>?> getCachedMatchesByGroup(String groupId) async =>
       cachedMatches;
 
   @override
