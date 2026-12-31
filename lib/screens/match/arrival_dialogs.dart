@@ -12,6 +12,11 @@ void showChegadaOptionsSheet({
   required VoidCallback onAddLeft,
   required VoidCallback onAddRight,
   required VoidCallback onGiveUp,
+  bool coringaEnabled = false,
+  bool isCoringa = false,
+  bool isCoringaResting = false,
+  VoidCallback? onToggleCoringa,
+  VoidCallback? onToggleCoringaResting,
 }) {
   final bool desistiu = player['desistiu'] == true;
   showModalBottomSheet(
@@ -55,6 +60,42 @@ void showChegadaOptionsSheet({
                   onAddRight();
                 },
               ),
+              if (coringaEnabled && onToggleCoringa != null) ...[
+                const Divider(color: Colors.white24),
+                ListTile(
+                  leading: Icon(
+                    Icons.auto_awesome,
+                    color: isCoringa
+                        ? AppColors.textMuted
+                        : AppColors.goldAccent,
+                  ),
+                  title: Text(
+                    isCoringa ? "Desativar coringa" : "Ativar coringa",
+                    style: const TextStyle(color: AppColors.textWhite),
+                  ),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    onToggleCoringa();
+                  },
+                ),
+                if (isCoringa && onToggleCoringaResting != null)
+                  ListTile(
+                    leading: Icon(
+                      isCoringaResting ? Icons.play_arrow : Icons.hotel,
+                      color: AppColors.orangeStreak,
+                    ),
+                    title: Text(
+                      isCoringaResting
+                          ? "Voltar do descanso"
+                          : "Descansar na próxima",
+                      style: const TextStyle(color: AppColors.textWhite),
+                    ),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      onToggleCoringaResting();
+                    },
+                  ),
+              ],
               const Divider(color: Colors.white24),
               ListTile(
                 leading: const Icon(Icons.exit_to_app, color: Colors.red),

@@ -121,9 +121,16 @@ class _TacticalPitchState extends State<TacticalPitch> {
     if (_focus != PitchFocus.both) setState(() => _focus = PitchFocus.both);
   }
 
+  int get _effectiveTeamSize => math.max(
+        widget.teamSize,
+        math.max(widget.teamRed.length, widget.teamWhite.length),
+      );
+
   void _ensureLayout(Size size) {
+    final effectiveN = _effectiveTeamSize;
+    if (_formationIndex >= _presets.length) _formationIndex = 0;
     if (_cachedSize == size &&
-        _cachedN == widget.teamSize &&
+        _cachedN == effectiveN &&
         _cachedFormation == _formationIndex &&
         _cachedChips == widget.useChips &&
         _cachedHorizontal == widget.isHorizontal &&
@@ -131,13 +138,13 @@ class _TacticalPitchState extends State<TacticalPitch> {
       return;
     }
     _cachedSize = size;
-    _cachedN = widget.teamSize;
+    _cachedN = effectiveN;
     _cachedFormation = _formationIndex;
     _cachedChips = widget.useChips;
     _cachedHorizontal = widget.isHorizontal;
     _cachedFocus = _focus;
     _both = PitchLayout.compute(
-      lineCount: widget.teamSize,
+      lineCount: effectiveN,
       field: size,
       formation: _rows,
       chips: widget.useChips,
@@ -146,7 +153,7 @@ class _TacticalPitchState extends State<TacticalPitch> {
     _focused = _focus == PitchFocus.both
         ? null
         : PitchLayout.compute(
-            lineCount: widget.teamSize,
+            lineCount: effectiveN,
             field: size,
             focus: _focus,
             formation: _rows,
@@ -155,7 +162,7 @@ class _TacticalPitchState extends State<TacticalPitch> {
           );
   }
 
-  List<List<int>> get _presets => formationPresets(widget.teamSize);
+  List<List<int>> get _presets => formationPresets(_effectiveTeamSize);
 
   List<int> get _rows {
     final p = _presets;
@@ -166,18 +173,19 @@ class _TacticalPitchState extends State<TacticalPitch> {
   /// altura e na largura disponíveis, em vez de esticar o gramado.
   double _fitHeight(double width) {
     final rows = _rows;
+    final effectiveN = _effectiveTeamSize;
     final avail =
         widget.availableHeight > 0 ? widget.availableHeight - 36 : 0.0;
 
     if (widget.isHorizontal) {
-      final order = PitchLayout.candidates(widget.teamSize,
+      final order = PitchLayout.candidates(effectiveN,
           chips: widget.useChips, isHorizontal: true);
       for (final c in order) {
-        final h = PitchLayout.minHeightHorizontal(widget.teamSize,
+        final h = PitchLayout.minHeightHorizontal(effectiveN,
             density: c.density, scale: c.scale, formation: rows);
         if (avail > 0 && h > avail) continue;
         final r = PitchLayout.compute(
-            lineCount: widget.teamSize,
+            lineCount: effectiveN,
             field: Size(width, h),
             formation: rows,
             chips: widget.useChips,
@@ -189,7 +197,7 @@ class _TacticalPitchState extends State<TacticalPitch> {
         }
       }
       final c = order.last;
-      final h = PitchLayout.minHeightHorizontal(widget.teamSize,
+      final h = PitchLayout.minHeightHorizontal(effectiveN,
           density: c.density, scale: c.scale, formation: rows);
       final idealH = width * 0.62;
       final targetH = h > idealH ? h : idealH;
@@ -197,20 +205,20 @@ class _TacticalPitchState extends State<TacticalPitch> {
     }
 
     final order =
-        PitchLayout.candidates(widget.teamSize, chips: widget.useChips);
+        PitchLayout.candidates(effectiveN, chips: widget.useChips);
     for (final c in order) {
-      final h = PitchLayout.minHeight(widget.teamSize,
+      final h = PitchLayout.minHeight(effectiveN,
           density: c.density, scale: c.scale, formation: rows);
       if (avail > 0 && h > avail) continue;
       final r = PitchLayout.compute(
-          lineCount: widget.teamSize,
+          lineCount: effectiveN,
           field: Size(width, h),
           formation: rows,
           chips: widget.useChips);
       if (r.scale == c.scale) return h;
     }
     final c = order.last;
-    final h = PitchLayout.minHeight(widget.teamSize,
+    final h = PitchLayout.minHeight(effectiveN,
         density: c.density, scale: c.scale, formation: rows);
     return h > avail ? h : avail;
   }
@@ -420,7 +428,7 @@ class _TacticalPitchState extends State<TacticalPitch> {
 
     for (final isRed in const [true, false]) {
       add(isRed, -1);
-      for (var i = 0; i < widget.teamSize; i++) {
+      for (var i = 0; i < _effectiveTeamSize; i++) {
         add(isRed, i);
       }
     }

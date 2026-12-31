@@ -40,6 +40,10 @@ class WaitingPlayerCard extends StatelessWidget {
   /// mostra este texto no lugar do tempo de banco.
   final String? goalkeeperNote;
 
+  /// Selo opcional exibido abaixo do nome (ex.: "CORINGA", "DESCANSANDO").
+  final String? badgeText;
+  final Color? badgeColor;
+
   const WaitingPlayerCard({
     super.key,
     required this.player,
@@ -53,6 +57,8 @@ class WaitingPlayerCard extends StatelessWidget {
     this.isFirstInBatch = true,
     this.isLastInBatch = true,
     this.goalkeeperNote,
+    this.badgeText,
+    this.badgeColor,
   });
 
   @override
@@ -122,6 +128,32 @@ class WaitingPlayerCard extends StatelessWidget {
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
+                      if (badgeText != null) ...[
+                        const SizedBox(height: 2),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: (badgeColor ?? AppColors.goldAccent)
+                                .withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(
+                              color: badgeColor ?? AppColors.goldAccent,
+                              width: 0.8,
+                            ),
+                          ),
+                          child: Text(
+                            badgeText!,
+                            style: TextStyle(
+                              color: badgeColor ?? AppColors.goldAccent,
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 4),
                       if (goalkeeperNote != null)
                         Text(
