@@ -52,3 +52,5 @@ TODO.md
 sql.md
 
 backup*.sql
+.claude/settings.local.json
+
