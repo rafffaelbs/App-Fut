@@ -90,18 +90,63 @@ class _SettingsScreenState extends State<SettingsScreen> {
     });
   }
 
-  Widget _buildSectionHeader(String title) {
+  Widget _buildSectionHeader(String title, {String? subtitle}) {
     final tokens = context.appTokens;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-      child: Text(
-        title.toUpperCase(),
-        style: TextStyle(
-          color: tokens.accentText,
-          fontSize: 12,
-          fontWeight: FontWeight.bold,
-          letterSpacing: 1.1,
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title.toUpperCase(),
+            style: TextStyle(
+              color: tokens.accentText,
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 1.1,
+            ),
+          ),
+          if (subtitle != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              style: TextStyle(
+                color: tokens.textMuted,
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSubsectionLabel(String title, {String? subtitle}) {
+    final tokens = context.appTokens;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: TextStyle(
+              color: tokens.textPrimary,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          if (subtitle != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              style: TextStyle(
+                color: tokens.textMuted,
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -1015,7 +1060,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             : tokens.headerBg,
         iconTheme: IconThemeData(color: tokens.headerText),
         title: Text(
-          'Configurações',
+          tokens.formatTitle('Configurações'),
           style: tokens.displayStyle(
             fontSize: tokens.style == AppStyle.estadio ? 24 : 20,
             color: tokens.headerText,
@@ -1054,17 +1099,111 @@ class _SettingsScreenState extends State<SettingsScreen> {
           : ListView(
               padding: const EdgeInsets.only(bottom: 32),
               children: [
+                // ── 1. PARTIDA (C1, C2, C5) ──────────────────────────────
+                _buildSectionHeader('Partida'),
+                _buildSubsectionLabel(
+                  'Regras da partida',
+                  subtitle: 'Valem para todas as peladas deste celular.',
+                ),
+                _buildSwitchCard(
+                  icon: Icons.sports_handball,
+                  title: 'Obrigatoriedade de Goleiro',
+                  subtitle:
+                      'Ligado: a partida só começa depois de escolher um goleiro em cada time. Desligado: você pode jogar sem goleiro fixo.',
+                  value: _requireGk,
+                  onChanged: (val) async {
+                    setState(() => _requireGk = val);
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setBool('require_gk', val);
+                  },
+                ),
+                _buildSwitchCard(
+                  icon: Icons.low_priority,
+                  title: 'Fila Equilibrada',
+                  subtitle:
+                      'Ligado: até 2 vagas podem ir para quem está um pouco atrás na fila para equilibrar os times (quem for pulado entra no próximo jogo). Desligado: a fila segue a ordem de chegada.',
+                  value: _queueBalanceEnabled,
+                  onChanged: (val) async {
+                    setState(() => _queueBalanceEnabled = val);
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setBool(kPrefQueueBalanceEnabled, val);
+                  },
+                ),
+                _buildSwitchCard(
+                  icon: Icons.timer_outlined,
+                  title: 'Timer de Proteção ao Encerrar',
+                  subtitle:
+                      'Ligado: bloqueia o botão Confirmar por 3 segundos ao encerrar a partida. Desligado: permite confirmar na hora.',
+                  value: _confirmTimerEnabled,
+                  onChanged: (val) async {
+                    setState(() => _confirmTimerEnabled = val);
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setBool(kPrefConfirmTimerEnabled, val);
+                  },
+                ),
+                _buildSwitchCard(
+                  icon: Icons.crop_landscape,
+                  title: 'Campo Tático Horizontal',
+                  subtitle:
+                      'Ligado: exibe o campinho deitado (horizontal). Desligado: exibe o campinho em pé (vertical).',
+                  value: _pitchHorizontal,
+                  onChanged: (val) async {
+                    setState(() => _pitchHorizontal = val);
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setBool('pitch_horizontal', val);
+                  },
+                ),
+                _buildPitchDisplayFormatCard(),
+                _buildSubsectionLabel('Uniformes dos Times'),
+                _buildTeamStyleCard(),
+                if (canAdmin)
+                  _buildNavigationTile(
+                    icon: Icons.sports_soccer,
+                    iconColor: tokens.success,
+                    title: 'Formações Táticas Padrão',
+                    subtitle:
+                        'Escolha a formação padrão do campo tático para cada tamanho de time (4x4 a 11x11).',
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) =>
+                              ManageFormationsScreen(groupId: widget.groupId),
+                        ),
+                      );
+                    },
+                  ),
+
+                // ── 2. APARÊNCIA (C1) ────────────────────────────────────
+                _buildSectionHeader('Aparência'),
+                _buildAppearanceSection(),
+                _buildAvatarStyleSection(),
+                _buildSwitchCard(
+                  icon: Icons.radar,
+                  title: 'Exibir Gráfico Radar',
+                  subtitle:
+                      'Ligado: mostra o gráfico de atributos no perfil do jogador e no X1. Desligado: oculta o gráfico.',
+                  value: _showRadar,
+                  onChanged: (val) async {
+                    setState(() => _showRadar = val);
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setBool('show_radar_chart', val);
+                  },
+                ),
+
+                // ── 3. GRUPO (C1) ────────────────────────────────────────
                 if (canAdmin) ...[
-                  _buildSectionHeader('Customizações & Gestão'),
+                  _buildSectionHeader('Grupo'),
                   _buildNavigationTile(
                     icon: Icons.workspace_premium,
                     iconColor: Colors.amber,
                     title: (!features.hasCosmetics && !features.hasGoalSounds)
                         ? 'Troféus e Insígnias'
                         : 'Gerenciamento de Customizáveis',
-                    subtitle: (!features.hasCosmetics && !features.hasGoalSounds)
-                        ? 'Gerencie insígnias personalizadas do grupo'
-                        : 'Configure áudios de gol, troféus e efeitos visuais do grupo.',
+                    subtitle:
+                        (!features.hasCosmetics && !features.hasGoalSounds)
+                            ? 'Gerencie insígnias personalizadas do grupo'
+                            : 'Configure áudios de gol, troféus e efeitos visuais do grupo.',
                     onTap: () {
                       Navigator.push(
                         context,
@@ -1075,28 +1214,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       );
                     },
                   ),
-                  if (features.hasAdminDebug)
-                    _buildNavigationTile(
-                      icon: Icons.terminal,
-                      iconColor: tokens.success,
-                      title: 'Admin & Debug Cache',
-                      subtitle: 'Ferramentas de diagnóstico, inspeção de cache e testes de conexão.',
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) =>
-                                AdminDebugScreen(groupId: widget.groupId),
-                          ),
-                        );
-                      },
-                    ),
                   if (features.hasMembershipManagement)
                     _buildNavigationTile(
                       icon: Icons.admin_panel_settings,
                       iconColor: tokens.success,
                       title: 'Gerenciar Membros',
-                      subtitle: 'Veja os membros do grupo e defina quem é administrador.',
+                      subtitle:
+                          'Veja os membros do grupo e defina quem é administrador.',
                       onTap: () {
                         Navigator.push(
                           context,
@@ -1111,7 +1235,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     icon: Icons.calendar_month,
                     iconColor: tokens.accentText,
                     title: 'Gerenciar Temporadas',
-                    subtitle: 'Crie, encerre e consulte o histórico das temporadas do grupo.',
+                    subtitle:
+                        'Crie, encerre e consulte o histórico das temporadas do grupo.',
                     onTap: () {
                       Navigator.push(
                         context,
@@ -1122,27 +1247,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       );
                     },
                   ),
-                  _buildNavigationTile(
-                    icon: Icons.sports_soccer,
-                    iconColor: tokens.success,
-                    title: 'Formações Táticas Padrão',
-                    subtitle: 'Escolha a formação padrão do campo tático para cada tamanho de time (4x4 a 11x11).',
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) =>
-                              ManageFormationsScreen(groupId: widget.groupId),
-                        ),
-                      );
-                    },
-                  ),
                   if (features.hasMembershipManagement)
                     _buildNavigationTile(
                       icon: Icons.how_to_reg,
                       iconColor: tokens.success,
                       title: 'Solicitações de Entrada',
-                      subtitle: 'Aprove ou recuse pedidos de novos jogadores para entrar no grupo.',
+                      subtitle:
+                          'Aprove ou recuse pedidos de novos jogadores para entrar no grupo.',
                       onTap: () {
                         Navigator.push(
                           context,
@@ -1170,6 +1281,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         );
                       },
                     ),
+
+                  // ── 4. SEGURANÇA E DADOS (C1, T4-02) ───────────────────
+                  _buildSectionHeader('Segurança e dados'),
+                  _buildAdminSecuritySection(),
                   if (features.hasDbExportImport &&
                       AppServices.instance.backup != null)
                     _buildNavigationTile(
@@ -1186,80 +1301,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         );
                       },
                     ),
-                  _buildSectionHeader('Segurança do Administrador'),
-                  _buildAdminSecuritySection(),
+                  if (features.hasAdminDebug)
+                    _buildNavigationTile(
+                      icon: Icons.terminal,
+                      iconColor: tokens.success,
+                      title: 'Admin & Debug Cache',
+                      subtitle:
+                          'Ferramentas de diagnóstico, inspeção de cache e testes de conexão.',
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) =>
+                                AdminDebugScreen(groupId: widget.groupId),
+                          ),
+                        );
+                      },
+                    ),
                 ],
-
-                _buildSectionHeader('Aparência'),
-                _buildAppearanceSection(),
-
-                _buildSectionHeader('Preferências do Aplicativo'),
-                _buildAvatarStyleSection(),
-                _buildSwitchCard(
-                  icon: Icons.radar,
-                  title: 'Exibir Gráfico Radar',
-                  subtitle:
-                      'Ligado: mostra o gráfico de atributos no perfil do jogador e no X1. Desligado: oculta o gráfico.',
-                  value: _showRadar,
-                  onChanged: (val) async {
-                    setState(() => _showRadar = val);
-                    final prefs = await SharedPreferences.getInstance();
-                    await prefs.setBool('show_radar_chart', val);
-                  },
-                ),
-                _buildSwitchCard(
-                  icon: Icons.timer_outlined,
-                  title: 'Timer de Proteção ao Encerrar',
-                  subtitle:
-                      'Ligado: bloqueia o botão Confirmar por 3 segundos ao encerrar a partida. Desligado: permite confirmar na hora.',
-                  value: _confirmTimerEnabled,
-                  onChanged: (val) async {
-                    setState(() => _confirmTimerEnabled = val);
-                    final prefs = await SharedPreferences.getInstance();
-                    await prefs.setBool(kPrefConfirmTimerEnabled, val);
-                  },
-                ),
-
-                _buildSectionHeader('Comportamentos Padrão da Partida'),
-                _buildSwitchCard(
-                  icon: Icons.crop_landscape,
-                  title: 'Campo Tático Horizontal',
-                  subtitle:
-                      'Ligado: exibe o campinho deitado (horizontal). Desligado: exibe o campinho em pé (vertical).',
-                  value: _pitchHorizontal,
-                  onChanged: (val) async {
-                    setState(() => _pitchHorizontal = val);
-                    final prefs = await SharedPreferences.getInstance();
-                    await prefs.setBool('pitch_horizontal', val);
-                  },
-                ),
-                _buildSwitchCard(
-                  icon: Icons.sports_handball,
-                  title: 'Obrigatoriedade de Goleiro',
-                  subtitle:
-                      'Ligado: a partida só começa depois de escolher um goleiro em cada time. Desligado: você pode jogar sem goleiro fixo.',
-                  value: _requireGk,
-                  onChanged: (val) async {
-                    setState(() => _requireGk = val);
-                    final prefs = await SharedPreferences.getInstance();
-                    await prefs.setBool('require_gk', val);
-                  },
-                ),
-                _buildSwitchCard(
-                  icon: Icons.low_priority,
-                  title: 'Fila Equilibrada',
-                  subtitle:
-                      'Ligado: até 2 vagas podem ir para quem está um pouco atrás na fila para equilibrar os times (quem for pulado entra no próximo jogo). Desligado: a fila segue a ordem de chegada.',
-                  value: _queueBalanceEnabled,
-                  onChanged: (val) async {
-                    setState(() => _queueBalanceEnabled = val);
-                    final prefs = await SharedPreferences.getInstance();
-                    await prefs.setBool(kPrefQueueBalanceEnabled, val);
-                  },
-                ),
-                _buildPitchDisplayFormatCard(),
-                _buildSectionHeader('Uniformes dos Times'),
-                _buildTeamStyleCard(),
               ],
             ),
     );
