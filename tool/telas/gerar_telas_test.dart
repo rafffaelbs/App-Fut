@@ -73,7 +73,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 // Salva em: docs/design/telas/antes/ (relativo a tool/telas/ => ../../docs/design/telas/antes/)
 // ---------------------------------------------------------------------------
 
-const _goldenPrefix = '../../docs/design/telas/antes';
+const _goldenDir = String.fromEnvironment('TELAS_DIR', defaultValue: 'antes');
+const _goldenPrefix = '../../docs/design/telas/$_goldenDir';
 const _groupId = 'group-demo-1';
 const _sessionId = 'session-demo-1';
 const _sessionIdOld = 'session-demo-0';
