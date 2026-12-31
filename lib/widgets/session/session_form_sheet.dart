@@ -40,9 +40,9 @@ Future<void> showSessionFormSheet(
   bool isDraftMode = isEditing ? existing.draftMode : false;
   String streakAction = isEditing ? existing.streakAction : 'split';
   bool coringaEnabled = initialCoringaConfig?.enabled ?? false;
-  final TextEditingController coringaMaxController = TextEditingController(
-    text: '${initialCoringaConfig?.maxPerTeam ?? 1}',
-  );
+  int coringaMaxPerTeam = (initialCoringaConfig?.maxPerTeam ?? 1) < 1
+      ? 1
+      : (initialCoringaConfig?.maxPerTeam ?? 1);
 
   DateTime selectedDate = existing?.dateTime ?? DateTime.now();
   final TextEditingController dateController = TextEditingController(
@@ -84,7 +84,9 @@ Future<void> showSessionFormSheet(
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
+                _formSectionTitle(tokens, 'Básico'),
+                const SizedBox(height: 8),
                 _formField(
                   tokens: tokens,
                   controller: nameController,
@@ -129,7 +131,9 @@ Future<void> showSessionFormSheet(
                     }
                   },
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 24),
+                _formSectionTitle(tokens, 'Partida'),
+                const SizedBox(height: 8),
                 Row(
                   children: [
                     Expanded(
@@ -203,8 +207,10 @@ Future<void> showSessionFormSheet(
                       setModalState(() => streakAction = value);
                     },
                   ),
-                  const SizedBox(height: 16),
                 ],
+                const SizedBox(height: 24),
+                _formSectionTitle(tokens, 'Coringa'),
+                const SizedBox(height: 4),
                 // SH11: modo draft fica desativado/escondido na UI sem apagar
                 // o código (_segmentedSelector permanece abaixo para uso futuro).
                 SwitchListTile(
@@ -224,12 +230,89 @@ Future<void> showSessionFormSheet(
                   },
                 ),
                 if (coringaEnabled) ...[
-                  const SizedBox(height: 8),
-                  _formField(
-                    tokens: tokens,
-                    controller: coringaMaxController,
-                    label: "Máximo de coringas por time",
-                    keyboardType: TextInputType.number,
+                  const SizedBox(height: 6),
+                  Text(
+                    'Coringas entram em fila separada para completar os times sem atrapalhar a fila normal.',
+                    style: TextStyle(
+                      color: tokens.textMuted,
+                      fontSize: 12,
+                      height: 1.35,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Máximo de coringas por time',
+                          style: TextStyle(
+                            color: tokens.textPrimary,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: tokens.surfaceAlt,
+                          borderRadius:
+                              BorderRadius.circular(tokens.controlRadius),
+                          border: Border.all(
+                            color: tokens.border,
+                            width: tokens.borderWidth,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              key: const Key('coringa_max_decrement'),
+                              tooltip: 'Diminuir',
+                              visualDensity: VisualDensity.compact,
+                              icon: Icon(
+                                Icons.remove,
+                                size: 18,
+                                color: coringaMaxPerTeam > 1
+                                    ? tokens.textPrimary
+                                    : tokens.textMuted.withValues(alpha: 0.4),
+                              ),
+                              onPressed: coringaMaxPerTeam > 1
+                                  ? () => setModalState(
+                                        () => coringaMaxPerTeam--,
+                                      )
+                                  : null,
+                            ),
+                            SizedBox(
+                              width: 32,
+                              child: Text(
+                                '$coringaMaxPerTeam',
+                                key: const Key('coringa_max_value'),
+                                textAlign: TextAlign.center,
+                                style: tokens.numberStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: tokens.textPrimary,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              key: const Key('coringa_max_increment'),
+                              tooltip: 'Aumentar',
+                              visualDensity: VisualDensity.compact,
+                              icon: Icon(
+                                Icons.add,
+                                size: 18,
+                                color: tokens.textPrimary,
+                              ),
+                              onPressed: () => setModalState(
+                                () => coringaMaxPerTeam++,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ],
                 const SizedBox(height: 32),
@@ -252,11 +335,9 @@ Future<void> showSessionFormSheet(
                         return;
                       }
 
-                      final int parsedMax =
-                          int.tryParse(coringaMaxController.text.trim()) ?? 1;
                       final coringaConfig = CoringaConfig(
                         enabled: coringaEnabled,
-                        maxPerTeam: parsedMax < 1 ? 1 : parsedMax,
+                        maxPerTeam: coringaMaxPerTeam < 1 ? 1 : coringaMaxPerTeam,
                       );
                       onCoringaConfigSubmit?.call(coringaConfig);
 
@@ -326,6 +407,18 @@ SessionModel _buildSession({
 
 String _formatDate(DateTime date) {
   return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+}
+
+Widget _formSectionTitle(AppThemeTokens tokens, String title) {
+  return Text(
+    title.toUpperCase(),
+    style: TextStyle(
+      color: tokens.accentText,
+      fontSize: 12,
+      fontWeight: FontWeight.bold,
+      letterSpacing: 1.0,
+    ),
+  );
 }
 
 Widget _formField({

@@ -82,7 +82,7 @@ class _ManageFormationsScreenState extends State<ManageFormationsScreen> {
             : null,
         iconTheme: IconThemeData(color: tokens.headerText),
         title: Text(
-          'Formações Táticas Padrão',
+          tokens.formatTitle('Formações Táticas Padrão'),
           style: tokens.displayStyle(fontSize: 20, color: tokens.headerText),
         ),
         centerTitle: true,
@@ -343,13 +343,22 @@ class _ManageFormationsScreenState extends State<ManageFormationsScreen> {
     );
   }
 
+  String _plural(int count, String singular, String plural) =>
+      '$count ${count == 1 ? singular : plural}';
+
   String _describeFormation(List<int> rows) {
     if (rows.length == 2) {
-      return '${rows[0]} defensores, ${rows[1]} atacantes';
+      return '${_plural(rows[0], 'defensor', 'defensores')}, '
+          '${_plural(rows[1], 'atacante', 'atacantes')}';
     } else if (rows.length == 3) {
-      return '${rows[0]} defensores, ${rows[1]} meias, ${rows[2]} atacantes';
+      return '${_plural(rows[0], 'defensor', 'defensores')}, '
+          '${_plural(rows[1], 'meia', 'meias')}, '
+          '${_plural(rows[2], 'atacante', 'atacantes')}';
     } else if (rows.length == 4) {
-      return '${rows[0]} defensores, ${rows[1]} volantes, ${rows[2]} meias, ${rows[3]} atacantes';
+      return '${_plural(rows[0], 'defensor', 'defensores')}, '
+          '${_plural(rows[1], 'volante', 'volantes')}, '
+          '${_plural(rows[2], 'meia', 'meias')}, '
+          '${_plural(rows[3], 'atacante', 'atacantes')}';
     }
     return rows.map((c) => '$c na linha').join(' + ');
   }

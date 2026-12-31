@@ -39,6 +39,11 @@ class _ManageJoinRequestsScreenState extends State<ManageJoinRequestsScreen> {
     }
   }
 
+  String _requestDisplayName(Map<String, dynamic> req) {
+    final raw = (req['requested_name'] ?? '').toString().trim();
+    return raw.isEmpty ? 'Jogador sem nome' : raw;
+  }
+
   /// Aprova a solicitação. Se [existingPlayerId] for informado, a conta do
   /// solicitante é vinculada a esse jogador já existente (ex: um jogador
   /// "fantasma" cadastrado manualmente antes de ele ter login) em vez de
@@ -58,7 +63,7 @@ class _ManageJoinRequestsScreenState extends State<ManageJoinRequestsScreen> {
       if (mounted) setState(() => _requests.removeWhere((r) => r['id'].toString() == requestId));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${request['requested_name']} agora faz parte do grupo.')),
+          SnackBar(content: Text('${_requestDisplayName(request)} agora faz parte do grupo.')),
         );
       }
       await _load();
@@ -110,7 +115,7 @@ class _ManageJoinRequestsScreenState extends State<ManageJoinRequestsScreen> {
 
     if (!mounted) return;
 
-    final requestedName = (request['requested_name'] ?? '').toString();
+    final requestedName = _requestDisplayName(request);
 
     await showModalBottomSheet(
       context: context,
@@ -213,7 +218,7 @@ class _ManageJoinRequestsScreenState extends State<ManageJoinRequestsScreen> {
             ? Container(decoration: BoxDecoration(gradient: tokens.headerGradient))
             : null,
         title: Text(
-          'Solicitações de entrada',
+          tokens.formatTitle('Solicitações de entrada'),
           style: tokens.displayStyle(fontSize: 20, color: tokens.headerText),
         ),
         iconTheme: IconThemeData(color: tokens.headerText),
@@ -244,7 +249,7 @@ class _ManageJoinRequestsScreenState extends State<ManageJoinRequestsScreen> {
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
-                              (req['requested_name'] ?? '').toString(),
+                              _requestDisplayName(req),
                               style: TextStyle(
                                 color: tokens.textPrimary,
                                 fontWeight: FontWeight.bold,

@@ -191,7 +191,7 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      expect(find.text('SEGURANÇA DO ADMINISTRADOR'), findsNothing);
+      expect(find.text('SEGURANÇA E DADOS'), findsNothing);
       expect(find.text('Usar autenticação do aparelho (recomendado)'), findsNothing);
       expect(find.text('Usar senha'), findsNothing);
     });
@@ -214,6 +214,11 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
+      await tester.scrollUntilVisible(
+        find.text('Usar senha'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.text('Usar senha'));
       await tester.pumpAndSettle();
 
@@ -246,7 +251,18 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.text('SEGURANÇA DO ADMINISTRADOR'), findsOneWidget);
+      final scrollable = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(
+        find.text('SEGURANÇA E DADOS'),
+        300,
+        scrollable: scrollable,
+      );
+      expect(find.text('SEGURANÇA E DADOS'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Usar senha'),
+        200,
+        scrollable: scrollable,
+      );
       expect(find.text('Usar autenticação do aparelho (recomendado)'), findsOneWidget);
       expect(find.text('Usar senha'), findsOneWidget);
 
@@ -271,9 +287,17 @@ void main() {
       expect(prefs.getString(AdminGatePrefs.passSalt), isNotNull);
 
       // Agora com senha cadastrada, aparece a opção "Trocar senha"
+      await tester.scrollUntilVisible(
+        find.text('Trocar senha'),
+        200,
+        scrollable: scrollable,
+      );
       expect(find.text('Trocar senha'), findsOneWidget);
 
       // Ao tocar em voltar para 'Usar autenticação do aparelho', pede confirmação
+      await tester.ensureVisible(
+        find.text('Usar autenticação do aparelho (recomendado)'),
+      );
       await tester.tap(find.text('Usar autenticação do aparelho (recomendado)'));
       await tester.pumpAndSettle();
 

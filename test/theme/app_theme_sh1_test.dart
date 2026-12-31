@@ -180,16 +180,40 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      final scrollable = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(
+        find.text('APARÊNCIA'),
+        300,
+        scrollable: scrollable,
+      );
       expect(find.text('APARÊNCIA'), findsOneWidget);
 
+      await tester.scrollUntilVisible(
+        find.text('Claro'),
+        150,
+        scrollable: scrollable,
+      );
+      await tester.ensureVisible(find.text('Claro'));
       await tester.tap(find.text('Claro'));
       await tester.pumpAndSettle();
       expect(ThemeManager.instance.current.mode, ThemeMode.light);
 
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('theme_color_verde')),
+        150,
+        scrollable: scrollable,
+      );
+      await tester.ensureVisible(find.byKey(const ValueKey('theme_color_verde')));
       await tester.tap(find.byKey(const ValueKey('theme_color_verde')));
       await tester.pumpAndSettle();
       expect(ThemeManager.instance.current.color, AppThemeColor.verde);
 
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('theme_style_estadio')),
+        150,
+        scrollable: scrollable,
+      );
+      await tester.ensureVisible(find.byKey(const ValueKey('theme_style_estadio')));
       await tester.tap(find.byKey(const ValueKey('theme_style_estadio')));
       await tester.pumpAndSettle();
       expect(ThemeManager.instance.current.style, AppStyle.estadio);

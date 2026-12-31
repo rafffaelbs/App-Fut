@@ -135,8 +135,8 @@ class _ShareLinkScreenState extends State<ShareLinkScreen> {
 
     if (isRotate) {
       final confirmed = await _confirmInvalidationDialog(
-        title: 'Girar link do site?',
-        confirmLabel: 'Girar link',
+        title: 'Gerar novo link do site?',
+        confirmLabel: 'Gerar novo link',
       );
       if (!confirmed || !mounted) return;
     }
@@ -259,7 +259,7 @@ class _ShareLinkScreenState extends State<ShareLinkScreen> {
             : null,
         iconTheme: IconThemeData(color: tokens.headerText),
         title: Text(
-          'Link do site',
+          tokens.formatTitle('Link do site'),
           style: tokens.displayStyle(fontSize: 20, color: tokens.headerText),
         ),
         centerTitle: true,
@@ -548,7 +548,7 @@ class _ShareLinkScreenState extends State<ShareLinkScreen> {
                     ? null
                     : () => _handleGenerateOrRotate(isRotate: true),
                 icon: const Icon(Icons.refresh, size: 18),
-                label: const Text('Girar link'),
+                label: const Text('Gerar novo link'),
               ),
               const SizedBox(height: 10),
               OutlinedButton.icon(

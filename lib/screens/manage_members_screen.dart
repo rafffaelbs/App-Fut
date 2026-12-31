@@ -23,11 +23,21 @@ class _ManageMembersScreenState extends State<ManageMembersScreen> {
   bool _isLoading = true;
   String? _currentUserPlayerId;
   final Set<String> _updating = {};
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+
+  static const int _searchThreshold = 8;
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -83,6 +93,17 @@ class _ManageMembersScreenState extends State<ManageMembersScreen> {
   @override
   Widget build(BuildContext context) {
     final tokens = context.appTokens;
+    final showSearch = _members.length > _searchThreshold;
+    final filteredMembers = _searchQuery.isEmpty
+        ? _members
+        : _members
+            .where(
+              (m) => (m.player?.name ?? 'Jogador')
+                  .toLowerCase()
+                  .contains(_searchQuery),
+            )
+            .toList();
+
     return Scaffold(
       backgroundColor: tokens.bg,
       appBar: AppBar(
@@ -92,7 +113,7 @@ class _ManageMembersScreenState extends State<ManageMembersScreen> {
             ? Container(decoration: BoxDecoration(gradient: tokens.headerGradient))
             : null,
         title: Text(
-          'Gerenciar Membros',
+          tokens.formatTitle('Gerenciar Membros'),
           style: tokens.displayStyle(fontSize: 20, color: tokens.headerText),
         ),
         iconTheme: IconThemeData(color: tokens.headerText),
@@ -104,77 +125,140 @@ class _ManageMembersScreenState extends State<ManageMembersScreen> {
                   icon: Icons.groups_outlined,
                   title: 'Nenhum membro encontrado.',
                 )
-              : ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: _members.length,
-                  itemBuilder: (context, index) {
-                    final member = _members[index];
-                    final isSelf = member.playerId == _currentUserPlayerId;
-                    final isUpdating = _updating.contains(member.playerId);
-
-                    return AppCard(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      padding: const EdgeInsets.all(16),
-                      child: Row(
-                        children: [
-                          CircleAvatar(
-                            backgroundColor: member.isAdmin ? tokens.success : tokens.accent,
-                            child: Icon(
-                              member.isAdmin ? Icons.shield : Icons.person,
-                              color: Colors.white,
-                            ),
+              : Column(
+                  children: [
+                    if (showSearch)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                        child: TextField(
+                          key: const Key('manage_members_search_field'),
+                          controller: _searchController,
+                          onChanged: (v) => setState(
+                            () => _searchQuery = v.trim().toLowerCase(),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  member.player?.name ?? 'Jogador',
-                                  style: TextStyle(
-                                    color: tokens.textPrimary,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                Text(
-                                  member.isAdmin ? 'Admin' : 'Membro',
-                                  style: TextStyle(
-                                    color: member.isAdmin ? tokens.success : tokens.textMuted,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (isSelf)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: Text(
-                                '(você)',
-                                style: TextStyle(color: tokens.textMuted, fontSize: 12),
+                          style: TextStyle(color: tokens.textPrimary, fontSize: 14),
+                          decoration: InputDecoration(
+                            hintText: 'Buscar membro',
+                            hintStyle: TextStyle(color: tokens.textMuted),
+                            prefixIcon: Icon(Icons.search, color: tokens.textMuted),
+                            suffixIcon: _searchQuery.isNotEmpty
+                                ? IconButton(
+                                    tooltip: 'Limpar busca',
+                                    icon: Icon(Icons.close,
+                                        size: 18, color: tokens.textMuted),
+                                    onPressed: () {
+                                      _searchController.clear();
+                                      setState(() => _searchQuery = '');
+                                    },
+                                  )
+                                : null,
+                            filled: true,
+                            fillColor: tokens.surface,
+                            isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius:
+                                  BorderRadius.circular(tokens.controlRadius),
+                              borderSide: BorderSide(
+                                color: tokens.border,
+                                width: tokens.borderWidth,
                               ),
                             ),
-                          if (isUpdating)
-                            SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: tokens.accent,
-                              ),
-                            )
-                          else
-                            Switch(
-                              value: member.isAdmin,
-                              activeThumbColor: tokens.success,
-                              onChanged: (isSelf || !AppServices.instance.features.canAdminister(true))
-                                  ? null
-                                  : (_) => _toggleAdmin(member),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius:
+                                  BorderRadius.circular(tokens.controlRadius),
+                              borderSide:
+                                  BorderSide(color: tokens.accent, width: 1.5),
                             ),
-                        ],
+                          ),
+                        ),
                       ),
-                    );
-                  },
+                    Expanded(
+                      child: filteredMembers.isEmpty
+                          ? const AppEmptyState(
+                              icon: Icons.search_off,
+                              title: 'Nenhum membro encontrado.',
+                            )
+                          : ListView.builder(
+                              padding: const EdgeInsets.all(16),
+                              itemCount: filteredMembers.length,
+                              itemBuilder: (context, index) {
+                                final member = filteredMembers[index];
+                                final isSelf = member.playerId == _currentUserPlayerId;
+                                final isUpdating = _updating.contains(member.playerId);
+
+                                return AppCard(
+                                  margin: const EdgeInsets.only(bottom: 12),
+                                  padding: const EdgeInsets.all(16),
+                                  child: Row(
+                                    children: [
+                                      CircleAvatar(
+                                        backgroundColor:
+                                            member.isAdmin ? tokens.success : tokens.accent,
+                                        child: Icon(
+                                          member.isAdmin ? Icons.shield : Icons.person,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              member.player?.name ?? 'Jogador',
+                                              style: TextStyle(
+                                                color: tokens.textPrimary,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                            Text(
+                                              member.isAdmin ? 'Admin' : 'Membro',
+                                              style: TextStyle(
+                                                color: member.isAdmin
+                                                    ? tokens.success
+                                                    : tokens.textMuted,
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      if (isSelf)
+                                        Padding(
+                                          padding: const EdgeInsets.only(right: 8),
+                                          child: Text(
+                                            '(você)',
+                                            style: TextStyle(
+                                                color: tokens.textMuted, fontSize: 12),
+                                          ),
+                                        ),
+                                      if (isUpdating)
+                                        SizedBox(
+                                          width: 20,
+                                          height: 20,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: tokens.accent,
+                                          ),
+                                        )
+                                      else
+                                        Switch(
+                                          value: member.isAdmin,
+                                          activeThumbColor: tokens.success,
+                                          onChanged: (isSelf ||
+                                                  !AppServices.instance.features
+                                                      .canAdminister(true))
+                                              ? null
+                                              : (_) => _toggleAdmin(member),
+                                        ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
                 ),
     );
   }

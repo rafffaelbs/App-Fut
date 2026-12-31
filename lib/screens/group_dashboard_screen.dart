@@ -170,8 +170,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
     final tokens = context.appTokens;
     final List<String> titles = ["Início", "Peladas", "Elenco", "Estatísticas"];
     final rawTitle = titles[_currentIndex];
-    final displayTitle =
-        tokens.headerUppercase ? rawTitle.toUpperCase() : rawTitle;
+    final displayTitle = tokens.formatTitle(rawTitle);
 
     return Scaffold(
       backgroundColor: tokens.bg,
@@ -283,6 +282,9 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
           ),
         ),
         child: BottomNavigationBar(
+          type: BottomNavigationBarType.fixed,
+          showSelectedLabels: true,
+          showUnselectedLabels: true,
           backgroundColor: tokens.surface,
           elevation: 0,
           selectedItemColor: tokens.accent,

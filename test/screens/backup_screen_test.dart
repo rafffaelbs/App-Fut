@@ -73,6 +73,11 @@ void main() {
       await tester.pump();
       await tester.pump();
 
+      await tester.scrollUntilVisible(
+        find.text('Backup do Banco (.db)'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Backup do Banco (.db)'), findsOneWidget);
 
       // Desliga hasDbExportImport (flavor personal) -> entrada some.
@@ -139,6 +144,23 @@ void main() {
           '(o estado da partida em andamento não entra no backup).',
         ),
         findsOneWidget,
+      );
+
+      // T4-04: Exportar usa botão preenchido; Importar usa contorno de atenção.
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('backup_export_button')),
+          matching: find.text('Exportar banco (.db)'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester.widget(find.byKey(const Key('backup_export_button'))),
+        isA<FilledButton>(),
+      );
+      expect(
+        tester.widget(find.byKey(const Key('backup_import_button'))),
+        isA<OutlinedButton>(),
       );
 
       // Testa exportação

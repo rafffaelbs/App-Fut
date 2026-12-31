@@ -278,11 +278,12 @@ class _SessionsScreenState extends State<SessionsScreen> {
                     ),
             ),
       floatingActionButton: _canAdminister
-          ? FloatingActionButton(
+          ? FloatingActionButton.extended(
               backgroundColor: tokens.accent,
               foregroundColor: tokens.onAccent,
               onPressed: () => _openSessionForm(),
-              child: Icon(Icons.add, color: tokens.onAccent),
+              icon: Icon(Icons.add, color: tokens.onAccent),
+              label: const Text('Nova pelada'),
             )
           : null,
     );
