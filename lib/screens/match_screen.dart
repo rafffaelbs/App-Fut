@@ -1886,15 +1886,19 @@ class _MatchScreenState extends State<MatchScreen>
     required Map<String, dynamic>? gkRedSnap,
     required Map<String, dynamic>? gkWhiteSnap,
   }) {
+    final gkIds = <String>{
+      if (gkRedSnap != null) playerIdFromObject(gkRedSnap),
+      if (gkWhiteSnap != null) playerIdFromObject(gkWhiteSnap),
+    }..removeWhere((id) => id.isEmpty);
     final newFinishedInfo = FinishedMatchInfo(
       id: matchId,
       endTime: DateTime.now(),
       playerIds: {
         for (final p in redSnap) playerIdFromObject(p),
         for (final p in whiteSnap) playerIdFromObject(p),
-        if (gkRedSnap != null) playerIdFromObject(gkRedSnap),
-        if (gkWhiteSnap != null) playerIdFromObject(gkWhiteSnap),
+        ...gkIds,
       }..removeWhere((id) => id.isEmpty),
+      goalkeeperIds: gkIds,
     );
     _finishedMatches.add(newFinishedInfo);
   }
@@ -1953,6 +1957,8 @@ class _MatchScreenState extends State<MatchScreen>
     List<MatchExitAction> manualOptions,
     List<Map<String, dynamic>> winners,
     List<Map<String, dynamic>> losers,
+    Map<MatchExitType, _EnteringPlan> plans,
+    List<Map<String, dynamic>> splitEntering,
   }) _buildMatchExitOptions({
     required bool isTie,
     required bool redWon,
@@ -1980,6 +1986,18 @@ class _MatchScreenState extends State<MatchScreen>
         ? List<Map<String, dynamic>>.from(teamWhite)
         : List<Map<String, dynamic>>.from(teamRed);
 
+    String leavingText(
+      String defaultLabel,
+      List<Map<String, dynamic>> original,
+      List<Map<String, dynamic>> actual,
+    ) {
+      if (actual.length == original.length) return defaultLabel;
+      if (actual.isEmpty) return "Ninguém sai (todos voltam)";
+      return actual
+          .map((p) => (p['name'] ?? _pid(p)).toString())
+          .join(', ');
+    }
+
     final optWhite = MatchExitAction(
       type: MatchExitType.removeWhite,
       title: "Tirar o ${_rs.fullLabel}",
@@ -1988,9 +2006,13 @@ class _MatchScreenState extends State<MatchScreen>
           : (redWon && !thresholdMet ? "Sugestão da Pelada" : "Ação Manual"),
       description:
           "O ${_rs.fullLabel} sai de campo e dá lugar aos próximos da fila.",
-      leavingSummary: "${_rs.fullLabel} (${whiteLeavers.length} jogadores)",
+      leavingSummary: leavingText(
+        "${_rs.fullLabel} (${whiteLeavers.length} jogadores)",
+        whiteLeavers,
+        planWhite.actualLeavers,
+      ),
       stayingSummary: "${_ls.fullLabel} continua em campo",
-      leavers: whiteLeavers,
+      leavers: planWhite.actualLeavers,
       entering: planWhite.entering,
       balanceNote: _balanceNote(planWhite),
       queueNote: _queueNote(planWhite),
@@ -2004,9 +2026,13 @@ class _MatchScreenState extends State<MatchScreen>
           : (!redWon && !thresholdMet ? "Sugestão da Pelada" : "Ação Manual"),
       description:
           "O ${_ls.fullLabel} sai de campo e dá lugar aos próximos da fila.",
-      leavingSummary: "${_ls.fullLabel} (${redLeavers.length} jogadores)",
+      leavingSummary: leavingText(
+        "${_ls.fullLabel} (${redLeavers.length} jogadores)",
+        redLeavers,
+        planRed.actualLeavers,
+      ),
       stayingSummary: "${_rs.fullLabel} continua em campo",
-      leavers: redLeavers,
+      leavers: planRed.actualLeavers,
       entering: planRed.entering,
       balanceNote: _balanceNote(planRed),
       queueNote: _queueNote(planRed),
@@ -2022,9 +2048,13 @@ class _MatchScreenState extends State<MatchScreen>
               : "Ação Manual"),
       description:
           "Ambos os times saem de campo e 2 novos times da fila entram.",
-      leavingSummary: "${_ls.fullLabel} e ${_rs.fullLabel}",
+      leavingSummary: leavingText(
+        "${_ls.fullLabel} e ${_rs.fullLabel}",
+        bothLeavers,
+        planBoth.actualLeavers,
+      ),
       stayingSummary: "Nenhum time continua em campo",
-      leavers: bothLeavers,
+      leavers: planBoth.actualLeavers,
       entering: planBoth.entering,
       balanceNote: _balanceNote(planBoth),
       queueNote: _queueNote(planBoth),
@@ -2035,7 +2065,14 @@ class _MatchScreenState extends State<MatchScreen>
       winners: winners,
       losers: losers,
       totalPlayers: widget.totalPlayers,
+      gameCounts: isDraftMode
+          ? null
+          : FinishedMatchInfo.countOutfieldGames(_finishedMatches),
+      excludedIds: _activeGkIds,
     );
+    final splitEnteringIds = enteringForSplit.map(_pid).toSet();
+    final splitActualLosers =
+        losers.where((p) => !splitEnteringIds.contains(_pid(p))).toList();
 
     final optSplit = MatchExitAction(
       type: MatchExitType.splitWinner,
@@ -2050,11 +2087,15 @@ class _MatchScreenState extends State<MatchScreen>
           : "O time vencedor é dividido entre os dois lados e a fila completa, tudo equilibrado por força.",
       leavingSummary: isTie
           ? "Time perdedor a definir"
-          : (redWon ? _rs.fullLabel : _ls.fullLabel),
+          : leavingText(
+              redWon ? _rs.fullLabel : _ls.fullLabel,
+              losers,
+              splitActualLosers,
+            ),
       stayingSummary: isTie
           ? "Time escolhido é dividido"
           : "Time vencedor (${(redWon ? _ls : _rs).shortLabel}) é dividido",
-      leavers: losers,
+      leavers: splitActualLosers,
       entering: enteringForSplit,
       splitWinners: winners,
       splitLosers: losers,
@@ -2074,6 +2115,12 @@ class _MatchScreenState extends State<MatchScreen>
       manualOptions: [optWhite, optRed, optBoth, optSplit],
       winners: winners,
       losers: losers,
+      plans: {
+        MatchExitType.removeWhite: planWhite,
+        MatchExitType.removeRed: planRed,
+        MatchExitType.removeBoth: planBoth,
+      },
+      splitEntering: enteringForSplit,
     );
   }
 
@@ -2088,6 +2135,8 @@ class _MatchScreenState extends State<MatchScreen>
     required List<MatchExitAction> manualOptions,
     required List<Map<String, dynamic>> winners,
     required List<Map<String, dynamic>> losers,
+    required Map<MatchExitType, _EnteringPlan> plans,
+    required List<Map<String, dynamic>> splitEntering,
   }) {
     void confirmExit(MatchExitAction action, bool mixAll) {
       if (action.type == MatchExitType.splitWinner) {
@@ -2097,10 +2146,15 @@ class _MatchScreenState extends State<MatchScreen>
           _splitWinner(
             action.splitWinners ?? winners,
             action.splitLosers ?? losers,
+            precomputedEntering: splitEntering,
           );
         }
       } else {
-        _processMatchExit(action.leavers);
+        final plan = plans[action.type];
+        _processMatchExit(
+          plan?.originalLeavers ?? action.leavers,
+          precomputedPlan: plan,
+        );
         // "Misturar todos": refaz os dois times em campo, equilibrados.
         if (mixAll) _rebalanceCurrentTeams();
       }
@@ -2199,6 +2253,8 @@ class _MatchScreenState extends State<MatchScreen>
       manualOptions: exitOptions.manualOptions,
       winners: exitOptions.winners,
       losers: exitOptions.losers,
+      plans: exitOptions.plans,
+      splitEntering: exitOptions.splitEntering,
     );
   }
 
@@ -2212,25 +2268,32 @@ class _MatchScreenState extends State<MatchScreen>
   /// No modo draft, ou se as vagas não fecham, vale a fila pura.
   /// Com a "Fila equilibrada" desligada nas Configurações, ninguém é pulado
   /// (flex 0 = a fila anda na ordem), mas o equilíbrio ainda é mostrado.
-  _EnteringPlan _planEntering(List<Map<String, dynamic>> leavers) {
-    final fifo = EnteringPlayersCalculator.forExit(
-      presentPlayers: presentPlayers,
-      teamRed: teamRed,
-      teamWhite: teamWhite,
-      leavers: leavers,
-    );
-    if (isDraftMode) return _EnteringPlan(fifo);
+  _EnteringPlan _planEntering(
+    List<Map<String, dynamic>> leavers, {
+    Random? random,
+  }) {
+    if (isDraftMode) {
+      final fifo = EnteringPlayersCalculator.forExit(
+        presentPlayers: presentPlayers,
+        teamRed: teamRed,
+        teamWhite: teamWhite,
+        leavers: leavers,
+      );
+      return _EnteringPlan(
+        fifo,
+        originalLeavers: leavers,
+        actualLeavers: leavers,
+      );
+    }
 
     final leavingIds = leavers.map(_pid).toSet();
     final stayRed =
         teamRed.where((p) => !leavingIds.contains(_pid(p))).toList();
     final stayWhite =
         teamWhite.where((p) => !leavingIds.contains(_pid(p))).toList();
-    final capRed = widget.totalPlayers - stayRed.length;
-    final capWhite = widget.totalPlayers - stayWhite.length;
-    if (capRed < 0 || capWhite < 0 || capRed + capWhite != leavers.length) {
-      return _EnteringPlan(fifo);
-    }
+    final capRed = max(0, widget.totalPlayers - stayRed.length);
+    final capWhite = max(0, widget.totalPlayers - stayWhite.length);
+    final needed = capRed + capWhite;
 
     final inField = {
       for (final p in teamRed) _pid(p),
@@ -2240,6 +2303,43 @@ class _MatchScreenState extends State<MatchScreen>
     final queue = presentPlayers
         .where((p) => p['desistiu'] != true && !inField.contains(_pid(p)))
         .toList();
+
+    // SH9: quando a fila não basta, entram todos da fila e quem acabou de sair
+    // completa as vagas (priorizando menos jogos na linha; empate por sorteio).
+    if (queue.length < needed) {
+      final gameCounts = FinishedMatchInfo.countOutfieldGames(_finishedMatches);
+      final returning = EnteringPlayersCalculator.pickReturning(
+        candidates: leavers,
+        count: needed - queue.length,
+        gameCounts: gameCounts,
+        excludedIds: {
+          for (final p in queue) _pid(p),
+          ..._activeGkIds,
+        },
+        random: random,
+      );
+      final returningIds = returning.map(_pid).toSet();
+      final actualLeavers =
+          leavers.where((p) => !returningIds.contains(_pid(p))).toList();
+      final entering = [...queue, ...returning];
+      FillEvaluation? evaluation;
+      if (entering.isNotEmpty) {
+        evaluation = TeamBalancer.evaluateFill(
+          stayersA: stayRed.map(_balancePlayer).toList(),
+          stayersB: stayWhite.map(_balancePlayer).toList(),
+          entering: entering.map(_balancePlayer).toList(),
+          capA: capRed,
+          capB: capWhite,
+        );
+      }
+      return _EnteringPlan(
+        entering,
+        originalLeavers: leavers,
+        actualLeavers: actualLeavers,
+        evaluation: evaluation,
+      );
+    }
+
     final byId = {for (final p in queue) _pid(p): p};
     final pick = QueueBalancer.pickEntering(
       queue: [
@@ -2258,6 +2358,8 @@ class _MatchScreenState extends State<MatchScreen>
     ];
     return _EnteringPlan(
       entering,
+      originalLeavers: leavers,
+      actualLeavers: leavers,
       skippedIds: pick.skippedIds,
       evaluation: pick.evaluation,
     );
@@ -2298,11 +2400,28 @@ class _MatchScreenState extends State<MatchScreen>
 
   void _splitWinner(
     List<Map<String, dynamic>> winners,
-    List<Map<String, dynamic>> losers,
-  ) {
+    List<Map<String, dynamic>> losers, {
+    List<Map<String, dynamic>>? precomputedEntering,
+  }) {
     setState(() {
-      // Perdedores saem
-      for (var p in losers) {
+      final List<Map<String, dynamic>> bench = precomputedEntering != null
+          ? List<Map<String, dynamic>>.from(precomputedEntering)
+          : EnteringPlayersCalculator.forSplit(
+              presentPlayers: presentPlayers,
+              winners: winners,
+              losers: losers,
+              totalPlayers: widget.totalPlayers,
+              gameCounts: isDraftMode
+                  ? null
+                  : FinishedMatchInfo.countOutfieldGames(_finishedMatches),
+              excludedIds: _activeGkIds,
+            );
+
+      // Só vão para o fim da fila (e para o aviso de saída) quem não voltou.
+      final returningIds = bench.map(_pid).toSet();
+      final actualLosers =
+          losers.where((p) => !returningIds.contains(_pid(p))).toList();
+      for (var p in actualLosers) {
         int index = presentPlayers.indexWhere((e) => _pid(e) == _pid(p));
         if (index != -1) {
           var player = presentPlayers.removeAt(index);
@@ -2333,22 +2452,6 @@ class _MatchScreenState extends State<MatchScreen>
         half1.addAll(winners);
       }
 
-      // Calculates how many players are missing on each team
-      int neededRed = widget.totalPlayers - half1.length;
-      int neededWhite = widget.totalPlayers - half2.length;
-      int totalNeeded = neededRed + neededWhite;
-
-      // Gets the players outside (waiting queue)
-      final Set<String> winnerIds = winners.map(_pid).toSet();
-      final Set<String> blockedIds = {...winnerIds, ..._activeGkIds};
-      final List<Map<String, dynamic>> bench = presentPlayers
-          .where((p) {
-            final id = _pid(p);
-            return p['desistiu'] != true && !blockedIds.contains(id);
-          })
-          .take(totalNeeded)
-          .toList();
-
       teamRed = List.from(half1);
       teamWhite = List.from(half2);
 
@@ -2368,7 +2471,7 @@ class _MatchScreenState extends State<MatchScreen>
       _disbalanceWarned = false;
 
       _saveMatchState();
-      _showLeaversPopup(losers, bench);
+      _showLeaversPopup(actualLosers, bench);
     });
   }
 
@@ -2382,18 +2485,28 @@ class _MatchScreenState extends State<MatchScreen>
     );
   }
 
-  void _processMatchExit(List<Map<String, dynamic>> leavers) {
+  void _processMatchExit(
+    List<Map<String, dynamic>> leavers, {
+    _EnteringPlan? precomputedPlan,
+  }) {
     setState(() {
+      final plan = precomputedPlan ?? _planEntering(leavers);
+      final originalLeavers =
+          plan.originalLeavers.isNotEmpty ? plan.originalLeavers : leavers;
+      final actualLeavers = plan.actualLeavers;
+      final List<Map<String, dynamic>> entering = plan.entering;
+
       bool redIsLeaving = teamRed.any(
-        (p) => leavers.any((l) => _pid(l) == _pid(p)),
+        (p) => originalLeavers.any((l) => _pid(l) == _pid(p)),
       );
       bool whiteIsLeaving = teamWhite.any(
-        (p) => leavers.any((l) => _pid(l) == _pid(p)),
+        (p) => originalLeavers.any((l) => _pid(l) == _pid(p)),
       );
       if (redIsLeaving) redWinStreak = 0;
       if (whiteIsLeaving) whiteWinStreak = 0;
 
-      for (var p in leavers) {
+      // Quem voltou não vai para o fim da fila; só quem saiu de vez.
+      for (var p in actualLeavers) {
         int index = presentPlayers.indexWhere(
           (element) => _pid(element) == _pid(p),
         );
@@ -2403,9 +2516,6 @@ class _MatchScreenState extends State<MatchScreen>
         }
       }
 
-      // Mesma conta do preview do diálogo (quem desistiu nunca entra).
-      final plan = _planEntering(leavers);
-      final List<Map<String, dynamic>> entering = plan.entering;
       // Quem foi pulado entra garantido no próximo jogo; quem entrou limpa a marca.
       final enteringIds = entering.map(_pid).toSet();
       for (final p in presentPlayers) {
@@ -2417,8 +2527,8 @@ class _MatchScreenState extends State<MatchScreen>
         }
       }
 
-      teamRed.removeWhere((p) => leavers.any((l) => _pid(l) == _pid(p)));
-      teamWhite.removeWhere((p) => leavers.any((l) => _pid(l) == _pid(p)));
+      teamRed.removeWhere((p) => originalLeavers.any((l) => _pid(l) == _pid(p)));
+      teamWhite.removeWhere((p) => originalLeavers.any((l) => _pid(l) == _pid(p)));
 
       // --- BALANCEAMENTO por OVERALL ---
       if (isDraftMode) {
@@ -2444,7 +2554,7 @@ class _MatchScreenState extends State<MatchScreen>
       _disbalanceWarned = false;
 
       _saveMatchState();
-      _showLeaversPopup(leavers, entering);
+      _showLeaversPopup(actualLeavers, entering);
     });
   }
 
@@ -2491,10 +2601,14 @@ class _MatchScreenState extends State<MatchScreen>
 /// Quem entra em campo (ver `_planEntering`).
 class _EnteringPlan {
   final List<Map<String, dynamic>> entering;
+  final List<Map<String, dynamic>> originalLeavers;
+  final List<Map<String, dynamic>> actualLeavers;
   final List<String> skippedIds;
   final FillEvaluation? evaluation;
   const _EnteringPlan(
     this.entering, {
+    this.originalLeavers = const [],
+    this.actualLeavers = const [],
     this.skippedIds = const [],
     this.evaluation,
   });
