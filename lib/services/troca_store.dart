@@ -320,7 +320,8 @@ List<HistoryLineupRow> buildHistoryLineupRows({
       final inPlayer = buildIncomingPlayer(sub);
       if (existingChainIdx != -1) {
         final c = chains[existingChainIdx];
-        if (!c.players.any((p) => p.id == sub.inId)) {
+        final inAlreadyInThisChain = c.players.any((p) => p.id == sub.inId);
+        if (inAlreadyInThisChain || !consumedIds.contains(sub.inId)) {
           c.players.add(inPlayer);
           chains[existingChainIdx] = (players: c.players, isGk: true);
           consumedIds.add(sub.inId);
@@ -343,8 +344,8 @@ List<HistoryLineupRow> buildHistoryLineupRows({
       final inPlayer = byId[sub.inId]!;
       if (existingChainIdx != -1) {
         final c = chains[existingChainIdx];
-        if (!c.players.any((p) => p.id == sub.inId) &&
-            !consumedIds.contains(sub.inId)) {
+        final inAlreadyInThisChain = c.players.any((p) => p.id == sub.inId);
+        if (inAlreadyInThisChain || !consumedIds.contains(sub.inId)) {
           c.players.add(inPlayer);
           chains[existingChainIdx] = (
             players: c.players,

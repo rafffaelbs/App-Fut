@@ -6,6 +6,7 @@ import 'package:app_do_fut/domain/services/match_outbox.dart';
 import 'package:app_do_fut/screens/match/match_summary_and_exit_dialogs.dart';
 import 'package:app_do_fut/screens/match_screen.dart';
 import 'package:app_do_fut/services/troca_store.dart';
+import 'package:app_do_fut/utils/history_match_view.dart';
 import 'package:app_do_fut/widgets/match/match_events_panel.dart';
 import 'package:app_do_fut/widgets/match/match_tab.dart';
 import 'package:flutter/foundation.dart';
@@ -437,5 +438,160 @@ void main() {
     expect(find.text('Ana → Beto'), findsOneWidget);
     expect(find.text('02:15'), findsOneWidget);
     expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+  });
+
+  testWidgets(
+      'R2: Trocar goleiro (A->B) e depois Substituir (B->C) mantém jogo de A e histórico mostra A -> B -> C',
+      (tester) async {
+    ignoreKnownScoreboardOverflow(tester);
+
+    const sessionId = 'sess-r2-gk';
+    const groupId = 'grp-r2-gk';
+    final p1 = {'id': 'p1', 'name': 'Alice', 'rating': 7.0};
+    final p2 = {'id': 'p2', 'name': 'Beto', 'rating': 7.0};
+    final p3 = {'id': 'p3', 'name': 'Caio', 'rating': 7.0};
+    final p4 = {'id': 'p4', 'name': 'Dani', 'rating': 7.0};
+    final gkA = {'id': 'gkA', 'name': 'GoleiroA', 'rating': 7.0};
+    final gkB = {'id': 'gkB', 'name': 'GoleiroB', 'rating': 7.0};
+    final gkC = {'id': 'gkC', 'name': 'GoleiroC', 'rating': 7.0};
+    final gkW = {'id': 'gkW', 'name': 'GoleiroW', 'rating': 7.0};
+
+    final startTs =
+        DateTime.now().subtract(const Duration(seconds: 60)).toIso8601String();
+    SharedPreferences.setMockInitialValues({
+      'players_$groupId':
+          jsonEncode([p1, p2, p3, p4, gkA, gkB, gkC, gkW]),
+      'present_players_$sessionId':
+          jsonEncode([p1, p2, p3, p4, gkA, gkB, gkC, gkW]),
+      'team_red_$sessionId': jsonEncode([p1, p2]),
+      'team_white_$sessionId': jsonEncode([p3, p4]),
+      'score_red_$sessionId': 1,
+      'score_white_$sessionId': 0,
+      'match_events_$sessionId': jsonEncode([]),
+      'is_overtime_$sessionId': false,
+      'seconds_played_$sessionId': 0,
+      'is_running_$sessionId': true,
+      'start_timestamp_$sessionId': startTs,
+      'red_streak_$sessionId': 0,
+      'white_streak_$sessionId': 0,
+      'active_gk_red_$sessionId': jsonEncode(gkA),
+      'active_gk_white_$sessionId': jsonEncode(gkW),
+      'first_gk_red_$sessionId': jsonEncode(gkA),
+      'first_gk_white_$sessionId': jsonEncode(gkW),
+      'show_tactical_pitch': false,
+      'confirm_timer_enabled': false,
+    });
+
+    final outbox = _RecordingOutbox();
+    AppServices.instance = _buildServices(outbox);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: MatchScreen(
+          tournamentName: 'Pelada',
+          tournamentId: sessionId,
+          totalPlayers: 2,
+          groupId: groupId,
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    await tester.tap(find.text('PARTIDA'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    // Passo 1: "Trocar goleiro" GoleiroA -> GoleiroB.
+    await tester.tap(
+      find.descendant(
+        of: find.byType(MatchTab),
+        matching: find.text('GoleiroA'),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Trocar goleiro'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('GoleiroB').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    // Passo 2: "Substituir" GoleiroB -> GoleiroC.
+    await tester.tap(
+      find.descendant(
+        of: find.byType(MatchTab),
+        matching: find.text('GoleiroB'),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Substituir'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('GoleiroC').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    // Encerra a partida.
+    await tester.tap(find.byIcon(Icons.stop));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.text('Ver Súmula'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.text('Encerrar Partida'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(outbox.jobs.length, 1);
+    final job = outbox.jobs.single;
+    final matchId = job['match_id'] as String;
+    final lineups = job['lineups'] as List<Map<String, dynamic>>;
+    final redLineup = lineups.where((l) => l['team'] == 'red').toList();
+    final redIds = redLineup.map((l) => l['player_id']).toSet();
+
+    // A começou em campo e continua contando o jogo na escalação gravada!
+    expect(redIds.contains('gkA'), isTrue);
+    expect(redIds.contains('gkB'), isTrue);
+    expect(redIds.contains('gkC'), isTrue);
+
+    final prefs = await SharedPreferences.getInstance();
+    final savedTrocas = TrocaStore.readByMatch(prefs, matchId);
+    expect(savedTrocas.length, 2);
+
+    // Monta a linha do histórico com a escalação gravada + trocas salvas.
+    final namesById = {
+      'p1': 'Alice',
+      'p2': 'Beto',
+      'gkA': 'GoleiroA',
+      'gkB': 'GoleiroB',
+      'gkC': 'GoleiroC',
+    };
+    final historyRed = redLineup
+        .map(
+          (l) => HistoryPlayer(
+            id: l['player_id'].toString(),
+            name: namesById[l['player_id'].toString()] ?? 'Jogador',
+            isGoalkeeper: l['is_goalkeeper'] == true,
+          ),
+        )
+        .toList();
+
+    final rows = buildHistoryLineupRows(
+      team: 'red',
+      lineup: historyRed,
+      otherTeamLineup: const [],
+      substitutions: savedTrocas,
+    );
+    final gkRow = rows.firstWhere((r) => r.isGoalkeeper);
+    expect(
+      gkRow.chain.map((p) => p.name).toList(),
+      ['GoleiroA', 'GoleiroB', 'GoleiroC'],
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
   });
 }
