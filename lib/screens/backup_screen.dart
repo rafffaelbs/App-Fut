@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../app/app_services.dart';
-import '../constants/app_colors.dart';
 import '../domain/services/backup_service.dart';
 import '../services/dashboard_store.dart';
 import '../services/group_bootstrap.dart';
+import '../theme/app_theme_tokens.dart';
+import '../widgets/shared/app_card.dart';
+import '../widgets/shared/app_confirm_dialog.dart';
 
 /// Tela de exportação e importação do banco SQLite local (`.db`) do app público.
 ///
@@ -167,65 +169,47 @@ class _BackupScreenState extends State<BackupScreen> {
     }
   }
 
-  Future<bool> _confirmImportDialog() async {
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          backgroundColor: AppColors.headerBlue,
-          title: const Text(
-            'Substituir dados atuais?',
-            style: TextStyle(
-              color: AppColors.textWhite,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          content: const Text(
-            'Os dados atuais deste aparelho serão substituídos pelo arquivo '
-            'selecionado.\n\n'
-            'Antes da troca, um backup automático de segurança do banco atual '
-            'será guardado no aparelho.\n\n'
-            'Faça exportar/importar apenas entre partidas (o estado da partida '
-            'em andamento não entra no backup).',
-            style: TextStyle(color: AppColors.textDim, fontSize: 14),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('Importar e substituir'),
-            ),
-          ],
-        );
-      },
+  Future<bool> _confirmImportDialog() {
+    return showAppConfirmDialog(
+      context,
+      title: 'Substituir dados atuais?',
+      message: 'Os dados atuais deste aparelho serão substituídos pelo arquivo '
+          'selecionado.\n\n'
+          'Antes da troca, um backup automático de segurança do banco atual '
+          'será guardado no aparelho.\n\n'
+          'Faça exportar/importar apenas entre partidas (o estado da partida '
+          'em andamento não entra no backup).',
+      confirmLabel: 'Importar e substituir',
+      cancelLabel: 'Cancelar',
     );
-    return result == true;
   }
 
   Future<void> _showErrorDialog(String title, String message) async {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) {
+        final tokens = dialogContext.appTokens;
         return AlertDialog(
-          backgroundColor: AppColors.headerBlue,
+          backgroundColor: tokens.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(tokens.cardRadius),
+            side: BorderSide(color: tokens.border, width: tokens.borderWidth),
+          ),
           title: Text(
             title,
-            style: const TextStyle(
-              color: AppColors.textWhite,
+            style: TextStyle(
+              color: tokens.textPrimary,
               fontWeight: FontWeight.bold,
             ),
           ),
           content: Text(
             message,
-            style: const TextStyle(color: AppColors.textDim, fontSize: 14),
+            style: TextStyle(color: tokens.textMuted, fontSize: 14),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('OK'),
+              child: Text('OK', style: TextStyle(color: tokens.accentText)),
             ),
           ],
         );
@@ -235,18 +219,23 @@ class _BackupScreenState extends State<BackupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     final hasBackupService =
         AppServices.instance.features.hasDbExportImport &&
         AppServices.instance.backup != null;
 
     return Scaffold(
-      backgroundColor: AppColors.deepBlue,
+      backgroundColor: tokens.bg,
       appBar: AppBar(
-        backgroundColor: AppColors.headerBlue,
-        iconTheme: const IconThemeData(color: Colors.white),
-        title: const Text(
+        backgroundColor:
+            tokens.headerGradient == null ? tokens.headerBg : Colors.transparent,
+        flexibleSpace: tokens.headerGradient != null
+            ? Container(decoration: BoxDecoration(gradient: tokens.headerGradient))
+            : null,
+        iconTheme: IconThemeData(color: tokens.headerText),
+        title: Text(
           'Backup do Banco (.db)',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: tokens.displayStyle(fontSize: 20, color: tokens.headerText),
         ),
         centerTitle: true,
         elevation: 0,
@@ -254,30 +243,25 @@ class _BackupScreenState extends State<BackupScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Container(
+          AppCard(
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppColors.warning.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: AppColors.warning.withValues(alpha: 0.5),
-              ),
-            ),
-            child: const Row(
+            color: tokens.warning.withValues(alpha: 0.12),
+            borderColor: tokens.warning.withValues(alpha: 0.5),
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Icon(
                   Icons.warning_amber_rounded,
-                  color: AppColors.warning,
+                  color: tokens.warning,
                   size: 22,
                 ),
-                SizedBox(width: 12),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     'Faça exportar/importar apenas entre partidas '
                     '(o estado da partida em andamento não entra no backup).',
                     style: TextStyle(
-                      color: AppColors.textWhite,
+                      color: tokens.textPrimary,
                       fontSize: 13,
                       height: 1.4,
                     ),
@@ -288,26 +272,24 @@ class _BackupScreenState extends State<BackupScreen> {
           ),
           const SizedBox(height: 20),
           if (_isBusy && _busyMessage != null) ...[
-            Container(
+            AppCard(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.headerBlue,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.borderSubtle),
-              ),
               child: Row(
                 children: [
-                  const SizedBox(
+                  SizedBox(
                     width: 20,
                     height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: tokens.accent,
+                    ),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Text(
                       _busyMessage!,
-                      style: const TextStyle(
-                        color: AppColors.textWhite,
+                      style: TextStyle(
+                        color: tokens.textPrimary,
                         fontSize: 14,
                       ),
                     ),
@@ -318,8 +300,9 @@ class _BackupScreenState extends State<BackupScreen> {
             const SizedBox(height: 16),
           ],
           _buildActionCard(
+            tokens: tokens,
             icon: Icons.upload_file_outlined,
-            iconColor: AppColors.accentBlue,
+            iconColor: tokens.accent,
             title: 'Exportar banco (.db)',
             description:
                 'Gera uma cópia completa e segura dos dados locais (grupo, '
@@ -331,8 +314,9 @@ class _BackupScreenState extends State<BackupScreen> {
           ),
           const SizedBox(height: 16),
           _buildActionCard(
+            tokens: tokens,
             icon: Icons.download_for_offline_outlined,
-            iconColor: AppColors.highlightGreen,
+            iconColor: tokens.success,
             title: 'Importar banco (.db)',
             description:
                 'Valida o arquivo escolhido e substitui os dados atuais deste '
@@ -348,6 +332,7 @@ class _BackupScreenState extends State<BackupScreen> {
   }
 
   Widget _buildActionCard({
+    required AppThemeTokens tokens,
     required IconData icon,
     required Color iconColor,
     required String title,
@@ -356,13 +341,8 @@ class _BackupScreenState extends State<BackupScreen> {
     required String buttonLabel,
     required VoidCallback? onPressed,
   }) {
-    return Container(
+    return AppCard(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.headerBlue,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.borderSubtle),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -372,7 +352,7 @@ class _BackupScreenState extends State<BackupScreen> {
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
                   color: iconColor.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(tokens.controlRadius),
                 ),
                 child: Icon(icon, color: iconColor, size: 22),
               ),
@@ -380,8 +360,8 @@ class _BackupScreenState extends State<BackupScreen> {
               Expanded(
                 child: Text(
                   title,
-                  style: const TextStyle(
-                    color: AppColors.textWhite,
+                  style: TextStyle(
+                    color: tokens.textPrimary,
                     fontWeight: FontWeight.w600,
                     fontSize: 16,
                   ),
@@ -392,8 +372,8 @@ class _BackupScreenState extends State<BackupScreen> {
           const SizedBox(height: 12),
           Text(
             description,
-            style: const TextStyle(
-              color: AppColors.textDim,
+            style: TextStyle(
+              color: tokens.textMuted,
               fontSize: 13,
               height: 1.4,
             ),

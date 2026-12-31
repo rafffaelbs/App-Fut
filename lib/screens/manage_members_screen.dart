@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
-import '../constants/app_colors.dart';
 import '../models/group_member_model.dart';
+import '../theme/app_theme_tokens.dart';
+import '../widgets/shared/app_card.dart';
+import '../widgets/shared/app_state_views.dart';
 import 'package:app_do_fut/app/app_services.dart';
 
 /// Tela para o admin ver todos os membros do grupo e promover/rebaixar
@@ -80,18 +82,27 @@ class _ManageMembersScreenState extends State<ManageMembersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     return Scaffold(
-      backgroundColor: AppColors.deepBlue,
+      backgroundColor: tokens.bg,
       appBar: AppBar(
-        backgroundColor: AppColors.headerBlue,
-        title: const Text('Gerenciar Membros', style: TextStyle(color: Colors.white)),
-        iconTheme: const IconThemeData(color: Colors.white),
+        backgroundColor:
+            tokens.headerGradient == null ? tokens.headerBg : Colors.transparent,
+        flexibleSpace: tokens.headerGradient != null
+            ? Container(decoration: BoxDecoration(gradient: tokens.headerGradient))
+            : null,
+        title: Text(
+          'Gerenciar Membros',
+          style: tokens.displayStyle(fontSize: 20, color: tokens.headerText),
+        ),
+        iconTheme: IconThemeData(color: tokens.headerText),
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.accentBlue))
+          ? const AppLoadingState()
           : _members.isEmpty
-              ? const Center(
-                  child: Text('Nenhum membro encontrado.', style: TextStyle(color: Colors.white54)),
+              ? const AppEmptyState(
+                  icon: Icons.groups_outlined,
+                  title: 'Nenhum membro encontrado.',
                 )
               : ListView.builder(
                   padding: const EdgeInsets.all(16),
@@ -101,20 +112,16 @@ class _ManageMembersScreenState extends State<ManageMembersScreen> {
                     final isSelf = member.playerId == _currentUserPlayerId;
                     final isUpdating = _updating.contains(member.playerId);
 
-                    return Container(
+                    return AppCard(
                       margin: const EdgeInsets.only(bottom: 12),
                       padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: AppColors.headerBlue,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
                       child: Row(
                         children: [
                           CircleAvatar(
-                            backgroundColor: member.isAdmin ? AppColors.highlightGreen : AppColors.accentBlue,
+                            backgroundColor: member.isAdmin ? tokens.success : tokens.accent,
                             child: Icon(
                               member.isAdmin ? Icons.shield : Icons.person,
-                              color: member.isAdmin ? AppColors.deepBlue : Colors.white,
+                              color: Colors.white,
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -124,12 +131,15 @@ class _ManageMembersScreenState extends State<ManageMembersScreen> {
                               children: [
                                 Text(
                                   member.player?.name ?? 'Jogador',
-                                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                                  style: TextStyle(
+                                    color: tokens.textPrimary,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                                 Text(
                                   member.isAdmin ? 'Admin' : 'Membro',
                                   style: TextStyle(
-                                    color: member.isAdmin ? AppColors.highlightGreen : Colors.white54,
+                                    color: member.isAdmin ? tokens.success : tokens.textMuted,
                                     fontSize: 12,
                                   ),
                                 ),
@@ -137,20 +147,26 @@ class _ManageMembersScreenState extends State<ManageMembersScreen> {
                             ),
                           ),
                           if (isSelf)
-                            const Padding(
-                              padding: EdgeInsets.only(right: 8),
-                              child: Text('(você)', style: TextStyle(color: Colors.white38, fontSize: 12)),
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: Text(
+                                '(você)',
+                                style: TextStyle(color: tokens.textMuted, fontSize: 12),
+                              ),
                             ),
                           if (isUpdating)
-                            const SizedBox(
+                            SizedBox(
                               width: 20,
                               height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accentBlue),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: tokens.accent,
+                              ),
                             )
                           else
                             Switch(
                               value: member.isAdmin,
-                              activeColor: AppColors.highlightGreen,
+                              activeThumbColor: tokens.success,
                               onChanged: (isSelf || !AppServices.instance.features.canAdminister(true))
                                   ? null
                                   : (_) => _toggleAdmin(member),

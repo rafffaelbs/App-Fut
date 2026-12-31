@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/team_style.dart';
+import '../../theme/app_theme_tokens.dart';
 
 /// Ícone do uniforme do time (camisa, colete, sem camisa, sem colete).
 /// Desenhado em código: não precisa de imagens.
@@ -12,17 +13,23 @@ class TeamKitIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
+    final isLightKit = style.color.computeLuminance() > 0.82;
+    final outlineColor = isLightKit ? tokens.whiteTeamBorder : null;
     return SizedBox(
       width: size,
       height: size,
-      child: CustomPaint(painter: TeamKitPainter(style)),
+      child: CustomPaint(
+        painter: TeamKitPainter(style, outlineOverride: outlineColor),
+      ),
     );
   }
 }
 
 class TeamKitPainter extends CustomPainter {
   final TeamStyle style;
-  TeamKitPainter(this.style);
+  final Color? outlineOverride;
+  TeamKitPainter(this.style, {this.outlineOverride});
 
   // Desenho feito numa grade de 24x24.
   static Path shirtPath() => Path()
@@ -61,14 +68,15 @@ class TeamKitPainter extends CustomPainter {
     canvas.save();
     canvas.scale(size.width / 24, size.height / 24);
 
+    final effectiveOutline = outlineOverride ?? style.outline;
     final fill = Paint()
       ..style = PaintingStyle.fill
       ..color = style.color;
     final line = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2
+      ..strokeWidth = outlineOverride != null ? 1.5 : 1.2
       ..strokeJoin = StrokeJoin.round
-      ..color = style.outline;
+      ..color = effectiveOutline;
 
     switch (style.kit) {
       case TeamKit.shirt:
@@ -102,7 +110,7 @@ class TeamKitPainter extends CustomPainter {
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1.6
             ..strokeJoin = StrokeJoin.round
-            ..color = style.color,
+            ..color = outlineOverride ?? style.color,
         );
         break;
     }
@@ -110,5 +118,6 @@ class TeamKitPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant TeamKitPainter old) => old.style != style;
+  bool shouldRepaint(covariant TeamKitPainter old) =>
+      old.style != style || old.outlineOverride != outlineOverride;
 }

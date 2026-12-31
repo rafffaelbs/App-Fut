@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
-import '../../constants/app_colors.dart';
 import '../../models/session_model.dart';
 import '../../services/coringa_config_store.dart';
+import '../../theme/app_theme_tokens.dart';
 
 /// Opens the create/edit bottom sheet for a [SessionModel].
 ///
@@ -49,16 +49,20 @@ Future<void> showSessionFormSheet(
     text: _formatDate(selectedDate),
   );
 
+  final tokens = context.appTokens;
   showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.headerBlue,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    backgroundColor: tokens.surface,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(tokens.cardRadius),
+      ),
     ),
     builder: (BuildContext ctx) {
       return StatefulBuilder(
         builder: (BuildContext context, StateSetter setModalState) {
+          final tokens = context.appTokens;
           return Padding(
             padding: EdgeInsets.only(
               bottom: MediaQuery.of(ctx).viewInsets.bottom,
@@ -73,19 +77,22 @@ Future<void> showSessionFormSheet(
               children: [
                 Text(
                   isEditing ? "Editar Pelada" : "Nova Pelada / Sessão",
-                  style: const TextStyle(
-                    color: AppColors.textWhite,
+                  style: TextStyle(
+                    fontFamily: tokens.bodyFontFamily,
+                    color: tokens.textPrimary,
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
                 const SizedBox(height: 20),
                 _formField(
+                  tokens: tokens,
                   controller: nameController,
                   label: "Nome (ex: Pelada 12/03)",
                 ),
                 const SizedBox(height: 16),
                 _dateField(
+                  tokens: tokens,
                   controller: dateController,
                   onTap: () async {
                     final DateTime? picked = await showDatePicker(
@@ -94,15 +101,22 @@ Future<void> showSessionFormSheet(
                       firstDate: DateTime(2020),
                       lastDate: DateTime(2100),
                       builder: (BuildContext context, Widget? child) {
+                        final t = context.appTokens;
+                        final scheme = t.isDark
+                            ? ColorScheme.dark(
+                                primary: t.accent,
+                                onPrimary: t.onAccent,
+                                surface: t.surface,
+                                onSurface: t.textPrimary,
+                              )
+                            : ColorScheme.light(
+                                primary: t.accent,
+                                onPrimary: t.onAccent,
+                                surface: t.surface,
+                                onSurface: t.textPrimary,
+                              );
                         return Theme(
-                          data: Theme.of(context).copyWith(
-                            colorScheme: const ColorScheme.dark(
-                              primary: AppColors.accentBlue,
-                              onPrimary: Colors.white,
-                              surface: AppColors.deepBlue,
-                              onSurface: Colors.white,
-                            ),
-                          ),
+                          data: Theme.of(context).copyWith(colorScheme: scheme),
                           child: child!,
                         );
                       },
@@ -120,6 +134,7 @@ Future<void> showSessionFormSheet(
                   children: [
                     Expanded(
                       child: _formField(
+                        tokens: tokens,
                         controller: playersController,
                         label: "Jogadores por Time",
                         keyboardType: TextInputType.number,
@@ -128,6 +143,7 @@ Future<void> showSessionFormSheet(
                     const SizedBox(width: 16),
                     Expanded(
                       child: _formField(
+                        tokens: tokens,
                         controller: timeController,
                         label: "Tempo (minutos)",
                         keyboardType: TextInputType.number,
@@ -140,6 +156,7 @@ Future<void> showSessionFormSheet(
                   children: [
                     Expanded(
                       child: _formField(
+                        tokens: tokens,
                         controller: winLimitController,
                         label: "Limite de Vitórias Seguidas",
                         keyboardType: TextInputType.number,
@@ -153,16 +170,16 @@ Future<void> showSessionFormSheet(
                       children: [
                         Checkbox(
                           value: isInfiniteLimit,
-                          activeColor: AppColors.accentBlue,
+                          activeColor: tokens.accent,
                           onChanged: (bool? val) {
                             setModalState(() {
                               isInfiniteLimit = val ?? false;
                             });
                           },
                         ),
-                        const Text(
+                        Text(
                           "Sem limite",
-                          style: TextStyle(color: Colors.white70, fontSize: 12),
+                          style: TextStyle(color: tokens.textMuted, fontSize: 12),
                         ),
                       ],
                     ),
@@ -170,12 +187,13 @@ Future<void> showSessionFormSheet(
                 ),
                 const SizedBox(height: 16),
                 if (!isInfiniteLimit) ...[
-                  const Text(
+                  Text(
                     "Ação ao Atingir Limite",
-                    style: TextStyle(color: Colors.white54, fontSize: 14),
+                    style: TextStyle(color: tokens.textMuted, fontSize: 14),
                   ),
                   const SizedBox(height: 8),
                   _segmentedButton(
+                    tokens: tokens,
                     options: const [
                       SegmentedOption('split', 'Dividir Vencedor'),
                       SegmentedOption('dual_exit', 'Ambos Saem'),
@@ -191,14 +209,14 @@ Future<void> showSessionFormSheet(
                 // o código (_segmentedSelector permanece abaixo para uso futuro).
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  activeThumbColor: AppColors.accentBlue,
-                  title: const Text(
+                  activeThumbColor: tokens.accent,
+                  title: Text(
                     "Coringa",
-                    style: TextStyle(color: AppColors.textWhite, fontSize: 15),
+                    style: TextStyle(color: tokens.textPrimary, fontSize: 15),
                   ),
-                  subtitle: const Text(
+                  subtitle: Text(
                     "Fila própria e jogador extra por time",
-                    style: TextStyle(color: Colors.white54, fontSize: 12),
+                    style: TextStyle(color: tokens.textMuted, fontSize: 12),
                   ),
                   value: coringaEnabled,
                   onChanged: (bool value) {
@@ -208,6 +226,7 @@ Future<void> showSessionFormSheet(
                 if (coringaEnabled) ...[
                   const SizedBox(height: 8),
                   _formField(
+                    tokens: tokens,
                     controller: coringaMaxController,
                     label: "Máximo de coringas por time",
                     keyboardType: TextInputType.number,
@@ -219,9 +238,10 @@ Future<void> showSessionFormSheet(
                   height: 50,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.accentBlue,
+                      backgroundColor: tokens.accent,
+                      foregroundColor: tokens.onAccent,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(tokens.controlRadius),
                       ),
                     ),
                     onPressed: () {
@@ -257,8 +277,8 @@ Future<void> showSessionFormSheet(
                     },
                     child: Text(
                       isEditing ? "SALVAR ALTERAÇÕES" : "CRIAR",
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: tokens.onAccent,
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
                       ),
@@ -309,6 +329,7 @@ String _formatDate(DateTime date) {
 }
 
 Widget _formField({
+  required AppThemeTokens tokens,
   required TextEditingController controller,
   required String label,
   TextInputType? keyboardType,
@@ -319,40 +340,41 @@ Widget _formField({
     controller: controller,
     enabled: enabled,
     keyboardType: keyboardType,
-    style: TextStyle(color: dimmed ? AppColors.textDim : AppColors.textWhite),
+    style: TextStyle(color: dimmed ? tokens.textMuted : tokens.textPrimary),
     decoration: InputDecoration(
       labelText: label,
-      labelStyle: const TextStyle(color: AppColors.textMuted),
-      enabledBorder: const UnderlineInputBorder(
-        borderSide: BorderSide(color: AppColors.borderSubtle),
+      labelStyle: TextStyle(color: tokens.textMuted),
+      enabledBorder: UnderlineInputBorder(
+        borderSide: BorderSide(color: tokens.border),
       ),
-      focusedBorder: const UnderlineInputBorder(
-        borderSide: BorderSide(color: AppColors.accentBlue, width: 2),
+      focusedBorder: UnderlineInputBorder(
+        borderSide: BorderSide(color: tokens.accent, width: 2),
       ),
     ),
   );
 }
 
 Widget _dateField({
+  required AppThemeTokens tokens,
   required TextEditingController controller,
   required VoidCallback onTap,
 }) {
   return TextField(
     controller: controller,
     readOnly: true,
-    style: const TextStyle(color: AppColors.textWhite),
-    decoration: const InputDecoration(
+    style: TextStyle(color: tokens.textPrimary),
+    decoration: InputDecoration(
       labelText: "Data",
-      labelStyle: TextStyle(color: AppColors.textMuted),
+      labelStyle: TextStyle(color: tokens.textMuted),
       enabledBorder: UnderlineInputBorder(
-        borderSide: BorderSide(color: AppColors.borderSubtle),
+        borderSide: BorderSide(color: tokens.border),
       ),
       focusedBorder: UnderlineInputBorder(
-        borderSide: BorderSide(color: AppColors.accentBlue, width: 2),
+        borderSide: BorderSide(color: tokens.accent, width: 2),
       ),
       suffixIcon: Icon(
         Icons.calendar_month,
-        color: AppColors.accentBlue,
+        color: tokens.accent,
       ),
     ),
     onTap: onTap,
@@ -366,6 +388,7 @@ class SegmentedOption {
 }
 
 Widget _segmentedButton({
+  required AppThemeTokens tokens,
   required List<SegmentedOption> options,
   required String selectedValue,
   required ValueChanged<String> onChanged,
@@ -374,9 +397,9 @@ Widget _segmentedButton({
     width: double.infinity,
     height: 40,
     decoration: BoxDecoration(
-      color: AppColors.surfaceSubtle,
-      borderRadius: BorderRadius.circular(8),
-      border: Border.all(color: AppColors.borderSubtle),
+      color: tokens.surfaceAlt,
+      borderRadius: BorderRadius.circular(tokens.controlRadius),
+      border: Border.all(color: tokens.border, width: tokens.borderWidth),
     ),
     child: Row(
       children: options.map((option) {
@@ -386,14 +409,14 @@ Widget _segmentedButton({
             onTap: () => onChanged(option.value),
             child: Container(
               decoration: BoxDecoration(
-                color: selected ? AppColors.accentBlue : Colors.transparent,
-                borderRadius: BorderRadius.circular(8),
+                color: selected ? tokens.accent : Colors.transparent,
+                borderRadius: BorderRadius.circular(tokens.controlRadius),
               ),
               alignment: Alignment.center,
               child: Text(
                 option.label,
                 style: TextStyle(
-                  color: selected ? AppColors.textWhite : AppColors.textMuted,
+                  color: selected ? tokens.onAccent : tokens.textMuted,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -407,6 +430,7 @@ Widget _segmentedButton({
 
 // ignore: unused_element
 Widget _segmentedSelector({
+  required AppThemeTokens tokens,
   required bool selectedValue,
   required ValueChanged<bool> onChanged,
 }) {
@@ -414,8 +438,9 @@ Widget _segmentedSelector({
     width: double.infinity,
     height: 40,
     decoration: BoxDecoration(
-      color: Colors.white10,
-      borderRadius: BorderRadius.circular(8),
+      color: tokens.surfaceAlt,
+      borderRadius: BorderRadius.circular(tokens.controlRadius),
+      border: Border.all(color: tokens.border, width: tokens.borderWidth),
     ),
     child: Row(
       children: [
@@ -424,14 +449,14 @@ Widget _segmentedSelector({
             onTap: () => onChanged(false),
             child: Container(
               decoration: BoxDecoration(
-                color: !selectedValue ? AppColors.accentBlue : Colors.transparent,
-                borderRadius: BorderRadius.circular(8),
+                color: !selectedValue ? tokens.accent : Colors.transparent,
+                borderRadius: BorderRadius.circular(tokens.controlRadius),
               ),
               alignment: Alignment.center,
               child: Text(
                 "Sorteio",
                 style: TextStyle(
-                  color: !selectedValue ? Colors.white : Colors.white54,
+                  color: !selectedValue ? tokens.onAccent : tokens.textMuted,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -443,14 +468,14 @@ Widget _segmentedSelector({
             onTap: () => onChanged(true),
             child: Container(
               decoration: BoxDecoration(
-                color: selectedValue ? AppColors.accentBlue : Colors.transparent,
-                borderRadius: BorderRadius.circular(8),
+                color: selectedValue ? tokens.accent : Colors.transparent,
+                borderRadius: BorderRadius.circular(tokens.controlRadius),
               ),
               alignment: Alignment.center,
               child: Text(
                 "Draft (Capitães) - Beta",
                 style: TextStyle(
-                  color: selectedValue ? Colors.white : Colors.white54,
+                  color: selectedValue ? tokens.onAccent : tokens.textMuted,
                   fontWeight: FontWeight.bold,
                 ),
               ),

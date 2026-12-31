@@ -1,10 +1,12 @@
 import '../../services/team_style_manager.dart';
-import 'package:app_do_fut/constants/app_colors.dart';
 import 'package:app_do_fut/models/player_model.dart';
 import 'package:app_do_fut/screens/player_detail.dart';
 import 'package:app_do_fut/screens/tournament_dashboard_screen.dart';
 import 'package:app_do_fut/services/dashboard_store.dart';
+import 'package:app_do_fut/theme/app_theme_tokens.dart';
 import 'package:app_do_fut/utils/dashboard_highlights.dart';
+import 'package:app_do_fut/widgets/shared/app_card.dart';
+import 'package:app_do_fut/widgets/shared/app_state_views.dart';
 import 'package:app_do_fut/widgets/shared/ranking_player_bits.dart';
 import 'package:app_do_fut/models/milestone_update.dart';
 import 'package:app_do_fut/services/avatar_style_manager.dart';
@@ -86,32 +88,20 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     return ValueListenableBuilder<DashboardStatus>(
       valueListenable: DashboardStore.instance.status,
       builder: (_, st, _) {
         final data = DashboardStore.instance.data;
         if (data == null || data.groupId != widget.groupId) {
           if (st == DashboardStatus.error) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text('Não foi possível carregar o início.',
-                        style: TextStyle(color: AppColors.textWhite)),
-                    TextButton(
-                      onPressed: () => DashboardStore.instance
-                          .ensure(widget.groupId, force: true),
-                      child: const Text('Tentar de novo'),
-                    ),
-                  ],
-                ),
-              ),
+            return AppErrorState(
+              message: 'Não foi possível carregar o início.',
+              onRetry: () => DashboardStore.instance
+                  .ensure(widget.groupId, force: true),
             );
           }
-          return const Center(
-              child: CircularProgressIndicator(color: AppColors.accentBlue));
+          return const AppLoadingState();
         }
         return Align(
           alignment: Alignment.topCenter,
@@ -120,10 +110,11 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                _buildWelcomeHero(data),
-                _overviewCards(data),
-                _updatesCard(data),
+                _buildWelcomeHero(tokens, data),
+                _overviewCards(tokens, data),
+                _updatesCard(tokens, data),
                 _monthCard(
+                  tokens,
                   'Destaque do mês · ${_nomeMes(data.currentMonth)} (parcial)',
                   data.currentTop,
                   data.currentMatches,
@@ -132,16 +123,18 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                   iconColor: Colors.amber,
                 ),
                 _monthCard(
+                  tokens,
                   'Destaque do mês anterior · ${_nomeMes(data.previousMonth)}',
                   data.previousTop,
                   data.previousMatches,
                   data,
                   icon: Icons.history,
-                  iconColor: AppColors.textDim,
+                  iconColor: tokens.textMuted,
                 ),
-                if (data.officialCraques.isNotEmpty) _craqueCard(data),
-                _lastSessionCard(data),
+                if (data.officialCraques.isNotEmpty) _craqueCard(tokens, data),
+                _lastSessionCard(tokens, data),
                 _scorerCard(
+                  tokens,
                   'Artilheiro do mês',
                   Icons.sports_soccer,
                   data.currentScorer,
@@ -150,6 +143,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                   data,
                 ),
                 _scorerCard(
+                  tokens,
                   'Garçom do mês',
                   Icons.handshake_outlined,
                   data.currentAssister,
@@ -166,7 +160,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     );
   }
 
-  Widget _buildWelcomeHero(DashboardData data) {
+  Widget _buildWelcomeHero(AppThemeTokens tokens, DashboardData data) {
     final hasUser = !kIsWeb && _myPlayerName != null && _myPlayerName!.isNotEmpty;
     final groupTitle = (widget.groupName != null && widget.groupName!.isNotEmpty)
         ? widget.groupName!
@@ -176,29 +170,18 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         ? 'Bem-vindo ao $groupTitle, $_myPlayerName!'
         : 'Bem-vindo ao $groupTitle!';
 
-    return Container(
+    return AppCard(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF1E3A6E),
-            AppColors.headerBlue,
-            AppColors.deepBlue,
-          ],
-        ),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.accentBlue.withValues(alpha: 0.3)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.3),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          tokens.accentSoft,
+          tokens.surface,
         ],
       ),
+      borderColor: tokens.accent.withValues(alpha: 0.35),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -207,13 +190,13 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: AppColors.accentBlue.withValues(alpha: 0.2),
+                  color: tokens.accent.withValues(alpha: 0.15),
                   shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.accentBlue.withValues(alpha: 0.4)),
+                  border: Border.all(color: tokens.accent.withValues(alpha: 0.4)),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.sports_soccer,
-                  color: AppColors.accentBlueLight,
+                  color: tokens.accentText,
                   size: 24,
                 ),
               ),
@@ -224,18 +207,18 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                   children: [
                     Text(
                       welcomeText,
-                      style: const TextStyle(
-                        color: AppColors.textWhite,
+                      style: TextStyle(
+                        color: tokens.textPrimary,
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                         letterSpacing: -0.3,
                       ),
                     ),
                     const SizedBox(height: 3),
-                    const Text(
+                    Text(
                       'Acompanhe os destaques, resultados e estatísticas do grupo.',
                       style: TextStyle(
-                        color: AppColors.textMuted,
+                        color: tokens.textMuted,
                         fontSize: 12,
                       ),
                     ),
@@ -254,18 +237,18 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: AppColors.surfaceSubtle.withValues(alpha: 0.8),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: AppColors.borderSubtle),
+                      color: tokens.surfaceAlt,
+                      borderRadius: BorderRadius.circular(tokens.chipRadius),
+                      border: Border.all(color: tokens.border),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.event, size: 13, color: AppColors.accentBlueLight),
+                        Icon(Icons.event, size: 13, color: tokens.accentText),
                         const SizedBox(width: 5),
                         Text(
                           'Última pelada: ${_dataBr(data.lastSession!.date)}',
-                          style: const TextStyle(color: AppColors.textPrimary, fontSize: 11),
+                          style: TextStyle(color: tokens.textPrimary, fontSize: 11),
                         ),
                       ],
                     ),
@@ -274,9 +257,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: AppColors.surfaceSubtle.withValues(alpha: 0.8),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: AppColors.borderSubtle),
+                      color: tokens.surfaceAlt,
+                      borderRadius: BorderRadius.circular(tokens.chipRadius),
+                      border: Border.all(color: tokens.border),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -285,7 +268,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                         const SizedBox(width: 5),
                         Text(
                           'Top 1 do mês: ${data.currentTop.first.name}',
-                          style: const TextStyle(color: AppColors.textPrimary, fontSize: 11),
+                          style: TextStyle(color: tokens.textPrimary, fontSize: 11),
                         ),
                       ],
                     ),
@@ -298,7 +281,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     );
   }
 
-  Widget _overviewCards(DashboardData data) {
+  Widget _overviewCards(AppThemeTokens tokens, DashboardData data) {
     final ov = data.overview;
     final hasUser = !kIsWeb && _myPlayerId != null && _myPlayerId!.isNotEmpty;
 
@@ -330,21 +313,23 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               children: [
                 Expanded(
                   child: _statCard(
+                    tokens: tokens,
                     title: 'Partidas jogadas',
                     value: '${ov.totalMatches}',
                     subtitle: matchesSub,
                     icon: Icons.sports_soccer,
-                    iconColor: AppColors.accentBlueLight,
+                    iconColor: tokens.accentText,
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: _statCard(
+                    tokens: tokens,
                     title: 'Sessões jogadas',
                     value: '${ov.totalSessions}',
                     subtitle: sessionsSub,
                     icon: Icons.calendar_month,
-                    iconColor: Colors.tealAccent,
+                    iconColor: tokens.success,
                   ),
                 ),
               ],
@@ -357,6 +342,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               children: [
                 Expanded(
                   child: _statCard(
+                    tokens: tokens,
                     title: 'Jogadores',
                     value: '${ov.totalPlayers}',
                     subtitle: playersSub,
@@ -368,6 +354,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: _statCard(
+                    tokens: tokens,
                     title: 'Gols marcados',
                     value: '${ov.totalGoals}',
                     subtitle: goalsSub,
@@ -384,6 +371,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   }
 
   Widget _statCard({
+    required AppThemeTokens tokens,
     required String title,
     required String value,
     required String subtitle,
@@ -391,20 +379,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     required Color iconColor,
     String? tooltip,
   }) {
-    Widget cardContent = Container(
+    Widget cardContent = AppCard(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.headerBlue,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.borderSubtle),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.15),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -415,7 +391,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 padding: const EdgeInsets.all(5),
                 decoration: BoxDecoration(
                   color: iconColor.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(tokens.controlRadius),
                 ),
                 child: Icon(icon, size: 14, color: iconColor),
               ),
@@ -425,8 +401,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.textDim,
+                  style: TextStyle(
+                    color: tokens.textMuted,
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                   ),
@@ -437,11 +413,10 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           const SizedBox(height: 8),
           Text(
             value,
-            style: const TextStyle(
-              color: AppColors.textWhite,
+            style: tokens.numberStyle(
               fontSize: 22,
               fontWeight: FontWeight.bold,
-              letterSpacing: -0.5,
+              color: tokens.textPrimary,
             ),
           ),
           const SizedBox(height: 3),
@@ -449,8 +424,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             subtitle,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: AppColors.textMuted,
+            style: TextStyle(
+              color: tokens.textMuted,
               fontSize: 10,
               height: 1.2,
             ),
@@ -469,77 +444,66 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   }
 
   Widget _card(
+    AppThemeTokens tokens,
     String title,
     Widget child, {
     VoidCallback? onTap,
     IconData? icon,
     Color? iconColor,
   }) {
-    return Container(
+    return AppCard(
       margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(
-        color: AppColors.headerBlue,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.borderSubtle),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    if (icon != null) ...[
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: (iconColor ?? AppColors.accentBlue).withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Icon(
-                          icon,
-                          size: 16,
-                          color: iconColor ?? AppColors.accentBlueLight,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                    ],
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: const TextStyle(
-                          color: AppColors.textWhite,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                        ),
-                      ),
-                    ),
-                    if (onTap != null)
-                      const Icon(
-                        Icons.chevron_right,
-                        color: AppColors.textDim,
-                        size: 20,
-                      ),
-                  ],
+      padding: const EdgeInsets.all(16),
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (icon != null) ...[
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: (iconColor ?? tokens.accent).withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(tokens.controlRadius),
+                  ),
+                  child: Icon(
+                    icon,
+                    size: 16,
+                    color: iconColor ?? tokens.accentText,
+                  ),
                 ),
-                const SizedBox(height: 12),
-                child,
+                const SizedBox(width: 10),
               ],
-            ),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    color: tokens.textPrimary,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                  ),
+                ),
+              ),
+              if (onTap != null)
+                Icon(
+                  Icons.chevron_right,
+                  color: tokens.textMuted,
+                  size: 20,
+                ),
+            ],
           ),
-        ),
+          const SizedBox(height: 12),
+          child,
+        ],
       ),
     );
   }
 
-  Widget _empty(String text) => Text(text,
-      style: const TextStyle(color: AppColors.textDim, fontSize: 13));
+  Widget _empty(AppThemeTokens tokens, String text) => Text(
+        text,
+        style: TextStyle(color: tokens.textMuted, fontSize: 13),
+      );
 
   Widget _avatar(DashboardData d, String id, String name, String? icon,
       {double size = 40}) {
@@ -550,7 +514,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     );
   }
 
-  Widget _updatesCard(DashboardData d) {
+  Widget _updatesCard(AppThemeTokens tokens, DashboardData d) {
     final hasUserFilter =
         !kIsWeb && _myPlayerId != null && _myPlayerId!.isNotEmpty;
     final allUpdates = d.updates;
@@ -562,6 +526,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         : allUpdates;
 
     return _card(
+      tokens,
       'Atualizações Recentes',
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -578,14 +543,21 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                         color: _updateTabFilter == 0
-                            ? AppColors.textWhite
-                            : AppColors.textMuted,
+                            ? tokens.onAccent
+                            : tokens.textMuted,
                       ),
                     ),
                     selected: _updateTabFilter == 0,
-                    selectedColor: AppColors.accentBlue,
-                    backgroundColor: AppColors.deepBlue,
-                    side: const BorderSide(color: AppColors.borderSubtle),
+                    selectedColor: tokens.accent,
+                    backgroundColor: tokens.surfaceAlt,
+                    side: BorderSide(
+                      color: _updateTabFilter == 0
+                          ? tokens.accent
+                          : tokens.border,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(tokens.chipRadius),
+                    ),
                     visualDensity: VisualDensity.compact,
                     onSelected: (_) => setState(() => _updateTabFilter = 0),
                   ),
@@ -597,14 +569,21 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                         color: _updateTabFilter == 1
-                            ? AppColors.textWhite
-                            : AppColors.textMuted,
+                            ? tokens.onAccent
+                            : tokens.textMuted,
                       ),
                     ),
                     selected: _updateTabFilter == 1,
-                    selectedColor: AppColors.accentBlue,
-                    backgroundColor: AppColors.deepBlue,
-                    side: const BorderSide(color: AppColors.borderSubtle),
+                    selectedColor: tokens.accent,
+                    backgroundColor: tokens.surfaceAlt,
+                    side: BorderSide(
+                      color: _updateTabFilter == 1
+                          ? tokens.accent
+                          : tokens.border,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(tokens.chipRadius),
+                    ),
                     visualDensity: VisualDensity.compact,
                     onSelected: (_) => setState(() => _updateTabFilter = 1),
                   ),
@@ -614,6 +593,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           ],
           if (displayedUpdates.isEmpty)
             _empty(
+              tokens,
               _updateTabFilter == 1
                   ? 'Você ainda não possui marcas históricas alcançadas.'
                   : 'Nenhuma atualização recente no grupo ainda.',
@@ -623,7 +603,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               InkWell(
                 onTap: () =>
                     _openPlayer(u.playerId, u.playerName, u.playerIcon),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(tokens.controlRadius),
                 child: Padding(
                   padding:
                       const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
@@ -638,8 +618,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                           children: [
                             Text(
                               u.title,
-                              style: const TextStyle(
-                                color: AppColors.textWhite,
+                              style: TextStyle(
+                                color: tokens.textPrimary,
                                 fontWeight: FontWeight.w600,
                                 fontSize: 13,
                               ),
@@ -649,8 +629,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                               children: [
                                 Text(
                                   _dataBr(u.date),
-                                  style: const TextStyle(
-                                    color: AppColors.textDim,
+                                  style: TextStyle(
+                                    color: tokens.textMuted,
                                     fontSize: 11,
                                   ),
                                 ),
@@ -659,8 +639,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                                   child: Text(
                                     u.description,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: AppColors.textMuted,
+                                    style: TextStyle(
+                                      color: tokens.textMuted,
                                       fontSize: 11,
                                     ),
                                   ),
@@ -694,8 +674,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     _showAllUpdates
                         ? 'Mostrar menos'
                         : 'Ver todas (${displayedUpdates.length})',
-                    style: const TextStyle(
-                      color: AppColors.accentBlueLight,
+                    style: TextStyle(
+                      color: tokens.accentText,
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
                     ),
@@ -707,20 +687,25 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         ],
       ),
       icon: Icons.trending_up,
-      iconColor: AppColors.highlightGreen,
+      iconColor: tokens.success,
     );
   }
 
-  Widget _playerRow(DashboardData d, PlayerMonthStat p, String detail,
-      {int? position}) {
+  Widget _playerRow(
+    AppThemeTokens tokens,
+    DashboardData d,
+    PlayerMonthStat p,
+    String detail, {
+    int? position,
+  }) {
     Color? posColor;
-    if (position == 1) posColor = AppColors.tierGold;
-    if (position == 2) posColor = AppColors.tierSilver;
-    if (position == 3) posColor = AppColors.tierBronzeAccent;
+    if (position == 1) posColor = const Color(0xFFD4AF37);
+    if (position == 2) posColor = const Color(0xFF94A3B8);
+    if (position == 3) posColor = const Color(0xFFB45309);
 
     return InkWell(
       onTap: () => _openPlayer(p.playerId, p.name, p.icon),
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(tokens.controlRadius),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
         child: Row(
@@ -735,13 +720,16 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     ? BoxDecoration(
                         color: posColor.withValues(alpha: 0.15),
                         shape: BoxShape.circle,
-                        border: Border.all(color: posColor.withValues(alpha: 0.6), width: 1.5),
+                        border: Border.all(
+                          color: posColor.withValues(alpha: 0.6),
+                          width: 1.5,
+                        ),
                       )
                     : null,
                 child: Text(
                   '$position',
                   style: TextStyle(
-                    color: posColor ?? AppColors.textDim,
+                    color: posColor ?? tokens.textMuted,
                     fontWeight: FontWeight.bold,
                     fontSize: 12,
                   ),
@@ -756,8 +744,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                   Text(
                     p.name,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.textWhite,
+                    style: TextStyle(
+                      color: tokens.textPrimary,
                       fontWeight: FontWeight.w600,
                       fontSize: 14,
                     ),
@@ -765,8 +753,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                   const SizedBox(height: 2),
                   Text(
                     detail,
-                    style: const TextStyle(
-                      color: AppColors.textMuted,
+                    style: TextStyle(
+                      color: tokens.textMuted,
                       fontSize: 12,
                     ),
                   ),
@@ -780,6 +768,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   }
 
   Widget _monthCard(
+    AppThemeTokens tokens,
     String title,
     List<PlayerMonthStat> top,
     int matches,
@@ -789,14 +778,18 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   }) {
     Widget body;
     if (top.isEmpty) {
-      body = _empty(matches == 0
-          ? 'Sem peladas neste mês.'
-          : 'Poucos jogos neste mês (mínimo de $kHighlightMinMatches jogos por jogador).');
+      body = _empty(
+        tokens,
+        matches == 0
+            ? 'Sem peladas neste mês.'
+            : 'Poucos jogos neste mês (mínimo de $kHighlightMinMatches jogos por jogador).',
+      );
     } else {
       body = Column(
         children: [
           for (var i = 0; i < top.length; i++)
             _playerRow(
+              tokens,
               d,
               top[i],
               '${top[i].goals} gols · ${top[i].assists} assist. · ${top[i].matches} jogos',
@@ -805,18 +798,19 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         ],
       );
     }
-    return _card(title, body, icon: icon, iconColor: iconColor);
+    return _card(tokens, title, body, icon: icon, iconColor: iconColor);
   }
 
-  Widget _craqueCard(DashboardData d) {
+  Widget _craqueCard(AppThemeTokens tokens, DashboardData d) {
     return _card(
+      tokens,
       'Craque do mês (selo oficial)',
       Column(
         children: [
           for (final PlayerModel p in d.officialCraques)
             InkWell(
               onTap: () => _openPlayer(p.id, p.displayName, p.icon),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(tokens.controlRadius),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
                 child: Row(
@@ -826,8 +820,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     Expanded(
                       child: Text(
                         p.displayName,
-                        style: const TextStyle(
-                          color: AppColors.textWhite,
+                        style: TextStyle(
+                          color: tokens.textPrimary,
                           fontWeight: FontWeight.w600,
                           fontSize: 14,
                         ),
@@ -845,10 +839,15 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     );
   }
 
-  Widget _lastSessionCard(DashboardData d) {
+  Widget _lastSessionCard(AppThemeTokens tokens, DashboardData d) {
     final s = d.lastSession;
     if (s == null) {
-      return _card('Última pelada', _empty('Sem peladas ainda.'), icon: Icons.sports_soccer);
+      return _card(
+        tokens,
+        'Última pelada',
+        _empty(tokens, 'Sem peladas ainda.'),
+        icon: Icons.sports_soccer,
+      );
     }
     final goleada = s.bigWinWinner == null
         ? 'Sem goleada registrada'
@@ -858,6 +857,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         : '${s.topScorers.map((p) => p.name).join(', ')} (${s.topScorers.first.goals})';
 
     return _card(
+      tokens,
       'Última pelada',
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -865,18 +865,18 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: AppColors.deepBlue,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.borderSubtle),
+              color: tokens.surfaceAlt,
+              borderRadius: BorderRadius.circular(tokens.controlRadius),
+              border: Border.all(color: tokens.border),
             ),
             child: Row(
               children: [
-                const Icon(Icons.calendar_today, size: 14, color: AppColors.accentBlueLight),
+                Icon(Icons.calendar_today, size: 14, color: tokens.accentText),
                 const SizedBox(width: 8),
                 Text(
                   '${s.name.isEmpty ? 'Pelada' : s.name} · ${_dataBr(s.date)}',
-                  style: const TextStyle(
-                    color: AppColors.textWhite,
+                  style: TextStyle(
+                    color: tokens.textPrimary,
                     fontWeight: FontWeight.bold,
                     fontSize: 13,
                   ),
@@ -888,24 +888,24 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           Row(
             children: [
               Expanded(
-                child: _statBadge('Partidas', '${s.matches}', Icons.sports),
+                child: _statBadge(tokens, 'Partidas', '${s.matches}', Icons.sports),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: _statBadge('Gols Feitos', '${s.totalGoals}', Icons.sports_soccer),
+                child: _statBadge(tokens, 'Gols Feitos', '${s.totalGoals}', Icons.sports_soccer),
               ),
             ],
           ),
           const SizedBox(height: 8),
-          _line('Maior goleada', goleada),
-          _line('Artilharia do dia', artilheiros),
+          _line(tokens, 'Maior goleada', goleada),
+          _line(tokens, 'Artilharia do dia', artilheiros),
           const SizedBox(height: 6),
-          const Align(
+          Align(
             alignment: Alignment.centerRight,
             child: Text(
               'Toque para ver o resumo completo ➔',
               style: TextStyle(
-                color: AppColors.accentBlueLight,
+                color: tokens.accentText,
                 fontSize: 11,
                 fontWeight: FontWeight.w500,
               ),
@@ -914,7 +914,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         ],
       ),
       icon: Icons.sports_soccer,
-      iconColor: AppColors.highlightGreen,
+      iconColor: tokens.success,
       onTap: () => Navigator.push(
         context,
         MaterialPageRoute(
@@ -929,22 +929,34 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     );
   }
 
-  Widget _statBadge(String title, String value, IconData icon) {
+  Widget _statBadge(
+    AppThemeTokens tokens,
+    String title,
+    String value,
+    IconData icon,
+  ) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: AppColors.surfaceSubtle.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(8),
+        color: tokens.surfaceAlt,
+        borderRadius: BorderRadius.circular(tokens.controlRadius),
       ),
       child: Row(
         children: [
-          Icon(icon, size: 16, color: AppColors.accentBlueLight),
+          Icon(icon, size: 16, color: tokens.accentText),
           const SizedBox(width: 8),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: const TextStyle(color: AppColors.textDim, fontSize: 10)),
-              Text(value, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+              Text(title, style: TextStyle(color: tokens.textMuted, fontSize: 10)),
+              Text(
+                value,
+                style: tokens.numberStyle(
+                  color: tokens.textPrimary,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                ),
+              ),
             ],
           ),
         ],
@@ -952,7 +964,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     );
   }
 
-  Widget _line(String k, String v) => Padding(
+  Widget _line(AppThemeTokens tokens, String k, String v) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -961,13 +973,13 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               width: 120,
               child: Text(
                 k,
-                style: const TextStyle(color: AppColors.textDim, fontSize: 13),
+                style: TextStyle(color: tokens.textMuted, fontSize: 13),
               ),
             ),
             Expanded(
               child: Text(
                 v,
-                style: const TextStyle(color: AppColors.textWhite, fontSize: 13),
+                style: TextStyle(color: tokens.textPrimary, fontSize: 13),
               ),
             ),
           ],
@@ -975,6 +987,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       );
 
   Widget _scorerCard(
+    AppThemeTokens tokens,
     String title,
     IconData icon,
     PlayerMonthStat? current,
@@ -987,25 +1000,26 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         ? '${p.assists} ${p.assists == 1 ? 'assistência' : 'assistências'}'
         : label(p);
     return _card(
+      tokens,
       title,
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (current == null)
-            _empty('Poucos jogos neste mês')
+            _empty(tokens, 'Poucos jogos neste mês')
           else
-            _playerRow(d, current, detail(current)),
+            _playerRow(tokens, d, current, detail(current)),
           const SizedBox(height: 6),
           Text(
             previous == null
                 ? 'Mês passado: sem destaque'
                 : 'Mês passado: ${previous.name} (${detail(previous)})',
-            style: const TextStyle(color: AppColors.textDim, fontSize: 12),
+            style: TextStyle(color: tokens.textMuted, fontSize: 12),
           ),
         ],
       ),
       icon: icon,
-      iconColor: isGarcom ? AppColors.accentBlueLight : AppColors.highlightGreen,
+      iconColor: isGarcom ? tokens.accentText : tokens.success,
     );
   }
 }

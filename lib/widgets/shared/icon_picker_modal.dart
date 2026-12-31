@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../constants/app_colors.dart';
+import '../../theme/app_theme_tokens.dart';
 import '../../utils/constants.dart';
 
 void showIconPickerModal({
@@ -13,6 +13,7 @@ void showIconPickerModal({
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
     builder: (ctx) {
+      final tokens = ctx.appTokens;
       // Sort: available icons first, taken icons last
       final sortedIcons = List<String>.from(availablePlayerIcons)
         ..sort((a, b) {
@@ -23,9 +24,14 @@ void showIconPickerModal({
         });
 
       return Container(
-        decoration: const BoxDecoration(
-          color: AppColors.headerBlue,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        decoration: BoxDecoration(
+          color: tokens.surface,
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(tokens.cardRadius),
+          ),
+          border: Border(
+            top: BorderSide(color: tokens.border, width: tokens.borderWidth),
+          ),
         ),
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         child: Column(
@@ -38,15 +44,16 @@ void showIconPickerModal({
                 height: 4,
                 margin: const EdgeInsets.only(bottom: 20),
                 decoration: BoxDecoration(
-                  color: Colors.white24,
+                  color: tokens.border,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
             ),
-            const Text(
+            Text(
               "Escolher Ícone",
               style: TextStyle(
-                color: Colors.white,
+                fontFamily: tokens.bodyFontFamily,
+                color: tokens.textPrimary,
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
                 letterSpacing: 0.3,
@@ -88,14 +95,14 @@ void showIconPickerModal({
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
                                   color: selected
-                                      ? AppColors.accentBlue.withValues(alpha: 0.25)
+                                      ? tokens.accentSoft
                                       : (isTaken
-                                          ? Colors.black26
-                                          : AppColors.deepBlue.withValues(alpha: 0.6)),
+                                          ? tokens.surfaceAlt.withValues(alpha: 0.5)
+                                          : tokens.surfaceAlt),
                                   border: Border.all(
                                     color: selected
-                                        ? AppColors.accentBlue
-                                        : (isTaken ? Colors.transparent : Colors.white12),
+                                        ? tokens.accent
+                                        : (isTaken ? Colors.transparent : tokens.border),
                                     width: selected ? 2 : 1,
                                   ),
                                 ),
@@ -105,9 +112,9 @@ void showIconPickerModal({
                                   child: Image.asset(
                                     path,
                                     fit: BoxFit.contain,
-                                    errorBuilder: (_, _, _) => const Icon(
+                                    errorBuilder: (_, _, _) => Icon(
                                       Icons.person_outline,
-                                      color: Colors.white38,
+                                      color: tokens.textMuted,
                                       size: 28,
                                     ),
                                   ),

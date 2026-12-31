@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:app_do_fut/constants/app_colors.dart';
+import 'package:app_do_fut/theme/app_theme_tokens.dart';
 import 'package:app_do_fut/screens/players_screen.dart';
 import 'package:app_do_fut/screens/web/home_dashboard_screen.dart';
 import 'package:app_do_fut/screens/sessions_screen.dart';
@@ -167,28 +167,55 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
       SeasonStatsScreen(groupId: widget.groupId),
     ];
 
+    final tokens = context.appTokens;
     final List<String> titles = ["Início", "Peladas", "Elenco", "Estatísticas"];
+    final rawTitle = titles[_currentIndex];
+    final displayTitle =
+        tokens.headerUppercase ? rawTitle.toUpperCase() : rawTitle;
 
     return Scaffold(
-      backgroundColor: AppColors.deepBlue,
+      backgroundColor: tokens.bg,
       appBar: AppBar(
-        backgroundColor: AppColors.headerBlue,
-        iconTheme: const IconThemeData(color: Colors.white),
+        backgroundColor:
+            tokens.headerGradient == null ? tokens.headerBg : Colors.transparent,
+        flexibleSpace: tokens.headerGradient != null
+            ? Container(decoration: BoxDecoration(gradient: tokens.headerGradient))
+            : null,
+        iconTheme: IconThemeData(color: tokens.headerText),
         title: Text(
-          titles[_currentIndex],
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          displayTitle,
+          style: tokens.displayStyle(
+            fontSize: 20,
+            color: tokens.headerText,
+          ),
         ),
         centerTitle: true,
         elevation: 0,
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(3),
-          child: ValueListenableBuilder<BootstrapStatus>(
-            valueListenable: GroupBootstrap.instance.status,
-            builder: (context, st, child) => st == BootstrapStatus.loading
-                ? const LinearProgressIndicator(minHeight: 3)
-                : st == BootstrapStatus.offline
-                    ? Container(height: 3, color: Colors.orangeAccent)
-                    : const SizedBox(height: 3),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ValueListenableBuilder<BootstrapStatus>(
+                valueListenable: GroupBootstrap.instance.status,
+                builder: (context, st, child) => st == BootstrapStatus.loading
+                    ? LinearProgressIndicator(
+                        minHeight: 3,
+                        color: tokens.accent,
+                        backgroundColor: Colors.transparent,
+                      )
+                    : st == BootstrapStatus.offline
+                        ? Container(height: 3, color: tokens.warning)
+                        : Container(
+                            height: tokens.headerBorderWidth > 0
+                                ? tokens.headerBorderWidth.clamp(1.0, 3.0)
+                                : 0,
+                            color: tokens.headerBorderWidth > 0
+                                ? tokens.headerBorderColor
+                                : Colors.transparent,
+                          ),
+              ),
+            ],
           ),
         ),
         actions: [
@@ -197,22 +224,22 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
               icon: Badge(
                 isLabelVisible: _unreadNotifs > 0,
                 label: Text('$_unreadNotifs', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
-                backgroundColor: Colors.redAccent,
-                child: const Icon(Icons.notifications_outlined, color: Colors.white),
+                backgroundColor: tokens.error,
+                child: Icon(Icons.notifications_outlined, color: tokens.headerText),
               ),
               tooltip: 'Notificações',
               onPressed: _openNotifications,
             ),
           if (AppServices.instance.features.hasAuth)
             IconButton(
-              icon: const Icon(Icons.account_circle, color: Colors.white),
+              icon: Icon(Icons.account_circle, color: tokens.headerText),
               tooltip: 'Meu Perfil',
               onPressed: _openMyProfile,
             ),
           // Engrenagem (Peladas / Elenco / Estatísticas): só admin vê (se features permitir).
           if (!_checkingAdmin && AppServices.instance.features.canAdminister(_isAdmin))
             IconButton(
-              icon: const Icon(Icons.settings, color: Colors.white),
+              icon: Icon(Icons.settings, color: tokens.headerText),
               tooltip: 'Configurações',
               onPressed: () {
                 Navigator.push(
@@ -229,32 +256,37 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
         ],
       ),
 
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          Offstage(
-            offstage: _currentIndex != 0,
-            child: HomeDashboardScreen(
-              groupId: widget.groupId,
-              groupName: widget.groupName,
+      body: Container(
+        decoration: tokens.bgGradient != null
+            ? BoxDecoration(gradient: tokens.bgGradient)
+            : BoxDecoration(color: tokens.bg),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Offstage(
+              offstage: _currentIndex != 0,
+              child: HomeDashboardScreen(
+                groupId: widget.groupId,
+                groupName: widget.groupName,
+              ),
             ),
-          ),
-          if (_currentIndex != 0) screens[_currentIndex],
-        ],
+            if (_currentIndex != 0) screens[_currentIndex],
+          ],
+        ),
       ),
 
       bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          color: AppColors.headerBlue,
+        decoration: BoxDecoration(
+          color: tokens.surface,
           border: Border(
-            top: BorderSide(color: AppColors.borderSubtle, width: 1),
+            top: BorderSide(color: tokens.border, width: tokens.borderWidth),
           ),
         ),
         child: BottomNavigationBar(
-          backgroundColor: AppColors.headerBlue,
+          backgroundColor: tokens.surface,
           elevation: 0,
-          selectedItemColor: AppColors.accentBlue,
-          unselectedItemColor: AppColors.textDim,
+          selectedItemColor: tokens.accent,
+          unselectedItemColor: tokens.textMuted,
           selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
           unselectedLabelStyle: const TextStyle(fontSize: 12),
           currentIndex: _currentIndex,

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../constants/app_colors.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/app_theme_tokens.dart';
 import '../../utils/cosmetic_resolver.dart';
 import '../../utils/overall_calculator.dart';
 import '../player/fifa_card.dart';
@@ -60,9 +59,10 @@ class RankAvatar extends StatelessWidget {
         final bool isBackground = style == AvatarRatingStyle.background;
         final bool isHalo = style == AvatarRatingStyle.halo;
 
+        final tokens = context.appTokens;
         final Color fallbackLetterColor = isBackground
             ? palette.text
-            : AppColors.textWhite;
+            : tokens.textPrimary;
 
         final Widget photoChild = hasIcon
             ? Image.asset(
@@ -96,7 +96,7 @@ class RankAvatar extends StatelessWidget {
           height: size,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: isBackground ? null : AppColors.headerBlue,
+            color: isBackground ? null : tokens.surfaceAlt,
             gradient: isBackground
                 ? LinearGradient(
                     begin: Alignment.topCenter,
@@ -161,6 +161,7 @@ class RankName extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     final c = cosmeticOfMap(player);
     final name = PlayerNameText(
       name: (player['name'] ?? '').toString(),
@@ -169,7 +170,7 @@ class RankName extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       textAlign: textAlign,
       style: (style ?? const TextStyle(fontSize: 14)).copyWith(
-        color: AppColors.textPrimary,
+        color: tokens.textPrimary,
         fontWeight: FontWeight.w600,
       ),
     );
@@ -194,19 +195,20 @@ class RatingPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     return Container(
       constraints: const BoxConstraints(minWidth: 40),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: AppColors.ratingPill(rating),
+        color: AppThemeTokens.ratingPillColor(rating),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         rating.toStringAsFixed(1),
-        style: AppTheme.number(
+        style: tokens.numberStyle(
           fontSize: fontSize,
-          color: AppColors.textWhite,
+          color: Colors.white,
         ),
       ),
     );
@@ -229,11 +231,13 @@ class GoalsAssistsText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     return Text(
       '⚽ $goals · 👟 $assists',
       style: TextStyle(
+        fontFamily: tokens.bodyFontFamily,
         fontSize: fontSize < 10 ? 10 : fontSize,
-        color: AppColors.textMuted,
+        color: tokens.textMuted,
         fontWeight: FontWeight.w600,
       ),
     );
@@ -256,19 +260,24 @@ class WdlText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     TextSpan part(String letter, int n, Color color) => TextSpan(
           text: '$letter $n',
           style: TextStyle(color: color, fontWeight: FontWeight.w600),
         );
     return Text.rich(
       TextSpan(
-        style: TextStyle(fontSize: fontSize, color: AppColors.textMuted),
+        style: TextStyle(
+          fontFamily: tokens.bodyFontFamily,
+          fontSize: fontSize,
+          color: tokens.textMuted,
+        ),
         children: [
-          part('V', wins, AppColors.success),
+          part('V', wins, tokens.success),
           const TextSpan(text: '  '),
-          part('E', draws, AppColors.textMuted),
+          part('E', draws, tokens.textMuted),
           const TextSpan(text: '  '),
-          part('D', losses, AppColors.danger),
+          part('D', losses, tokens.error),
         ],
       ),
     );

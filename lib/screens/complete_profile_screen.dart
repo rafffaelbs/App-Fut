@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../constants/app_colors.dart';
+import '../theme/app_theme_tokens.dart';
 import 'package:app_do_fut/app/app_services.dart';
 
 /// Shown right after login/signup when the authenticated user has no
@@ -38,8 +38,9 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     return Scaffold(
-      backgroundColor: AppColors.deepBlue,
+      backgroundColor: tokens.bg,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(24.0),
@@ -47,30 +48,38 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.person_add_alt_1_rounded, color: AppColors.accentBlue, size: 56),
+              Icon(Icons.person_add_alt_1_rounded, color: tokens.accent, size: 56),
               const SizedBox(height: 24),
-              const Text(
+              Text(
                 'Como podemos te chamar?',
-                style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
+                style: tokens.displayStyle(fontSize: 24, color: tokens.textPrimary),
               ),
               const SizedBox(height: 8),
               Text(
                 widget.initialEmail,
-                style: const TextStyle(color: Colors.white38, fontSize: 13),
+                style: TextStyle(color: tokens.textMuted, fontSize: 13),
               ),
               const SizedBox(height: 32),
               TextField(
                 controller: _nameController,
                 autofocus: true,
-                style: const TextStyle(color: Colors.white),
+                style: TextStyle(color: tokens.textPrimary),
                 decoration: InputDecoration(
                   hintText: 'Seu nome',
-                  hintStyle: const TextStyle(color: Colors.white30),
+                  hintStyle: TextStyle(color: tokens.textMuted),
                   filled: true,
-                  fillColor: AppColors.headerBlue.withOpacity(0.5),
+                  fillColor: tokens.surface,
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
+                    borderRadius: BorderRadius.circular(tokens.controlRadius),
+                    borderSide: BorderSide(color: tokens.border, width: tokens.borderWidth),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(tokens.controlRadius),
+                    borderSide: BorderSide(color: tokens.border, width: tokens.borderWidth),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(tokens.controlRadius),
+                    borderSide: BorderSide(color: tokens.accent, width: 1.5),
                   ),
                 ),
               ),
@@ -81,18 +90,27 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                 child: ElevatedButton(
                   onPressed: _isSaving ? null : _save,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.accentBlue,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    backgroundColor: tokens.accent,
+                    foregroundColor: tokens.onAccent,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(tokens.controlRadius),
+                    ),
                   ),
                   child: _isSaving
-                      ? const CircularProgressIndicator(color: Colors.white)
-                      : const Text('CONTINUAR', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                      ? CircularProgressIndicator(color: tokens.onAccent)
+                      : Text(
+                          'CONTINUAR',
+                          style: TextStyle(
+                            color: tokens.onAccent,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                 ),
               ),
               const SizedBox(height: 12),
               TextButton(
                 onPressed: () => AppServices.instance.auth.signOut(),
-                child: const Text('Sair', style: TextStyle(color: Colors.white38)),
+                child: Text('Sair', style: TextStyle(color: tokens.textMuted)),
               ),
             ],
           ),

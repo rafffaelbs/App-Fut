@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app/app_services.dart';
-import '../constants/app_colors.dart';
 import '../constants/web_site_config.dart';
 import '../domain/repositories/share_link_repository.dart';
+import '../theme/app_theme_tokens.dart';
+import '../widgets/shared/app_card.dart';
+import '../widgets/shared/app_state_views.dart';
 
 enum _ShareLinkViewState { loading, loaded, error, accessDenied }
 
@@ -86,28 +88,37 @@ class _ShareLinkScreenState extends State<ShareLinkScreen> {
     final result = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
+        final tokens = dialogContext.appTokens;
         return AlertDialog(
-          backgroundColor: AppColors.headerBlue,
+          backgroundColor: tokens.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(tokens.cardRadius),
+            side: BorderSide(color: tokens.border, width: tokens.borderWidth),
+          ),
           title: Text(
             title,
-            style: const TextStyle(
-              color: AppColors.textWhite,
+            style: TextStyle(
+              color: tokens.textPrimary,
               fontWeight: FontWeight.bold,
             ),
           ),
-          content: const Text(
+          content: Text(
             'O link atual deixará de funcionar para todos.',
-            style: TextStyle(color: AppColors.textDim, fontSize: 14),
+            style: TextStyle(color: tokens.textMuted, fontSize: 14),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Cancelar'),
+              child: Text('Cancelar', style: TextStyle(color: tokens.textMuted)),
             ),
             FilledButton(
-              style: isDestructive
-                  ? FilledButton.styleFrom(backgroundColor: AppColors.danger)
-                  : null,
+              style: FilledButton.styleFrom(
+                backgroundColor: isDestructive ? tokens.error : tokens.accent,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(tokens.controlRadius),
+                ),
+              ),
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: Text(confirmLabel),
             ),
@@ -237,30 +248,36 @@ class _ShareLinkScreenState extends State<ShareLinkScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     return Scaffold(
-      backgroundColor: AppColors.deepBlue,
+      backgroundColor: tokens.bg,
       appBar: AppBar(
-        backgroundColor: AppColors.headerBlue,
-        iconTheme: const IconThemeData(color: Colors.white),
-        title: const Text(
+        backgroundColor:
+            tokens.headerGradient == null ? tokens.headerBg : Colors.transparent,
+        flexibleSpace: tokens.headerGradient != null
+            ? Container(decoration: BoxDecoration(gradient: tokens.headerGradient))
+            : null,
+        iconTheme: IconThemeData(color: tokens.headerText),
+        title: Text(
           'Link do site',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: tokens.displayStyle(fontSize: 20, color: tokens.headerText),
         ),
         centerTitle: true,
         elevation: 0,
       ),
-      body: _buildBody(),
+      body: _buildBody(tokens),
     );
   }
 
-  Widget _buildBody() {
+  Widget _buildBody(AppThemeTokens tokens) {
     switch (_viewState) {
       case _ShareLinkViewState.loading:
-        return const Center(child: CircularProgressIndicator());
+        return const AppLoadingState();
       case _ShareLinkViewState.accessDenied:
         return _buildStatusCard(
+          tokens: tokens,
           icon: Icons.lock_outline,
-          iconColor: AppColors.danger,
+          iconColor: tokens.error,
           title: 'Acesso negado',
           message:
               _errorMessage ??
@@ -268,8 +285,9 @@ class _ShareLinkScreenState extends State<ShareLinkScreen> {
         );
       case _ShareLinkViewState.error:
         return _buildStatusCard(
+          tokens: tokens,
           icon: Icons.wifi_off_outlined,
-          iconColor: AppColors.warning,
+          iconColor: tokens.warning,
           title: 'Erro ao carregar',
           message:
               _errorMessage ??
@@ -284,13 +302,14 @@ class _ShareLinkScreenState extends State<ShareLinkScreen> {
       case _ShareLinkViewState.loaded:
         final token = _token;
         if (token == null) {
-          return _buildDisabledState();
+          return _buildDisabledState(tokens);
         }
-        return _buildActiveState(buildGroupShareUrl(token));
+        return _buildActiveState(tokens, buildGroupShareUrl(token));
     }
   }
 
   Widget _buildStatusCard({
+    required AppThemeTokens tokens,
     required IconData icon,
     required Color iconColor,
     required String title,
@@ -300,73 +319,67 @@ class _ShareLinkScreenState extends State<ShareLinkScreen> {
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
-        child: Container(
-          width: double.infinity,
+        child: AppCard(
           padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: AppColors.headerBlue,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.borderSubtle),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: iconColor.withValues(alpha: 0.15),
-                  shape: BoxShape.circle,
+          child: SizedBox(
+            width: double.infinity,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: iconColor.withValues(alpha: 0.15),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(icon, color: iconColor, size: 28),
                 ),
-                child: Icon(icon, color: iconColor, size: 28),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                title,
-                style: const TextStyle(
-                  color: AppColors.textWhite,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
+                const SizedBox(height: 16),
+                Text(
+                  title,
+                  style: TextStyle(
+                    color: tokens.textPrimary,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  textAlign: TextAlign.center,
                 ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                message,
-                style: const TextStyle(
-                  color: AppColors.textDim,
-                  fontSize: 14,
-                  height: 1.4,
+                const SizedBox(height: 8),
+                Text(
+                  message,
+                  style: TextStyle(
+                    color: tokens.textMuted,
+                    fontSize: 14,
+                    height: 1.4,
+                  ),
+                  textAlign: TextAlign.center,
                 ),
-                textAlign: TextAlign.center,
-              ),
-              if (action != null) ...[const SizedBox(height: 20), action],
-            ],
+                if (action != null) ...[const SizedBox(height: 20), action],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildFutNotice() {
-    return Container(
+  Widget _buildFutNotice(AppThemeTokens tokens) {
+    return AppCard(
       key: const Key('share_link_rotated_notice'),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.warning.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.warning.withValues(alpha: 0.5)),
-      ),
-      child: const Row(
+      color: tokens.warning.withValues(alpha: 0.12),
+      borderColor: tokens.warning.withValues(alpha: 0.5),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.warning_amber_rounded, color: AppColors.warning, size: 22),
-          SizedBox(width: 12),
+          Icon(Icons.warning_amber_rounded, color: tokens.warning, size: 22),
+          const SizedBox(width: 12),
           Expanded(
             child: Text(
               'Atenção: o link curto /fut só muda após atualizar o '
               'secret FUT_TOKEN e rodar o deploy.',
               style: TextStyle(
-                color: AppColors.textWhite,
+                color: tokens.textPrimary,
                 fontSize: 13,
                 height: 1.4,
               ),
@@ -377,21 +390,16 @@ class _ShareLinkScreenState extends State<ShareLinkScreen> {
     );
   }
 
-  Widget _buildDisabledState() {
+  Widget _buildDisabledState(AppThemeTokens tokens) {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         if (_showRotatedNotice) ...[
-          _buildFutNotice(),
+          _buildFutNotice(tokens),
           const SizedBox(height: 16),
         ],
-        Container(
+        AppCard(
           padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: AppColors.headerBlue,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.borderSubtle),
-          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -400,21 +408,21 @@ class _ShareLinkScreenState extends State<ShareLinkScreen> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: AppColors.accentBlue.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(8),
+                      color: tokens.accentSoft,
+                      borderRadius: BorderRadius.circular(tokens.controlRadius),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.link_off,
-                      color: AppColors.accentBlue,
+                      color: tokens.accentText,
                       size: 22,
                     ),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Link do site desativado',
                       style: TextStyle(
-                        color: AppColors.textWhite,
+                        color: tokens.textPrimary,
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
                       ),
@@ -423,11 +431,11 @@ class _ShareLinkScreenState extends State<ShareLinkScreen> {
                 ],
               ),
               const SizedBox(height: 12),
-              const Text(
+              Text(
                 'Quando ativado, qualquer pessoa com o link poderá visualizar '
                 'o grupo em modo somente leitura, sem precisar de login.',
                 style: TextStyle(
-                  color: AppColors.textDim,
+                  color: tokens.textMuted,
                   fontSize: 13,
                   height: 1.4,
                 ),
@@ -454,21 +462,16 @@ class _ShareLinkScreenState extends State<ShareLinkScreen> {
     );
   }
 
-  Widget _buildActiveState(String shareUrl) {
+  Widget _buildActiveState(AppThemeTokens tokens, String shareUrl) {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         if (_showRotatedNotice) ...[
-          _buildFutNotice(),
+          _buildFutNotice(tokens),
           const SizedBox(height: 16),
         ],
-        Container(
+        AppCard(
           padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: AppColors.headerBlue,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.borderSubtle),
-          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -477,21 +480,21 @@ class _ShareLinkScreenState extends State<ShareLinkScreen> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: AppColors.highlightGreen.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(8),
+                      color: tokens.success.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(tokens.controlRadius),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.public,
-                      color: AppColors.highlightGreen,
+                      color: tokens.success,
                       size: 22,
                     ),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Link somente leitura ativo',
                       style: TextStyle(
-                        color: AppColors.textWhite,
+                        color: tokens.textPrimary,
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
                       ),
@@ -500,11 +503,11 @@ class _ShareLinkScreenState extends State<ShareLinkScreen> {
                 ],
               ),
               const SizedBox(height: 12),
-              const Text(
+              Text(
                 'Quem tiver este link pode acompanhar ranking, peladas e '
                 'estatísticas do grupo sem fazer login.',
                 style: TextStyle(
-                  color: AppColors.textDim,
+                  color: tokens.textMuted,
                   fontSize: 13,
                   height: 1.4,
                 ),
@@ -513,15 +516,15 @@ class _ShareLinkScreenState extends State<ShareLinkScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.deepBlue,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppColors.borderSubtle),
+                  color: tokens.surfaceAlt,
+                  borderRadius: BorderRadius.circular(tokens.controlRadius),
+                  border: Border.all(color: tokens.border),
                 ),
                 child: SelectableText(
                   shareUrl,
                   key: const Key('share_link_url_text'),
-                  style: const TextStyle(
-                    color: AppColors.textWhite,
+                  style: TextStyle(
+                    color: tokens.textPrimary,
                     fontSize: 13,
                     fontFamily: 'monospace',
                   ),
@@ -538,8 +541,8 @@ class _ShareLinkScreenState extends State<ShareLinkScreen> {
               OutlinedButton.icon(
                 key: const Key('share_link_rotate_button'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.accentBlue,
-                  side: const BorderSide(color: AppColors.accentBlue),
+                  foregroundColor: tokens.accentText,
+                  side: BorderSide(color: tokens.accent),
                 ),
                 onPressed: _isBusy
                     ? null
@@ -551,8 +554,8 @@ class _ShareLinkScreenState extends State<ShareLinkScreen> {
               OutlinedButton.icon(
                 key: const Key('share_link_revoke_button'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.danger,
-                  side: const BorderSide(color: AppColors.danger),
+                  foregroundColor: tokens.error,
+                  side: BorderSide(color: tokens.error),
                 ),
                 onPressed: _isBusy ? null : _handleRevoke,
                 icon: const Icon(Icons.link_off, size: 18),
@@ -560,11 +563,14 @@ class _ShareLinkScreenState extends State<ShareLinkScreen> {
               ),
               if (_isBusy) ...[
                 const SizedBox(height: 14),
-                const Center(
+                Center(
                   child: SizedBox(
                     width: 20,
                     height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: tokens.accent,
+                    ),
                   ),
                 ),
               ],

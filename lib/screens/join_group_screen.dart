@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../constants/app_colors.dart';
+import '../theme/app_theme_tokens.dart';
 import 'package:app_do_fut/app/app_services.dart';
 
 class JoinGroupScreen extends StatefulWidget {
@@ -46,8 +46,9 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
       }
     } catch (e) {
       if (mounted) {
+        final tokens = context.appTokens;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro: ${e.toString()}'), backgroundColor: Colors.redAccent),
+          SnackBar(content: Text('Erro: ${e.toString()}'), backgroundColor: tokens.error),
         );
       }
     } finally {
@@ -57,45 +58,75 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     return Scaffold(
-      backgroundColor: AppColors.deepBlue,
+      backgroundColor: tokens.bg,
       appBar: AppBar(
-        backgroundColor: AppColors.headerBlue,
-        title: const Text('Entrar em um grupo', style: TextStyle(color: Colors.white)),
-        iconTheme: const IconThemeData(color: Colors.white),
+        backgroundColor:
+            tokens.headerGradient == null ? tokens.headerBg : Colors.transparent,
+        flexibleSpace: tokens.headerGradient != null
+            ? Container(decoration: BoxDecoration(gradient: tokens.headerGradient))
+            : null,
+        title: Text(
+          'Entrar em um grupo',
+          style: tokens.displayStyle(fontSize: 20, color: tokens.headerText),
+        ),
+        iconTheme: IconThemeData(color: tokens.headerText),
       ),
       body: Padding(
         padding: const EdgeInsets.all(24.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Peça o código de convite para o administrador do grupo.',
-              style: TextStyle(color: Colors.white54),
+              style: TextStyle(color: tokens.textMuted),
             ),
             const SizedBox(height: 24),
             TextField(
               controller: _codeController,
               textCapitalization: TextCapitalization.characters,
-              style: const TextStyle(color: Colors.white, letterSpacing: 2),
+              style: TextStyle(color: tokens.textPrimary, letterSpacing: 2),
               decoration: InputDecoration(
                 labelText: 'Código de convite',
-                labelStyle: const TextStyle(color: Colors.white54),
+                labelStyle: TextStyle(color: tokens.textMuted),
                 filled: true,
-                fillColor: AppColors.headerBlue.withOpacity(0.5),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                fillColor: tokens.surface,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(tokens.controlRadius),
+                  borderSide: BorderSide(color: tokens.border, width: tokens.borderWidth),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(tokens.controlRadius),
+                  borderSide: BorderSide(color: tokens.border, width: tokens.borderWidth),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(tokens.controlRadius),
+                  borderSide: BorderSide(color: tokens.accent, width: 1.5),
+                ),
               ),
             ),
             const SizedBox(height: 16),
             TextField(
               controller: _nameController,
-              style: const TextStyle(color: Colors.white),
+              style: TextStyle(color: tokens.textPrimary),
               decoration: InputDecoration(
                 labelText: 'Seu nome no grupo',
-                labelStyle: const TextStyle(color: Colors.white54),
+                labelStyle: TextStyle(color: tokens.textMuted),
                 filled: true,
-                fillColor: AppColors.headerBlue.withOpacity(0.5),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                fillColor: tokens.surface,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(tokens.controlRadius),
+                  borderSide: BorderSide(color: tokens.border, width: tokens.borderWidth),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(tokens.controlRadius),
+                  borderSide: BorderSide(color: tokens.border, width: tokens.borderWidth),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(tokens.controlRadius),
+                  borderSide: BorderSide(color: tokens.accent, width: 1.5),
+                ),
               ),
             ),
             const SizedBox(height: 32),
@@ -107,12 +138,21 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
                     ? null
                     : _submit,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.accentBlue,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  backgroundColor: tokens.accent,
+                  foregroundColor: tokens.onAccent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(tokens.controlRadius),
+                  ),
                 ),
                 child: _isLoading
-                    ? const CircularProgressIndicator(color: Colors.white)
-                    : const Text('SOLICITAR ENTRADA', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    ? CircularProgressIndicator(color: tokens.onAccent)
+                    : Text(
+                        'SOLICITAR ENTRADA',
+                        style: TextStyle(
+                          color: tokens.onAccent,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
               ),
             ),
           ],
