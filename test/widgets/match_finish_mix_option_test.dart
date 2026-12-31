@@ -70,4 +70,26 @@ void main() {
     await pump(tester, action(MatchExitType.splitWinner), onMix: (_, __) {});
     expect(find.byType(CheckboxListTile), findsNothing);
   });
+
+  testWidgets('Entra mostra todos os nomes sem cortar em 4 (SH9)', (tester) async {
+    final a = MatchExitAction(
+      type: MatchExitType.removeWhite,
+      title: 'Tirar o Time Branco',
+      badgeText: 'Ação Manual',
+      description: 'desc',
+      leavingSummary: 'W1, W2',
+      stayingSummary: 'Time Vermelho',
+      leavers: const [{'name': 'W1'}, {'name': 'W2'}],
+      entering: const [
+        {'name': 'Q1'},
+        {'name': 'Q2'},
+        {'name': 'W3'},
+        {'name': 'W4'},
+        {'name': 'W5'},
+      ],
+    );
+    await pump(tester, a);
+    expect(find.text('Q1, Q2, W3, W4, W5'), findsOneWidget);
+    expect(find.textContaining('e +'), findsNothing);
+  });
 }

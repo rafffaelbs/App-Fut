@@ -7,11 +7,31 @@ class FinishedMatchInfo {
   final DateTime endTime;
   final Set<String> playerIds;
 
+  /// Jogadores que atuaram no gol nesta partida (para descontar na regra SH9,
+  /// sem alterar o cálculo do tempo de banco).
+  final Set<String> goalkeeperIds;
+
   const FinishedMatchInfo({
     required this.id,
     required this.endTime,
     required this.playerIds,
+    this.goalkeeperIds = const {},
   });
+
+  /// Conta quantas partidas cada jogador atuou na linha (descontando partidas
+  /// jogadas no gol). Usado pela SH9 para escolher quem volta quando a fila é curta.
+  static Map<String, int> countOutfieldGames(
+    List<FinishedMatchInfo> finishedMatches,
+  ) {
+    final counts = <String, int>{};
+    for (final m in finishedMatches) {
+      for (final pid in m.playerIds) {
+        if (pid.isEmpty || m.goalkeeperIds.contains(pid)) continue;
+        counts[pid] = (counts[pid] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }
 
   /// Constrói a partir de um [MatchModel].
   factory FinishedMatchInfo.fromMatchModel(MatchModel match) {
@@ -21,9 +41,13 @@ class FinishedMatchInfo {
             : match.startTime ?? DateTime.now());
 
     final ids = <String>{};
+    final gkIds = <String>{};
     for (final lineup in match.lineups) {
       if (lineup.playerId.trim().isNotEmpty) {
         ids.add(lineup.playerId);
+        if (lineup.isGoalkeeper) {
+          gkIds.add(lineup.playerId);
+        }
       }
     }
     if (ids.isEmpty && match.customPlayers != null) {
@@ -38,12 +62,18 @@ class FinishedMatchInfo {
       if (match.customPlayers!.gkRed != null) {
         final p = match.customPlayers!.gkRed!;
         final pid = p.id.isNotEmpty ? p.id : p.name;
-        if (pid.isNotEmpty) ids.add(pid);
+        if (pid.isNotEmpty) {
+          ids.add(pid);
+          gkIds.add(pid);
+        }
       }
       if (match.customPlayers!.gkWhite != null) {
         final p = match.customPlayers!.gkWhite!;
         final pid = p.id.isNotEmpty ? p.id : p.name;
-        if (pid.isNotEmpty) ids.add(pid);
+        if (pid.isNotEmpty) {
+          ids.add(pid);
+          gkIds.add(pid);
+        }
       }
     }
 
@@ -51,6 +81,7 @@ class FinishedMatchInfo {
       id: match.id,
       endTime: end,
       playerIds: ids,
+      goalkeeperIds: gkIds,
     );
   }
 
@@ -66,6 +97,7 @@ class FinishedMatchInfo {
         DateTime.now();
 
     final ids = <String>{};
+    final gkIds = <String>{};
     void extractPlayers(dynamic list) {
       if (list is List) {
         for (final p in list) {
@@ -81,11 +113,17 @@ class FinishedMatchInfo {
       extractPlayers(pMap['white']);
       if (pMap['gk_red'] != null) {
         final pid = playerIdFromObject(pMap['gk_red']);
-        if (pid.isNotEmpty) ids.add(pid);
+        if (pid.isNotEmpty) {
+          ids.add(pid);
+          gkIds.add(pid);
+        }
       }
       if (pMap['gk_white'] != null) {
         final pid = playerIdFromObject(pMap['gk_white']);
-        if (pid.isNotEmpty) ids.add(pid);
+        if (pid.isNotEmpty) {
+          ids.add(pid);
+          gkIds.add(pid);
+        }
       }
     }
 
@@ -93,6 +131,7 @@ class FinishedMatchInfo {
       id: id,
       endTime: end,
       playerIds: ids,
+      goalkeeperIds: gkIds,
     );
   }
 }

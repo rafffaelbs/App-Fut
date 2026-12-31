@@ -471,13 +471,8 @@ class _MatchFinishConfirmationDialogState
 
   String _formatEnteringPlayers(List<Map<String, dynamic>> entering) {
     if (entering.isEmpty) return 'Nenhum jogador na fila';
-    final names = entering
+    return entering
         .map((p) => (p['name'] ?? playerIdFromObject(p)).toString())
-        .take(4)
-        .toList();
-    if (entering.length > 4) {
-      return '${names.join(', ')} e +${entering.length - 4}';
-    }
-    return names.join(', ');
+        .join(', ');
   }
 }
