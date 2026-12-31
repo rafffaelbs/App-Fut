@@ -1,10 +1,13 @@
 import 'dart:math' as math;
 
 import 'package:app_do_fut/app/app_features.dart';
+import 'package:app_do_fut/constants/cosmetic_effects.dart';
+import 'package:app_do_fut/models/cosmetic_effect.dart';
 import 'package:app_do_fut/screens/settings_screen.dart';
 import 'package:app_do_fut/services/theme_manager.dart';
 import 'package:app_do_fut/theme/app_theme.dart';
 import 'package:app_do_fut/theme/app_theme_tokens.dart';
+import 'package:app_do_fut/widgets/shared/stars_badge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -195,6 +198,118 @@ void main() {
       expect(Theme.of(ctx).brightness, Brightness.light);
       expect(ctx.appTokens.themeColor, AppThemeColor.verde);
       expect(ctx.appTokens.style, AppStyle.estadio);
+    });
+  });
+
+  group('Onda 3 (@base) — Tokens, NavigationBar e Contraste Gold', () {
+    test('COM-01: NavigationBar e BottomNavigationBar exibem rótulos sempre',
+        () {
+      for (final style in AppStyle.values) {
+        final theme = AppTheme.build(
+          AppThemeSelection(
+            style: style,
+            color: AppThemeColor.azul,
+            mode: ThemeMode.dark,
+          ),
+        );
+        expect(
+          theme.navigationBarTheme.labelBehavior,
+          NavigationDestinationLabelBehavior.alwaysShow,
+        );
+        expect(
+          theme.bottomNavigationBarTheme.type,
+          BottomNavigationBarType.fixed,
+        );
+        expect(theme.bottomNavigationBarTheme.showSelectedLabels, isTrue);
+        expect(theme.bottomNavigationBarTheme.showUnselectedLabels, isTrue);
+      }
+    });
+
+    test('COM-05: ratingPillRadius é 0 no Várzea e 6 nos demais estilos', () {
+      for (final style in AppStyle.values) {
+        final tokens = AppThemeTokens.fromSelection(
+          AppThemeSelection(
+            style: style,
+            color: AppThemeColor.azul,
+            mode: ThemeMode.dark,
+          ),
+        );
+        expect(
+          tokens.ratingPillRadius,
+          style == AppStyle.varzea ? 0.0 : 6.0,
+          reason: 'ratingPillRadius incorreto em ${style.id}',
+        );
+      }
+    });
+
+    test('ES-03: formatTitle respeita headerUppercase por estilo', () {
+      final sumula = AppThemeTokens.fromSelection(
+        const AppThemeSelection(
+          style: AppStyle.sumula,
+          color: AppThemeColor.azul,
+          mode: ThemeMode.dark,
+        ),
+      );
+      final estadio = AppThemeTokens.fromSelection(
+        const AppThemeSelection(
+          style: AppStyle.estadio,
+          color: AppThemeColor.azul,
+          mode: ThemeMode.dark,
+        ),
+      );
+      final suave = AppThemeTokens.fromSelection(
+        const AppThemeSelection(
+          style: AppStyle.suave,
+          color: AppThemeColor.azul,
+          mode: ThemeMode.dark,
+        ),
+      );
+      final varzea = AppThemeTokens.fromSelection(
+        const AppThemeSelection(
+          style: AppStyle.varzea,
+          color: AppThemeColor.azul,
+          mode: ThemeMode.dark,
+        ),
+      );
+
+      expect(sumula.formatTitle('Pelada #18'), 'Pelada #18');
+      expect(suave.formatTitle('Pelada #18'), 'Pelada #18');
+      expect(estadio.formatTitle('Pelada #18'), 'PELADA #18');
+      expect(varzea.formatTitle('Pelada #18'), 'PELADA #18');
+    });
+
+    test('ES-01: efeito gold e estrela no modo claro têm contraste >= 4.5:1',
+        () {
+      final goldDef = cosmeticEffectDef(CosmeticEffect.gold)!;
+      final lightColors = goldDef.nameColorsFor(Brightness.light);
+      final darkColors = goldDef.nameColorsFor(Brightness.dark);
+
+      // Modo escuro preserva o dourado brilhante original.
+      expect(darkColors, goldDef.nameColors);
+      expect(lightColors, isNot(equals(darkColors)));
+
+      // Fundos claros de referência: Suave Claro (#F8FAFC) e Várzea Claro (#F6F0E1).
+      const lightBackgrounds = [
+        Color(0xFFF8FAFC),
+        Color(0xFFF6F0E1),
+        Color(0xFFFFFFFF),
+        Color(0xFFFFFAF0),
+      ];
+
+      for (final bg in lightBackgrounds) {
+        for (final fg in lightColors) {
+          expect(
+            _contrastRatio(fg, bg),
+            greaterThanOrEqualTo(4.5),
+            reason: 'Gold claro $fg sobre $bg abaixo de 4.5:1',
+          );
+        }
+        expect(
+          _contrastRatio(StarsBadge.lightModeColor, bg),
+          greaterThanOrEqualTo(4.5),
+          reason: 'StarsBadge claro sobre $bg abaixo de 4.5:1',
+        );
+      }
     });
   });
 }

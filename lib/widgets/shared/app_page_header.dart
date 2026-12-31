@@ -23,12 +23,12 @@ class AppPageHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.appTokens;
-    final displayTitle = tokens.headerUppercase ? title.toUpperCase() : title;
+    final displayTitle = tokens.formatTitle(title);
     final fontSize = switch (tokens.style) {
       AppStyle.sumula => 22.0,
       AppStyle.estadio => 30.0,
       AppStyle.suave => 26.0,
-      AppStyle.varzea => 26.0,
+      AppStyle.varzea => 21.0,
     };
 
     return Container(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../constants/app_colors.dart';
+import '../../constants/cosmetic_effects.dart';
 import '../../models/cosmetic_effect.dart';
 import '../../utils/cosmetic_resolver.dart';
 
@@ -51,7 +52,12 @@ class PlayerNameText extends StatelessWidget {
     final cosmetic = _resolved;
     final base = style ?? DefaultTextStyle.of(context).style;
     final styled = cosmetic.source.nameEffect.dbValue != null;
-    final nameStyle = cosmetic.nameStyle;
+    final brightness = Theme.of(context).brightness;
+    final effectDef = cosmeticEffectDef(cosmetic.source.nameEffect);
+    final effectiveColors = (styled && !plaque && effectDef != null)
+        ? effectDef.nameColorsFor(brightness)
+        : cosmetic.nameStyle.colors;
+    final nameStyle = NameStyle(effectiveColors);
 
     Widget text;
     if (!styled) {
