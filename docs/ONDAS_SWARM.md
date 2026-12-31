@@ -6,6 +6,7 @@ Ponto de partida: branch feat/sh1-temas (commit dffb465). Branch de trabalho: fe
 ## Regras de todas as ondas
 - Não alterar fórmulas dos calculators, nomes de tabelas e colunas existentes, RLS e RPCs existentes, nem chaves de SharedPreferences existentes. Chave nova pode. Mudança de banco só a que estiver no script da onda da nuvem, aprovado pelo Enzo.
 - Não rodar SQL no banco. Quem roda é o Enzo.
+- O script 002_trocas_coringas_fila.sql JÁ FOI RODADO pelo Enzo em produção e conferido (31/12/2026, 12h11). Não pedir para rodar de novo.
 - Sem pacote novo. Só lib/data/supabase/ e lib/bootstrap_personal.dart importam supabase_flutter.
 - Sem push, sem merge na main, sem mudar versão, identificador ou assinatura.
 - Não usar skills do Superpowers. Usar executar-tarefa e validar-projeto.
@@ -20,6 +21,9 @@ Ponto de partida: branch feat/sh1-temas (commit dffb465). Branch de trabalho: fe
 4. Escalação no histórico: uma linha só, "A (ícone de seta) B": A começou, B terminou. Trocas em sequência: A → B → C. Vale para goleiro, inclusive quando B não está na escalação gravada. Manter gols e cartões dos dois. É só exibição. Sem registro (partidas antigas): como hoje. Depois de editar a partida, se um deles saiu da escalação ou mudou de time, não juntar.
 5. Regra do cronômetro (confirmada pelo Enzo): só ganha o jogo quem estava em campo quando o cronômetro começou ou entrou depois. Troca antes de iniciar não conta jogo para quem saiu. A escalação gravada só muda neste caso.
 Testes para cada item.
+
+## Onda 1C: script do banco (só guardar)
+Copiar docs/nuvem/002_trocas_coringas_fila.sql para supabase/migrations/, sem mudar o conteúdo. NÃO executar, não usar `supabase db push` nem ferramenta que escreva no banco.
 
 ## Onda 1B: fontes e avaliação (@design, não edita telas)
 1. Fontes em assets/fonts, com licença, registradas no pubspec.yaml e ligadas em lib/theme/: Estádio usa Barlow Condensed; Suave usa Plus Jakarta Sans; Várzea usa Archivo Black e Space Grotesk. Súmula não muda. O app não baixa fonte da internet.
@@ -43,6 +47,9 @@ Testes para cada item.
 - C6: com o coringa ligado, uma frase curta explicando como funciona.
 Nenhuma opção muda de chave salva nem de comportamento.
 
+## Onda 2: nuvem (um agente, sem swarm)
+Seguir docs/nuvem/PROMPT-2-app.md. A security-audit descrita no fim dele fica para a onda 4, que cobre essa mudança.
+
 ## Onda 3: aplicar o que o Enzo aprovou
 Só os códigos aprovados, nada além. Não mudar textos (salvo os aprovados), cálculos, ordem das informações (salvo C1, C2 e C4) nem o que cada tela faz. Cores com significado continuam fixas.
 Primeiro @base, sozinho: lib/widgets/shared/ e lib/theme/. Depois, em paralelo:
@@ -52,7 +59,7 @@ Primeiro @base, sozinho: lib/widgets/shared/ e lib/theme/. Depois, em paralelo:
 No fim: gerar docs/design/telas/depois/ e docs/design/telas/comparar.html (antes e depois lado a lado).
 
 ## Onda 4: revisão final (um agente, sem swarm)
-1. security-audit só na mudança (git diff main...HEAD). Listar achados por gravidade; corrigir os graves com teste; não mexer em RLS ou RPC já em produção sem avisar.
+1. security-audit só na mudança (git diff main...HEAD). Listar achados por gravidade; corrigir os graves com teste; atenção à função get_group_live, que responde a quem tem o link; não mexer em RLS ou RPC já em produção sem avisar.
 2. validar-projeto completo e teste de isolamento do Supabase.
 3. flutter clean, flutter pub get, APKs personal e public com --split-per-abi.
 4. Relatório em português simples: o que mudou, testes, achados, o que ficou de fora, roteiro de teste. Sem push nem merge.

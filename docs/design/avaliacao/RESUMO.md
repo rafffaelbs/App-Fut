@@ -11,28 +11,28 @@ Abaixo estão todas as sugestões de melhoria **em português simples**, organiz
 
 *(Nenhuma delas muda o que fica salvo no celular nem o comportamento das regras; é só organização e clareza.)*
 
-- [ ] **C1** *(média)* — Dividir a tela de **Configurações** em 4 grupos claros: **Partida**, **Aparência**, **Grupo**, **Segurança e dados** (hoje tem 7 itens misturados no topo).
-- [ ] **C2** *(pequena)* — Colocar dentro do grupo **Partida**: goleiro obrigatório, fila equilibrada, timer de proteção, campo horizontal, formato do campo, uniformes e formações táticas.
-- [ ] **C3** *(pequena)* — Trocar o campo de digitar **"Máximo de coringas por time"** por botões **−** e **+** (igual já existe na janela rápida da partida).
-- [ ] **C4** *(pequena)* — Organizar a tela de **criar e editar pelada** em 3 blocos: **Básico**, **Partida**, **Coringa**.
-- [ ] **C5** *(pequena)* — Trocar o título *"Comportamentos Padrão da Partida"* por **"Regras da partida"**, com aviso curto de que valem para todas as peladas deste celular.
-- [ ] **C6** *(pequena)* — Quando o **coringa** estiver ligado, mostrar uma frase curta explicando como ele funciona.
+- [x] **C1** *(média)* — Dividir a tela de **Configurações** em 4 grupos claros: **Partida**, **Aparência**, **Grupo**, **Segurança e dados** (hoje tem 7 itens misturados no topo).
+- [x] **C2** *(pequena)* — Colocar dentro do grupo **Partida**: goleiro obrigatório, fila equilibrada, timer de proteção, campo horizontal, formato do campo, uniformes e formações táticas.
+- [x] **C3** *(pequena)* — Trocar o campo de digitar **"Máximo de coringas por time"** por botões **−** e **+** (igual já existe na janela rápida da partida).
+- [x] **C4** *(pequena)* — Organizar a tela de **criar e editar pelada** em 3 blocos: **Básico**, **Partida**, **Coringa**.
+- [x] **C5** *(pequena)* — Trocar o título *"Comportamentos Padrão da Partida"* por **"Regras da partida"**, com aviso curto de que valem para todas as peladas deste celular.
+- [x] **C6** *(pequena)* — Quando o **coringa** estiver ligado, mostrar uma frase curta explicando como ele funciona.
 
 ---
 
 ## Prioridade Alta (P1 — atrapalham o uso ou a leitura)
 
-- [ ] **T3-10** *(pequena)* — **Janela de Configurações da Partida:** os botões de liga/desliga (switches) quando estão ligados ficam todos azuis sem a bolinha branca aparecer. Corrigir para herdar o tema padrão (bolinha branca bem visível).
-- [ ] **T1-12** *(média)* — **Partida (campo tático):** os nomes *"TIME VERMELHO"* e *"TIME BRANCO"* no topo do gramado ficam por baixo das cartas dos jogadores. Mover essa faixa para fora (acima) do gramado.
-- [ ] **T1-13** *(pequena)* — **Partida (placar no topo):** *"Time Ver..."* e *"Time Bran..."* ficam cortados no celular. Usar nomes curtos (*"Vermelho"* / *"Branco"*) para caber inteiro.
-- [ ] **ES-01** *(pequena)* — **Modo Claro (Suave e Várzea):** o nome dourado do 1º lugar no pódio fica quase ilegível no fundo claro/creme. Escurecer o tom de ouro no modo claro para dar leitura no sol.
-- [ ] **T2-07** *(pequena)* — **Ranking da Pelada:** a 3ª aba aparece cortada (*"Melhor Ti..."*). Ajustar o rótulo/espaço para caber inteiro sem reticências.
-- [ ] **T2-10** *(média)* — **Perfil do Jogador:** hoje tem 5 botões grandes de edição (foto, nome, comparar, atributos, som de gol) antes das estatísticas. Deixar só **Comparar** em destaque e juntar os de edição em um botão *"Editar perfil"*.
-- [ ] **COM-05 / T2-11 / ES-02** *(pequena)* — **Pílula de nota (Ranking, Estatísticas e Perfil):** usar sempre a cor padrão da nota (tirar o rosa/magenta fixo do Perfil) e deixar a pílula com cantos retos no estilo **Várzea**.
-- [ ] **T2-01** *(média)* — **Estatísticas:** reduzir de 5 para no máximo 3 linhas de filtros antes do pódio, para o 1º lugar aparecer mais rápido sem rolar.
-- [ ] **T2-14** *(pequena)* — **Comparação X1:** os nomes *"Tática"* e *"Defesa"* no gráfico radar estão de cabeça para baixo. Deixar todos os 5 nomes na horizontal.
-- [ ] **T3-01** *(pequena)* — **Histórico:** o botão de apagar tudo (lixeira) está branco e colado no botão de baixar imagem. Mover a lixeira para um menu `⋮` (ou destacar em vermelho afastado) para evitar clique sem querer.
-- [ ] **T1-04** *(pequena)* — **Lista de Peladas:** colocar um selo verde discreto **"Em andamento"** na pelada aberta, para diferenciar na hora das peladas já finalizadas.
+- [x] **T3-10** *(pequena)* — **Janela de Configurações da Partida:** os botões de liga/desliga (switches) quando estão ligados ficam todos azuis sem a bolinha branca aparecer. Corrigir para herdar o tema padrão (bolinha branca bem visível).
+- [x] **T1-12** *(média)* — **Partida (campo tático):** os nomes *"TIME VERMELHO"* e *"TIME BRANCO"* no topo do gramado ficam por baixo das cartas dos jogadores. Mover essa faixa para fora (acima) do gramado.
+- [x] **T1-13** *(pequena)* — **Partida (placar no topo):** *"Time Ver..."* e *"Time Bran..."* ficam cortados no celular. Usar nomes curtos (*"Vermelho"* / *"Branco"*) para caber inteiro.
+- [x] **ES-01** *(pequena)* — **Modo Claro (Suave e Várzea):** o nome dourado do 1º lugar no pódio fica quase ilegível no fundo claro/creme. Escurecer o tom de ouro no modo claro para dar leitura no sol.
+- [x] **T2-07** *(pequena)* — **Ranking da Pelada:** a 3ª aba aparece cortada (*"Melhor Ti..."*). Ajustar o rótulo/espaço para caber inteiro sem reticências.
+- [x] **T2-10** *(média)* — **Perfil do Jogador:** hoje tem 5 botões grandes de edição (foto, nome, comparar, atributos, som de gol) antes das estatísticas. Deixar só **Comparar** em destaque e juntar os de edição em um botão *"Editar perfil"*.
+- [x] **COM-05 / T2-11 / ES-02** *(pequena)* — **Pílula de nota (Ranking, Estatísticas e Perfil):** usar sempre a cor padrão da nota (tirar o rosa/magenta fixo do Perfil) e deixar a pílula com cantos retos no estilo **Várzea**.
+- [x] **T2-01** *(média)* — **Estatísticas:** reduzir de 5 para no máximo 3 linhas de filtros antes do pódio, para o 1º lugar aparecer mais rápido sem rolar.
+- [x] **T2-14** *(pequena)* — **Comparação X1:** os nomes *"Tática"* e *"Defesa"* no gráfico radar estão de cabeça para baixo. Deixar todos os 5 nomes na horizontal.
+- [x] **T3-01** *(pequena)* — **Histórico:** o botão de apagar tudo (lixeira) está branco e colado no botão de baixar imagem. Mover a lixeira para um menu `⋮` (ou destacar em vermelho afastado) para evitar clique sem querer.
+- [x] **T1-04** *(pequena)* — **Lista de Peladas:** colocar um selo verde discreto **"Em andamento"** na pelada aberta, para diferenciar na hora das peladas já finalizadas.
 
 ---
 
