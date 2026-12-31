@@ -1,6 +1,6 @@
 # TESTES_PENDENTES.md — o que já está na main e ainda falta testar no aparelho
 
-> Atualizado em 30/12/2026 (`integracao/final`, versão `1.2.0+15`). **Suíte de testes: 613/613 passando**, 0 erros no `flutter analyze`, isolamento do Supabase limpo. Tudo até a `1.2.0+14` já está na `main` (`6d3928c`); a `SH10` (cache primeiro em ranking e histórico, `36e28cd`) está em `integracao/final`. O que falta é o **teste manual no aparelho** (checklist da `1.2.0+15` e **testes reais nas peladas até 31/01**). Nenhum teste manual abaixo é marcado como feito sem confirmação do Enzo.
+> Atualizado em 31/12/2026 (`feat/bloco-1`, base `main` `522301e`, versão `1.2.0+15`). **Suíte de testes: 674/674 passando**, 0 erros no `flutter analyze`, isolamento do Supabase limpo. O Bloco 1 (**SH9**, **SH11**, **SH8** e **resto da SH10**) foi integrado em `feat/bloco-1` aguardando revisão e testes manuais nos dois apps (`personal` e `Peladex`). Nenhum teste manual abaixo é marcado como feito sem confirmação do Enzo.
 
 ## 1. C1 — preview "Entra:" · na main (commit `c45bbc7`)
 - **O que mudou:** cálculo de quem entra em `lib/utils/entering_players_calculator.dart` (função pura). `_processMatchExit`, fila offline e estado da partida não foram alterados. Corrigido também o "Dividir o time vencedor".
@@ -130,3 +130,32 @@ Vale para os dois apps.
 - [ ] Abrir uma pelada já vista antes com internet; ativar **modo avião** (inclusive na primeira abertura logo após perder o sinal): **Ranking** e **Histórico** abrem imediatamente com os dados do cache, sem espera longa e sem apagar a lista quando a atualização em segundo plano falha.
 - [ ] Religar a internet e atualizar: ranking e histórico sincronizam normalmente com o servidor.
 - [ ] **Testes reais nas peladas até 31/01:** validar o fluxo completo (pessoal + Peladex) em uso real de pelada.
+
+## 15. Bloco 1 (`feat/bloco-1`, base `522301e`) — SH9, SH11, SH8 e resto da SH10
+
+> Todos os itens abaixo valem para os dois apps (**pessoal** e **Peladex**). Não marcar sem confirmação do Enzo no celular.
+
+### SH9 — Completar time com quem acabou de sair
+- [ ] Com 12 presentes (times de 5) e 2 na fila: encerrar partida saindo 1 time → entram os 2 da fila e voltam os 3 com menos jogos na linha (quem foi ao gol não é punido).
+- [ ] Em caso de empate em jogos: conferir que o preview **"Entra:"** mostra todos os nomes (sem cortar em 4), que trocar de opção e voltar mantém o mesmo sorteio, e que quem volta **não** aparece em **"Sai:"** nem vai para o fim da fila.
+- [ ] Testar com 10 presentes (fila vazia), 14 presentes (saem os 2 times) e **Dividir o vencedor** com fila curta.
+- [ ] Fechar e abrir o app no meio da pelada (inclusive em modo avião): a contagem de jogos na linha continua correta.
+
+### SH11 — Jogador coringa ("café com leite") e desativação do Draft
+- [ ] Criar e editar pelada: conferir que a opção de **Draft** não aparece mais e que o toggle de **Coringa** + **Máximo por time** salva e recarrega corretamente. Abrir uma pelada antiga marcada como draft: funciona como pelada normal (com regra da SH9).
+- [ ] Marcar 1 coringa (máximo 1): time com coringa fica com 6 (campo desenhado mostra os 6) e o único coringa vai para o time mais fraco. Com 2+ coringas: distribui por igual, mais forte no time mais fraco.
+- [ ] Fim da partida: coringas saem sempre (mesmo vencendo) para o fim da fila de coringas; testar checkbox **"Coringas descansam na próxima"** e desativar coringa no fim da partida.
+- [ ] Durante a partida: tentar desativar coringa em campo (bloqueado); ativar coringa em quem está em campo (só vale após a partida); tirar coringa sem substituto, trocar pelo próximo coringa e colocar coringa até o máximo (normal não entra na vaga).
+- [ ] Desativar e reativar a fila de coringa nas configurações da partida; fechar e reabrir o app mantém coringas e máximo.
+
+### SH8 — Troca de jogador em um passo (estilo Sofascore)
+- [ ] Com a partida rolando e parada (na linha e no gol): tocar no jogador > **Substituir** → abre a fila sem desistentes (normal só com normal, coringa só com coringa).
+- [ ] Tocar em um nome: troca de uma vez ocupando a mesma posição no campo, quem saiu vai para o fim da fila, e aparece o aviso vermelho/verde com **Desfazer** (testar desfazer).
+- [ ] Conferir que ainda existe **"Apenas tirar de campo"** e que gols/assistências de quem saiu permanecem.
+- [ ] Encerrar a partida: quem foi substituído ganha o jogo nas estatísticas/histórico (sem duplicar se voltou a campo), mas **não** conta para SH9 nem tempo de banco; editar essa partida no histórico funciona normalmente.
+- [ ] Repetir em **modo avião** (ARCHITECTURE §8, item 9): fechar e reabrir o app mantém a troca; ao reconectar, envia uma única vez.
+
+### SH10 (resto) — Cache primeiro nas telas restantes
+- [ ] Abrir Peladas, Jogadores, Estatísticas da temporada, Carta do jogador, Comparação e a janela de **Adicionar jogadores** à pelada com internet (para aquecer o cache).
+- [ ] Ativar **modo avião** e abrir cada uma dessas 6 telas/janelas: todas devem abrir imediatamente com os dados salvos, sem apagar a lista quando a atualização em segundo plano falha.
+- [ ] Religar a internet: todas atualizam normalmente em segundo plano.
