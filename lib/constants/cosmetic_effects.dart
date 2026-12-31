@@ -15,6 +15,10 @@ class CosmeticEffectDef {
 
   /// Cor do nome: 1 cor = sólida, 2+ = gradiente.
   final List<Color> nameColors;
+
+  /// Paleta alternativa de alto contraste para o modo claro (`Brightness.light`).
+  /// Quando nula, usa [nameColors] em ambos os modos.
+  final List<Color>? lightNameColors;
   final Color frameColor;
   final bool glow;
 
@@ -24,9 +28,16 @@ class CosmeticEffectDef {
     required this.legendEmoji,
     required this.description,
     required this.nameColors,
+    this.lightNameColors,
     required this.frameColor,
     required this.glow,
   });
+
+  /// Retorna as cores do nome adequadas ao [brightness] atual (ES-01).
+  List<Color> nameColorsFor(Brightness brightness) =>
+      brightness == Brightness.light && lightNameColors != null
+          ? lightNameColors!
+          : nameColors;
 
   /// "Dourado 🏆", como aparece na tela de edição.
   String get legendLabel => '$label $legendEmoji';
@@ -49,6 +60,7 @@ const kCosmeticEffects = <CosmeticEffectDef>[
     legendEmoji: '🏆',
     description: 'Ouro reluzente (Bola de Ouro, eleito em votação no fim da temporada)',
     nameColors: [AppColors.cosmeticGoldFrom, AppColors.cosmeticGold],
+    lightNameColors: [Color(0xFF9A5B06), Color(0xFF78350F)],
     frameColor: AppColors.cosmeticGold,
     glow: true,
   ),

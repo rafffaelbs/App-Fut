@@ -139,6 +139,15 @@ class AppTheme {
         backgroundColor: tokens.surface,
         surfaceTintColor: Colors.transparent,
         indicatorColor: tokens.accentSoft,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+      ),
+      bottomNavigationBarTheme: BottomNavigationBarThemeData(
+        type: BottomNavigationBarType.fixed,
+        backgroundColor: tokens.surface,
+        selectedItemColor: tokens.accent,
+        unselectedItemColor: tokens.textMuted,
+        showSelectedLabels: true,
+        showUnselectedLabels: true,
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: tokens.accent,

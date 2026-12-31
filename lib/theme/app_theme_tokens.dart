@@ -254,6 +254,13 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
 
   bool get isDark => brightness == Brightness.dark;
 
+  /// Raio de borda padrão das pílulas de nota (COM-05: 0 no Várzea, 6 nos demais).
+  double get ratingPillRadius => style == AppStyle.varzea ? 0 : 6;
+
+  /// Formata título de página / AppBar respeitando [headerUppercase] (ES-03).
+  String formatTitle(String text) =>
+      headerUppercase ? text.toUpperCase() : text;
+
   /// Estilo de texto para títulos de página e cabeçalhos.
   TextStyle displayStyle({
     double fontSize = 22,
