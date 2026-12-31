@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../constants/app_colors.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/app_theme_tokens.dart';
 import '../shared/ranking_player_bits.dart';
 
 /// Uma linha de ranking da tela de Estatísticas (jogador ou dupla).
@@ -11,7 +10,7 @@ class StatRow {
   final Map<String, dynamic>? player2;
   final String primary;
   final String? secondary;
-  final Color primaryColor;
+  final Color? primaryColor;
 
   /// Valor usado para o empate de posições (1, 1, 3).
   final num tieValue;
@@ -22,7 +21,7 @@ class StatRow {
     required this.tieValue,
     this.player2,
     this.secondary,
-    this.primaryColor = AppColors.textWhite,
+    this.primaryColor,
   });
 
   String get searchName =>
@@ -48,15 +47,26 @@ class StatRowTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const nameStyle = TextStyle(fontSize: 13);
+    final tokens = context.appTokens;
+    final nameStyle = TextStyle(
+      fontFamily: tokens.bodyFontFamily,
+      fontSize: 13,
+      color: tokens.textPrimary,
+    );
     final names = row.player2 == null
         ? RankName(player: row.player, style: nameStyle)
         : Row(
             children: [
-              Flexible(child: RankName(player: row.player, style: nameStyle, showStars: false)),
-              const Text(' + ',
-                  style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
-              Flexible(child: RankName(player: row.player2!, style: nameStyle, showStars: false)),
+              Flexible(
+                  child: RankName(
+                      player: row.player, style: nameStyle, showStars: false)),
+              Text(' + ',
+                  style: TextStyle(color: tokens.textMuted, fontSize: 13)),
+              Flexible(
+                  child: RankName(
+                      player: row.player2!,
+                      style: nameStyle,
+                      showStars: false)),
             ],
           );
     return InkWell(
@@ -69,9 +79,9 @@ class StatRowTile extends StatelessWidget {
               width: 28,
               child: Text(
                 '$position',
-                style: AppTheme.number(
+                style: tokens.numberStyle(
                   fontSize: 14,
-                  color: position <= 3 ? AppColors.textPrimary : AppColors.textMuted,
+                  color: position <= 3 ? tokens.textPrimary : tokens.textMuted,
                 ),
               ),
             ),
@@ -85,11 +95,22 @@ class StatRowTile extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(row.primary,
-                    style: AppTheme.number(fontSize: 16, color: row.primaryColor)),
+                Text(
+                  row.primary,
+                  style: tokens.numberStyle(
+                    fontSize: 16,
+                    color: row.primaryColor ?? tokens.textPrimary,
+                  ),
+                ),
                 if (row.secondary != null)
-                  Text(row.secondary!,
-                      style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                  Text(
+                    row.secondary!,
+                    style: TextStyle(
+                      fontFamily: tokens.bodyFontFamily,
+                      color: tokens.textMuted,
+                      fontSize: 12,
+                    ),
+                  ),
               ],
             ),
           ],

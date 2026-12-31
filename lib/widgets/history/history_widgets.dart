@@ -1,12 +1,21 @@
 import 'package:flutter/material.dart';
 
-import '../../constants/app_colors.dart';
 import '../../services/avatar_style_manager.dart';
 import '../../services/team_style_manager.dart';
+import '../../theme/app_theme_tokens.dart';
 import '../../utils/history_match_view.dart';
+import '../shared/app_card.dart';
 import '../shared/ranking_player_bits.dart';
 
 Color _teamColor(String team) => TeamStyleManager.instance.styleOf(team).accent;
+
+Color _teamTextColor(AppThemeTokens tokens, String team) {
+  final c = _teamColor(team);
+  if (team == 'white' && !tokens.isDark && c.computeLuminance() > 0.7) {
+    return tokens.whiteTeamBorder;
+  }
+  return c;
+}
 
 String _teamLabel(String team) =>
     TeamStyleManager.instance.styleOf(team).shortLabel;
@@ -18,35 +27,33 @@ class HistorySummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final tokens = context.appTokens;
+    return AppCard(
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.headerBlue,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.borderSubtle),
-      ),
       child: Column(
         children: [
           Row(
             children: [
-              _stat('${summary.games}', summary.games == 1 ? 'jogo' : 'jogos'),
-              _stat('${summary.goals}', 'gols'),
-              _stat('${summary.redWins}', 'vit. ${_teamLabel('red')}',
-                  color: _teamColor('red')),
-              _stat('${summary.draws}', 'empates'),
-              _stat('${summary.whiteWins}', 'vit. ${_teamLabel('white')}',
-                  color: _teamColor('white')),
+              _stat(tokens, '${summary.games}',
+                  summary.games == 1 ? 'jogo' : 'jogos'),
+              _stat(tokens, '${summary.goals}', 'gols'),
+              _stat(tokens, '${summary.redWins}', 'vit. ${_teamLabel('red')}',
+                  color: _teamTextColor(tokens, 'red')),
+              _stat(tokens, '${summary.draws}', 'empates'),
+              _stat(
+                  tokens, '${summary.whiteWins}', 'vit. ${_teamLabel('white')}',
+                  color: _teamTextColor(tokens, 'white')),
             ],
           ),
           if (summary.topScorer != null || summary.topAssister != null) ...[
-            const Divider(color: AppColors.borderSubtle, height: 22),
+            Divider(color: tokens.border, height: 22),
             if (summary.topScorer != null)
-              _highlight(Icons.sports_soccer, 'Artilheiro',
+              _highlight(tokens, Icons.sports_soccer, 'Artilheiro',
                   '${summary.topScorer} (${summary.topScorerGoals})'),
             if (summary.topAssister != null) ...[
               const SizedBox(height: 6),
-              _highlight(Icons.handshake_outlined, 'Garçom',
+              _highlight(tokens, Icons.handshake_outlined, 'Garçom',
                   '${summary.topAssister} (${summary.topAssists})'),
             ],
           ],
@@ -55,36 +62,67 @@ class HistorySummaryCard extends StatelessWidget {
     );
   }
 
-  Widget _stat(String value, String label, {Color color = AppColors.textWhite}) {
+  Widget _stat(
+    AppThemeTokens tokens,
+    String value,
+    String label, {
+    Color? color,
+  }) {
     return Expanded(
       child: Column(
         children: [
-          Text(value,
-              style: TextStyle(
-                  color: color, fontSize: 22, fontWeight: FontWeight.bold)),
+          Text(
+            value,
+            style: tokens.numberStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+              color: color ?? tokens.textPrimary,
+            ),
+          ),
           const SizedBox(height: 2),
-          Text(label,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 10)),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: tokens.bodyFontFamily,
+              color: tokens.textMuted,
+              fontSize: 11,
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _highlight(IconData icon, String label, String value) {
+  Widget _highlight(
+    AppThemeTokens tokens,
+    IconData icon,
+    String label,
+    String value,
+  ) {
     return Row(
       children: [
-        Icon(icon, size: 16, color: AppColors.goldAccent),
+        Icon(icon, size: 16, color: tokens.warning),
         const SizedBox(width: 8),
-        Text('$label: ',
-            style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+        Text(
+          '$label: ',
+          style: TextStyle(
+            fontFamily: tokens.bodyFontFamily,
+            color: tokens.textMuted,
+            fontSize: 12,
+          ),
+        ),
         Expanded(
-          child: Text(value,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                  color: AppColors.textWhite,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600)),
+          child: Text(
+            value,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: tokens.bodyFontFamily,
+              color: tokens.textPrimary,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ),
       ],
     );
@@ -116,19 +154,22 @@ class _HistoryMatchCardState extends State<HistoryMatchCard> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     final m = widget.match;
+    final radius = BorderRadius.circular(tokens.cardRadius);
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: AppColors.headerBlue,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.borderSubtle),
+        color: tokens.surface,
+        borderRadius: radius,
+        border: Border.all(color: tokens.border, width: tokens.borderWidth),
+        boxShadow: tokens.cardShadow,
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: radius,
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: radius,
           onTap: () => setState(() => _expanded = !_expanded),
           onLongPress: widget.onLongPress,
           child: Padding(
@@ -136,18 +177,20 @@ class _HistoryMatchCardState extends State<HistoryMatchCard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _header(m),
+                _header(tokens, m),
                 const SizedBox(height: 14),
-                _scoreboard(m),
-                _scorers(m),
+                _scoreboard(tokens, m),
+                _scorers(tokens, m),
                 AnimatedSize(
                   duration: const Duration(milliseconds: 200),
                   alignment: Alignment.topCenter,
-                  child: _expanded ? _details(m) : const SizedBox(width: double.infinity),
+                  child: _expanded
+                      ? _details(tokens, m)
+                      : const SizedBox(width: double.infinity),
                 ),
                 Icon(
                   _expanded ? Icons.expand_less : Icons.expand_more,
-                  color: AppColors.textDim,
+                  color: tokens.textMuted,
                   size: 20,
                 ),
               ],
@@ -158,35 +201,48 @@ class _HistoryMatchCardState extends State<HistoryMatchCard> {
     );
   }
 
-  Widget _header(HistoryMatch m) {
+  Widget _header(AppThemeTokens tokens, HistoryMatch m) {
     return Row(
       children: [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
           decoration: BoxDecoration(
-            color: AppColors.accentBlue.withValues(alpha: 0.18),
-            borderRadius: BorderRadius.circular(6),
+            color: tokens.accentSoft,
+            borderRadius: BorderRadius.circular(tokens.chipRadius),
           ),
           child: Text(
             'JOGO ${m.number}',
-            style: const TextStyle(
-              color: AppColors.accentBlueLight,
+            style: TextStyle(
+              fontFamily: tokens.bodyFontFamily,
+              color: tokens.accentText,
               fontSize: 11,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w700,
               letterSpacing: 0.5,
             ),
           ),
         ),
         if (m.timeLabel.isNotEmpty) ...[
           const SizedBox(width: 8),
-          Text(m.timeLabel,
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+          Text(
+            m.timeLabel,
+            style: TextStyle(
+              fontFamily: tokens.bodyFontFamily,
+              color: tokens.textMuted,
+              fontSize: 12,
+            ),
+          ),
         ],
         const Spacer(),
-        const Icon(Icons.timer_outlined, size: 14, color: AppColors.textDim),
+        Icon(Icons.timer_outlined, size: 14, color: tokens.textMuted),
         const SizedBox(width: 4),
-        Text(m.durationLabel,
-            style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+        Text(
+          m.durationLabel,
+          style: TextStyle(
+            fontFamily: tokens.bodyFontFamily,
+            color: tokens.textMuted,
+            fontSize: 12,
+          ),
+        ),
         if (widget.showAdminActions && widget.onEdit != null)
           SizedBox(
             height: 28,
@@ -194,8 +250,8 @@ class _HistoryMatchCardState extends State<HistoryMatchCard> {
             child: IconButton(
               padding: EdgeInsets.zero,
               tooltip: 'Editar partida',
-              icon: const Icon(Icons.edit_outlined,
-                  size: 18, color: AppColors.accentBlueLight),
+              icon: Icon(Icons.edit_outlined,
+                  size: 18, color: tokens.accentText),
               onPressed: widget.onEdit,
             ),
           ),
@@ -203,43 +259,66 @@ class _HistoryMatchCardState extends State<HistoryMatchCard> {
     );
   }
 
-  Widget _scoreboard(HistoryMatch m) {
+  Widget _scoreboard(AppThemeTokens tokens, HistoryMatch m) {
     final winner = m.winner;
     Color scoreColor(String team) =>
-        winner == null || winner == team ? AppColors.textWhite : AppColors.textDim;
+        winner == null || winner == team ? tokens.textPrimary : tokens.textMuted;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(child: _teamBlock('red', m.goalkeeperRed, CrossAxisAlignment.start)),
+        Expanded(
+          child:
+              _teamBlock(tokens, 'red', m.goalkeeperRed, CrossAxisAlignment.start),
+        ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('${m.scoreRed}',
-                  style: TextStyle(
-                      color: scoreColor('red'),
-                      fontSize: 34,
-                      fontWeight: FontWeight.w800)),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 8),
-                child: Text('x',
-                    style: TextStyle(color: AppColors.textDim, fontSize: 18)),
+              Text(
+                '${m.scoreRed}',
+                style: tokens.numberStyle(
+                  color: scoreColor('red'),
+                  fontSize: 34,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
-              Text('${m.scoreWhite}',
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  'x',
                   style: TextStyle(
-                      color: scoreColor('white'),
-                      fontSize: 34,
-                      fontWeight: FontWeight.w800)),
+                    fontFamily: tokens.bodyFontFamily,
+                    color: tokens.textMuted,
+                    fontSize: 18,
+                  ),
+                ),
+              ),
+              Text(
+                '${m.scoreWhite}',
+                style: tokens.numberStyle(
+                  color: scoreColor('white'),
+                  fontSize: 34,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
             ],
           ),
         ),
-        Expanded(child: _teamBlock('white', m.goalkeeperWhite, CrossAxisAlignment.end)),
+        Expanded(
+          child: _teamBlock(
+              tokens, 'white', m.goalkeeperWhite, CrossAxisAlignment.end),
+        ),
       ],
     );
   }
 
-  Widget _teamBlock(String team, HistoryPlayer? gk, CrossAxisAlignment align) {
+  Widget _teamBlock(
+    AppThemeTokens tokens,
+    String team,
+    HistoryPlayer? gk,
+    CrossAxisAlignment align,
+  ) {
     final isWinner = widget.match.winner == team;
     return Column(
       crossAxisAlignment: align,
@@ -248,21 +327,25 @@ class _HistoryMatchCardState extends State<HistoryMatchCard> {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (align == CrossAxisAlignment.start) ...[
-              _dot(team),
+              _dot(tokens, team),
               const SizedBox(width: 6),
             ],
-            Text(_teamLabel(team),
-                style: TextStyle(
-                    color: _teamColor(team),
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13)),
+            Text(
+              _teamLabel(team),
+              style: TextStyle(
+                fontFamily: tokens.bodyFontFamily,
+                color: _teamTextColor(tokens, team),
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
+            ),
             if (isWinner) ...[
               const SizedBox(width: 4),
-              const Icon(Icons.emoji_events, size: 13, color: AppColors.goldAccent),
+              Icon(Icons.emoji_events, size: 13, color: tokens.warning),
             ],
             if (align == CrossAxisAlignment.end) ...[
               const SizedBox(width: 6),
-              _dot(team),
+              _dot(tokens, team),
             ],
           ],
         ),
@@ -270,9 +353,11 @@ class _HistoryMatchCardState extends State<HistoryMatchCard> {
         Text(
           gk != null ? '🧤 ${gk.name}' : 'sem goleiro registrado',
           overflow: TextOverflow.ellipsis,
-          textAlign: align == CrossAxisAlignment.end ? TextAlign.end : TextAlign.start,
+          textAlign:
+              align == CrossAxisAlignment.end ? TextAlign.end : TextAlign.start,
           style: TextStyle(
-            color: gk != null ? AppColors.textPrimary : AppColors.textDim,
+            fontFamily: tokens.bodyFontFamily,
+            color: gk != null ? tokens.textPrimary : tokens.textMuted,
             fontSize: 11,
             fontStyle: gk != null ? FontStyle.normal : FontStyle.italic,
           ),
@@ -281,19 +366,22 @@ class _HistoryMatchCardState extends State<HistoryMatchCard> {
     );
   }
 
-  Widget _dot(String team) => Container(
+  Widget _dot(AppThemeTokens tokens, String team) => Container(
         width: 9,
         height: 9,
         decoration: BoxDecoration(
           color: _teamColor(team),
           shape: BoxShape.circle,
           border: Border.all(
-              color: TeamStyleManager.instance.styleOf(team).outline,
-              width: 1),
+            color: team == 'white'
+                ? tokens.whiteTeamBorder
+                : TeamStyleManager.instance.styleOf(team).outline,
+            width: 1,
+          ),
         ),
       );
 
-  Widget _scorers(HistoryMatch m) {
+  Widget _scorers(AppThemeTokens tokens, HistoryMatch m) {
     final red = m.scorersOf('red');
     final white = m.scorersOf('white');
     if (red.isEmpty && white.isEmpty) return const SizedBox(height: 4);
@@ -309,9 +397,12 @@ class _HistoryMatchCardState extends State<HistoryMatchCard> {
                     Text(
                       '⚽ ${s.name}${s.count > 1 ? ' x${s.count}' : ''}${s.ownGoal ? ' (contra)' : ''}',
                       overflow: TextOverflow.ellipsis,
-                      textAlign: a == CrossAxisAlignment.end ? TextAlign.end : TextAlign.start,
+                      textAlign: a == CrossAxisAlignment.end
+                          ? TextAlign.end
+                          : TextAlign.start,
                       style: TextStyle(
-                        color: s.ownGoal ? AppColors.textDim : AppColors.textPrimary,
+                        fontFamily: tokens.bodyFontFamily,
+                        color: s.ownGoal ? tokens.textMuted : tokens.textPrimary,
                         fontSize: 12,
                       ),
                     ),
@@ -319,9 +410,12 @@ class _HistoryMatchCardState extends State<HistoryMatchCard> {
                       Text(
                         'ass. ${s.assistsLabel}',
                         overflow: TextOverflow.ellipsis,
-                        textAlign: a == CrossAxisAlignment.end ? TextAlign.end : TextAlign.start,
-                        style: const TextStyle(
-                          color: AppColors.textDim,
+                        textAlign: a == CrossAxisAlignment.end
+                            ? TextAlign.end
+                            : TextAlign.start,
+                        style: TextStyle(
+                          fontFamily: tokens.bodyFontFamily,
+                          color: tokens.textMuted,
                           fontSize: 11,
                         ),
                       ),
@@ -343,50 +437,57 @@ class _HistoryMatchCardState extends State<HistoryMatchCard> {
     );
   }
 
-  Widget _details(HistoryMatch m) {
+  Widget _details(AppThemeTokens tokens, HistoryMatch m) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Divider(color: AppColors.borderSubtle, height: 24),
-        _sectionTitle('Escalações'),
+        Divider(color: tokens.border, height: 24),
+        _sectionTitle(tokens, 'Escalações'),
         const SizedBox(height: 8),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(child: _lineup(m.red)),
+            Expanded(child: _lineup(tokens, m.red)),
             const SizedBox(width: 12),
-            Expanded(child: _lineup(m.white)),
+            Expanded(child: _lineup(tokens, m.white)),
           ],
         ),
         const SizedBox(height: 14),
-        _sectionTitle('Lances'),
+        _sectionTitle(tokens, 'Lances'),
         const SizedBox(height: 8),
         if (m.events.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 6),
-            child: Text('Nenhum lance registrado.',
-                style: TextStyle(color: AppColors.textDim, fontSize: 12)),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Text(
+              'Nenhum lance registrado.',
+              style: TextStyle(
+                fontFamily: tokens.bodyFontFamily,
+                color: tokens.textMuted,
+                fontSize: 12,
+              ),
+            ),
           )
         else
-          for (final e in m.events) _eventRow(e),
+          for (final e in m.events) _eventRow(tokens, e),
         const SizedBox(height: 4),
       ],
     );
   }
 
-  Widget _sectionTitle(String t) => Text(
+  Widget _sectionTitle(AppThemeTokens tokens, String t) => Text(
         t.toUpperCase(),
-        style: const TextStyle(
-          color: AppColors.textMuted,
-          fontSize: 10,
-          fontWeight: FontWeight.bold,
+        style: TextStyle(
+          fontFamily: tokens.bodyFontFamily,
+          color: tokens.textMuted,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
           letterSpacing: 1,
         ),
       );
 
-  Widget _lineup(List<HistoryPlayer> players) {
+  Widget _lineup(AppThemeTokens tokens, List<HistoryPlayer> players) {
     if (players.isEmpty) {
-      return const Text('—', style: TextStyle(color: AppColors.textDim));
+      return Text('—', style: TextStyle(color: tokens.textMuted));
     }
     return Column(
       children: [
@@ -402,10 +503,15 @@ class _HistoryMatchCardState extends State<HistoryMatchCard> {
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(p.name,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          color: AppColors.textPrimary, fontSize: 12)),
+                  child: Text(
+                    p.name,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: tokens.bodyFontFamily,
+                      color: tokens.textPrimary,
+                      fontSize: 12,
+                    ),
+                  ),
                 ),
                 if (p.isGoalkeeper)
                   const Text('🧤', style: TextStyle(fontSize: 12)),
@@ -416,29 +522,29 @@ class _HistoryMatchCardState extends State<HistoryMatchCard> {
     );
   }
 
-  Widget _eventRow(HistoryEvent e) {
+  Widget _eventRow(AppThemeTokens tokens, HistoryEvent e) {
     final IconData icon;
-    Color iconColor = AppColors.textPrimary;
+    Color iconColor = tokens.textPrimary;
     String title = e.playerName;
     String subtitle;
     switch (e.type) {
       case 'goal':
         icon = Icons.sports_soccer;
-        iconColor = AppColors.highlightGreen;
+        iconColor = tokens.success;
         subtitle = e.assistName != null && e.assistName!.isNotEmpty
             ? 'Assistência: ${e.assistName}'
             : 'Jogada individual';
       case 'own_goal':
         icon = Icons.error_outline;
-        iconColor = AppColors.redTeam;
+        iconColor = tokens.error;
         subtitle = 'Gol contra';
       case 'yellow_card':
         icon = Icons.style;
-        iconColor = AppColors.yellowWarning;
+        iconColor = tokens.warning;
         subtitle = 'Cartão amarelo';
       case 'red_card':
         icon = Icons.style;
-        iconColor = AppColors.redTeam;
+        iconColor = tokens.error;
         subtitle = 'Cartão vermelho';
       default:
         icon = Icons.circle;
@@ -452,14 +558,20 @@ class _HistoryMatchCardState extends State<HistoryMatchCard> {
             width: 44,
             child: Text(
               e.minute.isEmpty ? '' : "${e.minute}'",
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+              style: TextStyle(
+                fontFamily: tokens.bodyFontFamily,
+                color: tokens.textMuted,
+                fontSize: 11,
+              ),
             ),
           ),
           Container(
             width: 3,
             height: 30,
             decoration: BoxDecoration(
-              color: _teamColor(e.team),
+              color: e.team == 'white' && !tokens.isDark
+                  ? tokens.whiteTeamBorder
+                  : _teamColor(e.team),
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -470,16 +582,25 @@ class _HistoryMatchCardState extends State<HistoryMatchCard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        color: AppColors.textWhite,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600)),
+                Text(
+                  title,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: tokens.bodyFontFamily,
+                    color: tokens.textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 if (subtitle.isNotEmpty)
-                  Text(subtitle,
-                      style: const TextStyle(
-                          color: AppColors.textMuted, fontSize: 11)),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontFamily: tokens.bodyFontFamily,
+                      color: tokens.textMuted,
+                      fontSize: 11,
+                    ),
+                  ),
               ],
             ),
           ),

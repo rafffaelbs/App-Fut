@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
-import '../../constants/app_colors.dart';
+
 import '../../models/match_model.dart';
 import '../../models/player_model.dart';
+import '../../theme/app_theme_tokens.dart';
 import '../../utils/team_stats_calculator.dart';
+import '../shared/app_card.dart';
+import '../shared/app_period_filter.dart';
 import 'team_pitch_validator.dart';
 
 class TeamStatsView extends StatefulWidget {
@@ -38,68 +41,80 @@ class _TeamStatsViewState extends State<TeamStatsView> {
   }
 
   void _showAllRivalriesModal(List<RivalryStat> rivalries) {
+    final tokens = context.appTokens;
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppColors.headerBlue,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      backgroundColor: tokens.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius:
+            BorderRadius.vertical(top: Radius.circular(tokens.cardRadius)),
       ),
       isScrollControlled: true,
-      builder: (context) {
+      builder: (ctx) {
+        final t = ctx.appTokens;
         return Container(
           padding: const EdgeInsets.all(16),
-          height: MediaQuery.of(context).size.height * 0.75,
+          height: MediaQuery.of(ctx).size.height * 0.75,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Row(
-                    children: [
-                      Icon(Icons.sports_kabaddi, color: Colors.amber, size: 22),
-                      SizedBox(width: 8),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Todas as Rivalidades',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Icon(Icons.sports_kabaddi, color: t.warning, size: 22),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Todas as Rivalidades',
+                                style: TextStyle(
+                                  fontFamily: t.bodyFontFamily,
+                                  color: t.textPrimary,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                'Confrontos diretos: vitórias e gols contra o rival',
+                                style: TextStyle(
+                                  fontFamily: t.bodyFontFamily,
+                                  color: t.textMuted,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
                           ),
-                          Text(
-                            'Confrontos diretos: vitórias e gols contra o rival',
-                            style: TextStyle(color: Colors.white54, fontSize: 11),
-                          ),
-                        ],
-                      ),
-                    ],
+                        ),
+                      ],
+                    ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close, color: Colors.white70),
-                    onPressed: () => Navigator.pop(context),
+                    icon: Icon(Icons.close, color: t.textMuted),
+                    onPressed: () => Navigator.pop(ctx),
                   ),
                 ],
               ),
               const SizedBox(height: 12),
               Expanded(
                 child: rivalries.isEmpty
-                    ? const Center(
+                    ? Center(
                         child: Text(
                           'Nenhuma rivalidade registrada.',
-                          style: TextStyle(color: Colors.white54),
+                          style: TextStyle(color: t.textMuted),
                         ),
                       )
                     : ListView.separated(
                         itemCount: rivalries.length,
                         separatorBuilder: (_, _) =>
-                            const Divider(color: Colors.white10, height: 1),
+                            Divider(color: t.border, height: 1),
                         itemBuilder: (context, index) {
                           final r = rivalries[index];
-                          return _buildRivalryTile(r, rank: index + 1);
+                          return _buildRivalryTile(t, r, rank: index + 1);
                         },
                       ),
               ),
@@ -112,6 +127,7 @@ class _TeamStatsViewState extends State<TeamStatsView> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     final allTeams = TeamStatsCalculator.computeExactTeams(
       widget.matches,
       minMatches: 2,
@@ -163,36 +179,53 @@ class _TeamStatsViewState extends State<TeamStatsView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // ── 1. Filtros de Tamanho de Time ─────────────────────────
-        _buildSizeFilterChips(),
+        // ── 1. Filtros de Tamanho de Time (padronizado SH2) ────────
+        AppPeriodFilter<int?>(
+          options: const [
+            AppPeriodOption(value: null, label: 'Todos'),
+            AppPeriodOption(value: 2, label: 'Duplas (2)'),
+            AppPeriodOption(value: 3, label: 'Trios (3)'),
+            AppPeriodOption(value: 4, label: 'Quartetos (4)'),
+            AppPeriodOption(value: 5, label: '5+ Jogadores'),
+          ],
+          selected: _filterTeamSize,
+          onChanged: (val) => setState(() => _filterTeamSize = val),
+        ),
         const SizedBox(height: 16),
 
         // ── 2. Pódios e Rankings de Times ─────────────────────────
         _buildRankingCard(
+          tokens,
           title: 'Times Mais Vitoriosos',
           subtitle: 'Ordenados por vitórias e aproveitamento',
           icon: Icons.emoji_events,
-          iconColor: Colors.amber,
+          iconColor: tokens.warning,
           teams: mostVictorious.take(3).toList(),
-          metricBuilder: (t) => '${t.wins} vitórias (${t.winRate.toStringAsFixed(0)}%)',
+          metricBuilder: (t) =>
+              '${t.wins} vitórias (${t.winRate.toStringAsFixed(0)}%)',
         ),
         const SizedBox(height: 12),
 
         _buildRankingCard(
+          tokens,
           title: 'Ataques Demolidores',
           subtitle: 'Times mais goleadores (média de gols/jogo)',
           icon: Icons.local_fire_department,
-          iconColor: Colors.orangeAccent,
+          iconColor: tokens.isDark
+              ? const Color(0xFFFB923C)
+              : const Color(0xFFC2410C),
           teams: topScoring.take(3).toList(),
-          metricBuilder: (t) => '${t.goalsForAvg.toStringAsFixed(1)} gols/jogo (${t.goalsFor} total)',
+          metricBuilder: (t) =>
+              '${t.goalsForAvg.toStringAsFixed(1)} gols/jogo (${t.goalsFor} total)',
         ),
         const SizedBox(height: 12),
 
         _buildRankingCard(
+          tokens,
           title: 'Muralhas Defensivas',
           subtitle: 'Menos gols sofridos por partida e clean sheets',
           icon: Icons.shield,
-          iconColor: AppColors.highlightGreen,
+          iconColor: tokens.success,
           teams: solidDefense.take(3).toList(),
           metricBuilder: (t) =>
               '${t.goalsAgainstAvg.toStringAsFixed(1)} sofridos/jogo (${t.cleanSheets} clean sheets)',
@@ -200,23 +233,25 @@ class _TeamStatsViewState extends State<TeamStatsView> {
         const SizedBox(height: 12),
 
         _buildRankingCard(
+          tokens,
           title: 'Maior Saldo de Gols',
           subtitle: 'Maior diferencial positivo de gols',
           icon: Icons.trending_up,
-          iconColor: AppColors.accentBlue,
+          iconColor: tokens.accentText,
           teams: bestGoalDiff.take(3).toList(),
-          metricBuilder: (t) => '${t.goalDiff >= 0 ? '+' : ''}${t.goalDiff} saldo (${t.goalsFor} pró)',
+          metricBuilder: (t) =>
+              '${t.goalDiff >= 0 ? '+' : ''}${t.goalDiff} saldo (${t.goalsFor} pró)',
         ),
 
         const SizedBox(height: 24),
-        const Divider(color: Color(0xFF1E3A6E)),
+        Divider(color: tokens.border),
         const SizedBox(height: 12),
 
         // ── 3. Quadro de Rivalidades (Frente a Frente) ─────────────
-        _buildRivalriesSection(rivalries),
+        _buildRivalriesSection(tokens, rivalries),
 
         const SizedBox(height: 24),
-        const Divider(color: Color(0xFF1E3A6E)),
+        Divider(color: tokens.border),
         const SizedBox(height: 12),
 
         // ── 4. Validador Interativo com Campo Tático ──────────────
@@ -229,49 +264,8 @@ class _TeamStatsViewState extends State<TeamStatsView> {
     );
   }
 
-  Widget _buildSizeFilterChips() {
-    final options = [
-      {'label': 'Todos', 'val': null},
-      {'label': 'Duplas (2)', 'val': 2},
-      {'label': 'Trios (3)', 'val': 3},
-      {'label': 'Quartetos (4)', 'val': 4},
-      {'label': '5+ Jogadores', 'val': 5},
-    ];
-
-    return SizedBox(
-      height: 38,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: options.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final opt = options[index];
-          final isSelected = _filterTeamSize == opt['val'];
-
-          return ChoiceChip(
-            selected: isSelected,
-            selectedColor: AppColors.accentBlue,
-            backgroundColor: AppColors.headerBlue,
-            label: Text(
-              opt['label'] as String,
-              style: TextStyle(
-                color: isSelected ? Colors.white : Colors.white70,
-                fontSize: 12,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-              ),
-            ),
-            onSelected: (val) {
-              setState(() {
-                _filterTeamSize = opt['val'] as int?;
-              });
-            },
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildRankingCard({
+  Widget _buildRankingCard(
+    AppThemeTokens tokens, {
     required String title,
     required String subtitle,
     required IconData icon,
@@ -279,13 +273,8 @@ class _TeamStatsViewState extends State<TeamStatsView> {
     required List<TeamStats> teams,
     required String Function(TeamStats) metricBuilder,
   }) {
-    return Container(
+    return AppCard(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.headerBlue,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF1E3A6E)),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -299,15 +288,20 @@ class _TeamStatsViewState extends State<TeamStatsView> {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        fontFamily: tokens.bodyFontFamily,
+                        color: tokens.textPrimary,
                         fontSize: 14,
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     Text(
                       subtitle,
-                      style: const TextStyle(color: Colors.white54, fontSize: 11),
+                      style: TextStyle(
+                        fontFamily: tokens.bodyFontFamily,
+                        color: tokens.textMuted,
+                        fontSize: 11,
+                      ),
                     ),
                   ],
                 ),
@@ -316,26 +310,38 @@ class _TeamStatsViewState extends State<TeamStatsView> {
           ),
           const SizedBox(height: 12),
           if (teams.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(
                 'Nenhum time atingiu o critério mínimo (2 jogos juntos).',
-                style: TextStyle(color: Colors.white38, fontSize: 12),
+                style: TextStyle(
+                  fontFamily: tokens.bodyFontFamily,
+                  color: tokens.textMuted,
+                  fontSize: 12,
+                ),
               ),
             )
           else
             for (var i = 0; i < teams.length; i++) ...[
-              if (i > 0) const Divider(color: Colors.white10, height: 12),
-              _buildTeamRow(teams[i], rank: i + 1, metricText: metricBuilder(teams[i])),
+              if (i > 0) Divider(color: tokens.border, height: 12),
+              _buildTeamRow(tokens, teams[i],
+                  rank: i + 1, metricText: metricBuilder(teams[i])),
             ],
         ],
       ),
     );
   }
 
-  Widget _buildTeamRow(TeamStats team, {required int rank, required String metricText}) {
-    final colors = [Colors.amber, Colors.grey[300]!, const Color(0xFFCD7F32)];
-    final badgeColor = rank <= 3 ? colors[rank - 1] : Colors.white54;
+  Widget _buildTeamRow(
+    AppThemeTokens tokens,
+    TeamStats team, {
+    required int rank,
+    required String metricText,
+  }) {
+    final badgeColors = tokens.isDark
+        ? const [Color(0xFFFBBF24), Color(0xFFCBD5E1), Color(0xFFCD7F32)]
+        : const [Color(0xFFA16207), Color(0xFF475569), Color(0xFF9A3412)];
+    final badgeColor = rank <= 3 ? badgeColors[rank - 1] : tokens.textMuted;
 
     return Row(
       children: [
@@ -344,7 +350,7 @@ class _TeamStatsViewState extends State<TeamStatsView> {
           height: 22,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: badgeColor.withValues(alpha: 0.2),
+            color: badgeColor.withValues(alpha: 0.16),
             shape: BoxShape.circle,
             border: Border.all(color: badgeColor, width: 1),
           ),
@@ -353,7 +359,7 @@ class _TeamStatsViewState extends State<TeamStatsView> {
             style: TextStyle(
               color: badgeColor,
               fontSize: 11,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ),
@@ -364,76 +370,93 @@ class _TeamStatsViewState extends State<TeamStatsView> {
             children: [
               Text(
                 _formatTeamNames(team.playerIds),
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  fontFamily: tokens.bodyFontFamily,
+                  color: tokens.textPrimary,
                   fontSize: 13,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w700,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
               Text(
                 metricText,
-                style: const TextStyle(color: AppColors.accentBlue, fontSize: 11),
+                style: TextStyle(
+                  fontFamily: tokens.bodyFontFamily,
+                  color: tokens.accentText,
+                  fontSize: 11,
+                ),
               ),
             ],
           ),
         ),
         Text(
           '${team.matches} j',
-          style: const TextStyle(color: Colors.white38, fontSize: 11),
+          style: TextStyle(
+            fontFamily: tokens.bodyFontFamily,
+            color: tokens.textMuted,
+            fontSize: 11,
+          ),
         ),
       ],
     );
   }
 
-  Widget _buildRivalriesSection(List<RivalryStat> rivalries) {
+  Widget _buildRivalriesSection(
+    AppThemeTokens tokens,
+    List<RivalryStat> rivalries,
+  ) {
     final top3 = rivalries.take(3).toList();
 
-    return Container(
+    return AppCard(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.headerBlue,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF1E3A6E)),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Row(
-                children: [
-                  Icon(Icons.sports_kabaddi, color: Colors.amber, size: 22),
-                  SizedBox(width: 8),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Top Rivalidades',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
+              Expanded(
+                child: Row(
+                  children: [
+                    Icon(Icons.sports_kabaddi, color: tokens.warning, size: 22),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Top Rivalidades',
+                            style: TextStyle(
+                              fontFamily: tokens.bodyFontFamily,
+                              color: tokens.textPrimary,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            'Confrontos diretos: vitórias e gols contra o rival',
+                            style: TextStyle(
+                              fontFamily: tokens.bodyFontFamily,
+                              color: tokens.textMuted,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
                       ),
-                      Text(
-                        'Confrontos diretos: vitórias e gols contra o rival',
-                        style: TextStyle(color: Colors.white54, fontSize: 11),
-                      ),
-                    ],
-                  ),
-                ],
+                    ),
+                  ],
+                ),
               ),
               if (rivalries.length > 3)
                 TextButton(
                   onPressed: () => _showAllRivalriesModal(rivalries),
-                  child: const Text(
+                  child: Text(
                     'Ver Mais',
                     style: TextStyle(
-                      color: AppColors.accentBlue,
-                      fontWeight: FontWeight.bold,
+                      fontFamily: tokens.bodyFontFamily,
+                      color: tokens.accentText,
+                      fontWeight: FontWeight.w700,
                       fontSize: 12,
                     ),
                   ),
@@ -442,24 +465,29 @@ class _TeamStatsViewState extends State<TeamStatsView> {
           ),
           const SizedBox(height: 12),
           if (top3.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(
                 'Nenhum confronto direto registrado com o filtro atual.',
-                style: TextStyle(color: Colors.white38, fontSize: 12),
+                style: TextStyle(
+                  fontFamily: tokens.bodyFontFamily,
+                  color: tokens.textMuted,
+                  fontSize: 12,
+                ),
               ),
             )
           else
             for (var i = 0; i < top3.length; i++) ...[
-              if (i > 0) const Divider(color: Colors.white10, height: 14),
-              _buildRivalryTile(top3[i], rank: i + 1),
+              if (i > 0) Divider(color: tokens.border, height: 14),
+              _buildRivalryTile(tokens, top3[i], rank: i + 1),
             ],
         ],
       ),
     );
   }
 
-  Widget _buildAvatarCircle({
+  Widget _buildAvatarCircle(
+    AppThemeTokens tokens, {
     required String? iconPath,
     required String name,
     required double size,
@@ -470,8 +498,8 @@ class _TeamStatsViewState extends State<TeamStatsView> {
           child: Text(
             initial,
             style: TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
+              color: tokens.accentText,
+              fontWeight: FontWeight.w700,
               fontSize: size * 0.45,
             ),
           ),
@@ -500,15 +528,19 @@ class _TeamStatsViewState extends State<TeamStatsView> {
     return Container(
       width: size,
       height: size,
-      decoration: const BoxDecoration(
-        color: AppColors.headerBlue,
+      decoration: BoxDecoration(
+        color: tokens.accentSoft,
         shape: BoxShape.circle,
       ),
       child: ClipOval(child: imageContent),
     );
   }
 
-  Widget _buildRivalryTile(RivalryStat r, {required int rank}) {
+  Widget _buildRivalryTile(
+    AppThemeTokens tokens,
+    RivalryStat r, {
+    required int rank,
+  }) {
     final name1 = _playerName(r.player1Id);
     final name2 = _playerName(r.player2Id);
 
@@ -539,6 +571,7 @@ class _TeamStatsViewState extends State<TeamStatsView> {
             child: Row(
               children: [
                 _buildAvatarCircle(
+                  tokens,
                   iconPath: icon1,
                   name: name1,
                   size: 28,
@@ -551,8 +584,11 @@ class _TeamStatsViewState extends State<TeamStatsView> {
                       Text(
                         name1,
                         style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: r.p1Wins > r.p2Wins ? FontWeight.bold : FontWeight.normal,
+                          fontFamily: tokens.bodyFontFamily,
+                          color: tokens.textPrimary,
+                          fontWeight: r.p1Wins > r.p2Wins
+                              ? FontWeight.w700
+                              : FontWeight.normal,
                           fontSize: 12,
                         ),
                         maxLines: 1,
@@ -561,17 +597,23 @@ class _TeamStatsViewState extends State<TeamStatsView> {
                       Text(
                         '${r.p1Wins} ${r.p1Wins == 1 ? 'vitória' : 'vitórias'} no duelo',
                         style: TextStyle(
-                          color: r.p1Wins > r.p2Wins ? AppColors.highlightGreen : Colors.white70,
+                          fontFamily: tokens.bodyFontFamily,
+                          color: r.p1Wins > r.p2Wins
+                              ? tokens.success
+                              : tokens.textMuted,
                           fontSize: 10,
-                          fontWeight: r.p1Wins > r.p2Wins ? FontWeight.bold : FontWeight.normal,
+                          fontWeight: r.p1Wins > r.p2Wins
+                              ? FontWeight.w700
+                              : FontWeight.normal,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                       Text(
                         '⚽ ${r.p1Goals} ${r.p1Goals == 1 ? 'gol' : 'gols'} contra este rival',
-                        style: const TextStyle(
-                          color: Colors.white38,
+                        style: TextStyle(
+                          fontFamily: tokens.bodyFontFamily,
+                          color: tokens.textMuted,
                           fontSize: 9,
                         ),
                         maxLines: 1,
@@ -591,17 +633,21 @@ class _TeamStatsViewState extends State<TeamStatsView> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: AppColors.deepBlue,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFF1E3A6E)),
+                    color: tokens.surfaceAlt,
+                    borderRadius: BorderRadius.circular(tokens.chipRadius),
+                    border: Border.all(
+                      color: tokens.border,
+                      width: tokens.borderWidth,
+                    ),
                   ),
                   child: Text(
                     '${r.p1Wins} x ${r.p2Wins}',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
+                    style: tokens.numberStyle(
+                      color: tokens.textPrimary,
+                      fontWeight: FontWeight.w700,
                       fontSize: 12,
                     ),
                   ),
@@ -611,9 +657,10 @@ class _TeamStatsViewState extends State<TeamStatsView> {
                   r.draws > 0
                       ? '${r.matchesAgainst} jogos (${r.draws}E)'
                       : '${r.matchesAgainst} jogos',
-                  style: const TextStyle(
-                    color: Colors.white38,
-                    fontSize: 8,
+                  style: TextStyle(
+                    fontFamily: tokens.bodyFontFamily,
+                    color: tokens.textMuted,
+                    fontSize: 9,
                   ),
                 ),
               ],
@@ -632,8 +679,11 @@ class _TeamStatsViewState extends State<TeamStatsView> {
                       Text(
                         name2,
                         style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: r.p2Wins > r.p1Wins ? FontWeight.bold : FontWeight.normal,
+                          fontFamily: tokens.bodyFontFamily,
+                          color: tokens.textPrimary,
+                          fontWeight: r.p2Wins > r.p1Wins
+                              ? FontWeight.w700
+                              : FontWeight.normal,
                           fontSize: 12,
                         ),
                         maxLines: 1,
@@ -642,17 +692,23 @@ class _TeamStatsViewState extends State<TeamStatsView> {
                       Text(
                         '${r.p2Wins} ${r.p2Wins == 1 ? 'vitória' : 'vitórias'} no duelo',
                         style: TextStyle(
-                          color: r.p2Wins > r.p1Wins ? AppColors.highlightGreen : Colors.white70,
+                          fontFamily: tokens.bodyFontFamily,
+                          color: r.p2Wins > r.p1Wins
+                              ? tokens.success
+                              : tokens.textMuted,
                           fontSize: 10,
-                          fontWeight: r.p2Wins > r.p1Wins ? FontWeight.bold : FontWeight.normal,
+                          fontWeight: r.p2Wins > r.p1Wins
+                              ? FontWeight.w700
+                              : FontWeight.normal,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                       Text(
                         '⚽ ${r.p2Goals} ${r.p2Goals == 1 ? 'gol' : 'gols'} contra este rival',
-                        style: const TextStyle(
-                          color: Colors.white38,
+                        style: TextStyle(
+                          fontFamily: tokens.bodyFontFamily,
+                          color: tokens.textMuted,
                           fontSize: 9,
                         ),
                         maxLines: 1,
@@ -663,6 +719,7 @@ class _TeamStatsViewState extends State<TeamStatsView> {
                 ),
                 const SizedBox(width: 8),
                 _buildAvatarCircle(
+                  tokens,
                   iconPath: icon2,
                   name: name2,
                   size: 28,

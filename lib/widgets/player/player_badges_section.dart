@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../constants/app_colors.dart';
+import '../../theme/app_theme_tokens.dart';
+import '../shared/app_card.dart';
 
 /// Seção "Sala de Troféus" com prêmios manuais e conquistas automáticas.
 class PlayerBadgesSection extends StatelessWidget {
@@ -21,31 +22,29 @@ class PlayerBadgesSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     final List<Map<String, dynamic>> previewAuto = autoBadges.take(3).toList();
     final bool hasMoreBadges = autoBadges.length > 3;
 
-    return Container(
+    return AppCard(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.headerBlue,
-        borderRadius: BorderRadius.circular(18),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Row(
+              Row(
                 children: [
-                  Icon(Icons.emoji_events, color: Colors.amber),
-                  SizedBox(width: 8),
+                  Icon(Icons.emoji_events, color: tokens.warning),
+                  const SizedBox(width: 8),
                   Text(
                     'Sala de Troféus',
                     style: TextStyle(
-                      color: Colors.white,
+                      fontFamily: tokens.bodyFontFamily,
+                      color: tokens.textPrimary,
                       fontSize: 18,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ],
@@ -55,19 +54,19 @@ class PlayerBadgesSection extends StatelessWidget {
                   if (hasMoreBadges)
                     TextButton(
                       onPressed: () => _showAllBadgesModal(context, autoBadges),
-                      child: const Text(
+                      child: Text(
                         'Ver Todas',
                         style: TextStyle(
-                          color: AppColors.accentBlue,
+                          color: tokens.accentText,
                           fontSize: 12,
                         ),
                       ),
                     ),
                   if (canAdminister)
                     IconButton(
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.add_circle_outline,
-                        color: AppColors.accentBlue,
+                        color: tokens.accentText,
                       ),
                       tooltip: 'Dar Prêmio Manual',
                       onPressed: onAddManualBadge,
@@ -78,21 +77,21 @@ class PlayerBadgesSection extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           if (previewAuto.isEmpty && manualBadges.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 20),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 20),
               child: Center(
                 child: Text(
                   'Nenhuma conquista ainda. Continue jogando!',
-                  style: TextStyle(color: Colors.white38),
+                  style: TextStyle(color: tokens.textMuted),
                 ),
               ),
             )
           else ...[
             if (manualBadges.isNotEmpty) ...[
-              const Text(
+              Text(
                 'Prêmios Especiais',
                 style: TextStyle(
-                  color: Colors.amberAccent,
+                  color: tokens.warning,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -124,10 +123,10 @@ class PlayerBadgesSection extends StatelessWidget {
               const SizedBox(height: 12),
             ],
             if (previewAuto.isNotEmpty) ...[
-              const Text(
+              Text(
                 'Conquistas Automáticas',
                 style: TextStyle(
-                  color: Colors.white54,
+                  color: tokens.textMuted,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -161,44 +160,50 @@ class PlayerBadgesSection extends StatelessWidget {
     BuildContext context,
     List<Map<String, dynamic>> allBadges,
   ) {
+    final tokens = context.appTokens;
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppColors.deepBlue,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      backgroundColor: tokens.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius:
+            BorderRadius.vertical(top: Radius.circular(tokens.cardRadius)),
       ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Todas as Conquistas',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Expanded(
-              child: GridView.builder(
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 3,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                  childAspectRatio: 0.8,
-                ),
-                itemCount: allBadges.length,
-                itemBuilder: (context, index) => PlayerBadgeCard(
-                  badge: allBadges[index],
-                  isManual: false,
+      builder: (ctx) {
+        final t = ctx.appTokens;
+        return Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Todas as Conquistas',
+                style: TextStyle(
+                  fontFamily: t.bodyFontFamily,
+                  color: t.textPrimary,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-            ),
-          ],
-        ),
-      ),
+              const SizedBox(height: 16),
+              Expanded(
+                child: GridView.builder(
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 3,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    childAspectRatio: 0.8,
+                  ),
+                  itemCount: allBadges.length,
+                  itemBuilder: (context, index) => PlayerBadgeCard(
+                    badge: allBadges[index],
+                    isManual: false,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -218,16 +223,17 @@ class PlayerBadgeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     final Color badgeColor = isManual
-        ? Colors.amber
-        : (badge['color'] as Color? ?? Colors.blueAccent);
+        ? tokens.warning
+        : (badge['color'] as Color? ?? tokens.accentText);
     return GestureDetector(
       onLongPress: onLongPress,
       child: Container(
         decoration: BoxDecoration(
-          color: badgeColor.withOpacity(0.1),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: badgeColor.withOpacity(0.3)),
+          color: badgeColor.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(tokens.controlRadius),
+          border: Border.all(color: badgeColor.withValues(alpha: 0.35)),
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -239,9 +245,9 @@ class PlayerBadgeCard extends StatelessWidget {
                 width: 35,
                 child: Image.asset(
                   badge['icon'],
-                  errorBuilder: (_, __, ___) => Icon(
+                  errorBuilder: (_, _, _) => Icon(
                     isManual ? Icons.star : Icons.emoji_events,
-                    color: isManual ? Colors.amber : badgeColor,
+                    color: badgeColor,
                   ),
                 ),
               ),
@@ -260,7 +266,7 @@ class PlayerBadgeCard extends StatelessWidget {
               if (!isManual)
                 Text(
                   badge['desc'],
-                  style: const TextStyle(color: Colors.white54, fontSize: 10),
+                  style: TextStyle(color: tokens.textMuted, fontSize: 10),
                 ),
             ],
           ),

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../constants/app_colors.dart';
 import '../../screens/player_comparison_screen.dart';
+import '../../theme/app_theme_tokens.dart';
 
 /// Modal para selecionar outro jogador do grupo e iniciar a comparação (X1).
 void showPlayerCompareModal({
@@ -10,6 +10,7 @@ void showPlayerCompareModal({
   required String playerId,
   required List<Map<String, dynamic>> allPlayers,
 }) {
+  final tokens = context.appTokens;
   // Filter out the current player
   final List<Map<String, dynamic>> rivals = allPlayers
       .where((p) => (p['id'] ?? '').toString() != playerId)
@@ -19,13 +20,15 @@ void showPlayerCompareModal({
 
   showModalBottomSheet(
     context: context,
-    backgroundColor: AppColors.deepBlue,
+    backgroundColor: tokens.surface,
     isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    shape: RoundedRectangleBorder(
+      borderRadius:
+          BorderRadius.vertical(top: Radius.circular(tokens.cardRadius)),
     ),
     builder: (ctx) => StatefulBuilder(
       builder: (context, setModalState) {
+        final t = context.appTokens;
         final filteredRivals = rivals.where((r) {
           final name = (r['name'] ?? '').toString().toLowerCase();
           return name.contains(searchQuery.toLowerCase());
@@ -38,18 +41,23 @@ void showPlayerCompareModal({
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Comparar com...',
                   style: TextStyle(
-                    color: Colors.white,
+                    fontFamily: t.bodyFontFamily,
+                    color: t.textPrimary,
                     fontSize: 18,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Selecione um jogador do grupo para iniciar o X1.',
-                  style: TextStyle(color: Colors.white54, fontSize: 14),
+                  style: TextStyle(
+                    fontFamily: t.bodyFontFamily,
+                    color: t.textMuted,
+                    fontSize: 14,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 TextField(
@@ -58,19 +66,29 @@ void showPlayerCompareModal({
                       searchQuery = val;
                     });
                   },
-                  style: const TextStyle(color: Colors.white),
+                  style: TextStyle(color: t.textPrimary),
                   decoration: InputDecoration(
                     hintText: 'Pesquisar nome...',
-                    hintStyle: const TextStyle(color: Colors.white38),
-                    prefixIcon: const Icon(
+                    hintStyle: TextStyle(color: t.textMuted),
+                    prefixIcon: Icon(
                       Icons.search,
-                      color: Colors.white54,
+                      color: t.textMuted,
                     ),
                     filled: true,
-                    fillColor: AppColors.headerBlue,
+                    fillColor: t.surfaceAlt,
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
+                      borderRadius: BorderRadius.circular(t.controlRadius),
+                      borderSide: BorderSide(
+                        color: t.border,
+                        width: t.borderWidth,
+                      ),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(t.controlRadius),
+                      borderSide: BorderSide(
+                        color: t.border,
+                        width: t.borderWidth,
+                      ),
                     ),
                   ),
                 ),
@@ -90,7 +108,7 @@ void showPlayerCompareModal({
 
                       return ListTile(
                         leading: CircleAvatar(
-                          backgroundColor: AppColors.headerBlue,
+                          backgroundColor: t.accentSoft,
                           radius: 18,
                           child: rivalIcon != null
                               ? ClipOval(
@@ -104,8 +122,8 @@ void showPlayerCompareModal({
                                 )
                               : Text(
                                   initial,
-                                  style: const TextStyle(
-                                    color: Colors.white,
+                                  style: TextStyle(
+                                    color: t.accentText,
                                     fontWeight: FontWeight.bold,
                                     fontSize: 14,
                                   ),
@@ -113,11 +131,11 @@ void showPlayerCompareModal({
                         ),
                         title: Text(
                           rivalName,
-                          style: const TextStyle(color: Colors.white),
+                          style: TextStyle(color: t.textPrimary),
                         ),
-                        trailing: const Icon(
+                        trailing: Icon(
                           Icons.chevron_right,
-                          color: Colors.white38,
+                          color: t.textMuted,
                         ),
                         onTap: () {
                           Navigator.pop(ctx);

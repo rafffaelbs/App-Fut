@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../constants/app_colors.dart';
+import '../../theme/app_theme_tokens.dart';
 
 /// Diálogo para editar o nome do jogador.
 Future<void> showPlayerEditNameDialog({
@@ -12,44 +12,51 @@ Future<void> showPlayerEditNameDialog({
   final controller = TextEditingController(text: currentName);
   await showDialog(
     context: context,
-    builder: (ctx) => AlertDialog(
-      backgroundColor: AppColors.headerBlue,
-      title: const Text(
-        'Editar jogador',
-        style: TextStyle(color: AppColors.textWhite),
-      ),
-      content: TextField(
-        controller: controller,
-        style: const TextStyle(color: Colors.white),
-        decoration: const InputDecoration(
-          labelText: 'Nome',
-          labelStyle: TextStyle(color: Colors.white54),
+    builder: (ctx) {
+      final tokens = ctx.appTokens;
+      return AlertDialog(
+        backgroundColor: tokens.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(tokens.cardRadius),
+          side: BorderSide(color: tokens.border, width: tokens.borderWidth),
         ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx),
-          child: const Text(
-            'Cancelar',
-            style: TextStyle(color: Colors.white54),
+        title: Text(
+          'Editar jogador',
+          style: TextStyle(color: tokens.textPrimary),
+        ),
+        content: TextField(
+          controller: controller,
+          style: TextStyle(color: tokens.textPrimary),
+          decoration: InputDecoration(
+            labelText: 'Nome',
+            labelStyle: TextStyle(color: tokens.textMuted),
           ),
         ),
-        TextButton(
-          onPressed: () async {
-            final newName = controller.text.trim();
-            if (newName.isEmpty) return;
-            await onSave(newName);
-            if (isOwnerMounted() && ctx.mounted) Navigator.pop(ctx);
-          },
-          child: const Text(
-            'Salvar',
-            style: TextStyle(
-              color: AppColors.accentBlue,
-              fontWeight: FontWeight.bold,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(
+              'Cancelar',
+              style: TextStyle(color: tokens.textMuted),
             ),
           ),
-        ),
-      ],
-    ),
+          TextButton(
+            onPressed: () async {
+              final newName = controller.text.trim();
+              if (newName.isEmpty) return;
+              await onSave(newName);
+              if (isOwnerMounted() && ctx.mounted) Navigator.pop(ctx);
+            },
+            child: Text(
+              'Salvar',
+              style: TextStyle(
+                color: tokens.accentText,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      );
+    },
   );
 }

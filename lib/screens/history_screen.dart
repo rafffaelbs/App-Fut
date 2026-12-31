@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:app_do_fut/constants/app_colors.dart';
 import 'package:app_do_fut/screens/edit_match_screen.dart';
+import 'package:app_do_fut/theme/app_theme_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:app_do_fut/app/app_services.dart';
 import '../services/admin_action_gate.dart';
@@ -10,6 +10,9 @@ import '../models/player_model.dart';
 import '../utils/history_match_view.dart';
 import '../utils/share_helper.dart';
 import '../widgets/history/history_widgets.dart';
+import '../widgets/shared/app_confirm_dialog.dart';
+import '../widgets/shared/app_page_header.dart';
+import '../widgets/shared/app_state_views.dart';
 
 class HistoryScreen extends StatefulWidget {
   final String tournamentId;
@@ -321,104 +324,113 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     return Scaffold(
-      backgroundColor: AppColors.deepBlue,
-      appBar: AppBar(
-        backgroundColor: AppColors.headerBlue,
-        iconTheme: const IconThemeData(color: AppColors.textWhite),
-        title: const Text("Histórico", style: TextStyle(color: AppColors.textWhite)),
-        actions: [
-          if (_views.length > 1)
-            IconButton(
-              icon: Icon(
-                _newestFirst ? Icons.arrow_downward : Icons.arrow_upward,
-                color: AppColors.textWhite,
-              ),
-              tooltip: _newestFirst
-                  ? 'Mais recentes primeiro'
-                  : 'Primeiro jogo primeiro',
-              onPressed: () => setState(() => _newestFirst = !_newestFirst),
-            ),
-          if (!kIsWeb)
-            IconButton(
-              icon: const Icon(Icons.download, color: Colors.greenAccent),
-              onPressed: _exportHistory,
-              tooltip: "Exportar",
-            ),
-          if (_canAdminister)
-            IconButton(
-              icon: const Icon(Icons.delete_forever, color: Colors.redAccent),
-              onPressed: () async {
-                final confirmed = await confirmAdminAction(context, motivo: 'limpar todo o histórico');
-                if (!confirmed || !context.mounted) return;
-                showDialog(
-                  context: context,
-                  builder: (c) => AlertDialog(
-                    backgroundColor: AppColors.headerBlue,
-                    title: const Text("Limpar Tudo?", style: TextStyle(color: AppColors.textWhite)),
-                    actions: [
-                      TextButton(onPressed: () => Navigator.pop(c), child: const Text("Cancelar", style: TextStyle(color: Colors.white54))),
-                      TextButton(onPressed: () { Navigator.pop(c); _clearHistory(); }, child: const Text("Limpar", style: TextStyle(color: Colors.red))),
-                    ],
-                  ),
-                );
-              },
-            ),
-        ],
-      ),
-      body: isLoading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.accentBlue))
-          : errorMessage != null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.cloud_off, color: Colors.white38, size: 40),
-                    const SizedBox(height: 12),
-                    Text(errorMessage!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white38)),
-                    const SizedBox(height: 16),
-                    TextButton(
-                      onPressed: _loadHistory,
-                      child: const Text("Tentar novamente", style: TextStyle(color: AppColors.accentBlue)),
+      backgroundColor: tokens.bg,
+      body: Container(
+        decoration: tokens.bgGradient != null
+            ? BoxDecoration(gradient: tokens.bgGradient)
+            : null,
+        child: SafeArea(
+          child: Column(
+            children: [
+              AppPageHeader(
+                title: 'Histórico',
+                leading: Navigator.of(context).canPop()
+                    ? IconButton(
+                        icon: Icon(Icons.arrow_back, color: tokens.headerText),
+                        onPressed: () => Navigator.of(context).pop(),
+                      )
+                    : null,
+                actions: [
+                  if (_views.length > 1)
+                    IconButton(
+                      icon: Icon(
+                        _newestFirst
+                            ? Icons.arrow_downward
+                            : Icons.arrow_upward,
+                        color: tokens.headerText,
+                      ),
+                      tooltip: _newestFirst
+                          ? 'Mais recentes primeiro'
+                          : 'Primeiro jogo primeiro',
+                      onPressed: () =>
+                          setState(() => _newestFirst = !_newestFirst),
                     ),
-                  ],
-                ),
+                  if (!kIsWeb)
+                    IconButton(
+                      icon: Icon(Icons.download, color: tokens.headerText),
+                      onPressed: _exportHistory,
+                      tooltip: "Exportar",
+                    ),
+                  if (_canAdminister)
+                    IconButton(
+                      icon: Icon(Icons.delete_forever, color: tokens.headerText),
+                      onPressed: () async {
+                        final confirmed = await confirmAdminAction(
+                          context,
+                          motivo: 'limpar todo o histórico',
+                        );
+                        if (!confirmed || !context.mounted) return;
+                        final ok = await showAppConfirmDialog(
+                          context,
+                          title: 'Limpar Tudo?',
+                          message:
+                              'Todas as partidas registradas serão apagadas permanentemente.',
+                          confirmLabel: 'Limpar',
+                          cancelLabel: 'Cancelar',
+                          destructive: true,
+                        );
+                        if (ok && mounted) _clearHistory();
+                      },
+                    ),
+                ],
               ),
-            )
-          : Column(
-              children: [
-                if (_showingCachedData) _buildOfflineNotice(),
-                Expanded(
-                  child: history.isEmpty
-                      ? const Center(
-                          child: Text(
-                            "Sem partidas.",
-                            style: TextStyle(color: Colors.white38),
+              Expanded(
+                child: isLoading
+                    ? const AppLoadingState()
+                    : errorMessage != null
+                        ? AppErrorState(
+                            message: errorMessage!,
+                            onRetry: _loadHistory,
+                            retryLabel: 'Tentar novamente',
+                          )
+                        : Column(
+                            children: [
+                              if (_showingCachedData) _buildOfflineNotice(),
+                              Expanded(
+                                child: history.isEmpty
+                                    ? const AppEmptyState(
+                                        icon: Icons.sports_soccer_outlined,
+                                        title: 'Sem partidas.',
+                                      )
+                                    : _buildList(),
+                              ),
+                            ],
                           ),
-                        )
-                      : _buildList(),
-                ),
-              ],
-            ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
   Widget _buildOfflineNotice() {
+    final tokens = context.appTokens;
     return Container(
       width: double.infinity,
-      color: AppColors.headerBlue.withValues(alpha: 0.7),
+      color: tokens.surfaceAlt,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: const Row(
+      child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.cloud_off, color: Colors.white54, size: 14),
-          SizedBox(width: 6),
+          Icon(Icons.cloud_off, color: tokens.textMuted, size: 14),
+          const SizedBox(width: 6),
           Flexible(
             child: Text(
               'Sem conexão. Mostrando dados salvos.',
-              style: TextStyle(color: Colors.white60, fontSize: 12),
+              style: TextStyle(color: tokens.textMuted, fontSize: 12),
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -428,11 +440,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   Widget _buildList() {
+    final tokens = context.appTokens;
     final views = _newestFirst ? _views.reversed.toList() : _views;
     final summary = HistoryViewBuilder.summarize(_views);
     return RefreshIndicator(
       onRefresh: _loadHistory,
-      color: AppColors.accentBlue,
+      color: tokens.accent,
       child: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
@@ -462,13 +475,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   void _showDebugInfo(Map<String, dynamic> match) {
     if (!_canAdminister) return;
+    final tokens = context.appTokens;
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF0D1B2A),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      backgroundColor: tokens.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius:
+            BorderRadius.vertical(top: Radius.circular(tokens.cardRadius)),
       ),
       builder: (ctx) {
+        final t = ctx.appTokens;
         final rows = <_DebugRow>[
           _DebugRow('match_id', match['id']?.toString() ?? '—'),
           _DebugRow('session_id', match['session_id']?.toString() ?? '—'),
@@ -486,36 +502,44 @@ class _HistoryScreenState extends State<HistoryScreen> {
             children: [
               Center(
                 child: Container(
-                  width: 40, height: 4,
+                  width: 40,
+                  height: 4,
                   decoration: BoxDecoration(
-                    color: Colors.white24,
+                    color: t.border,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
               ),
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 'Debug Info',
-                style: TextStyle(color: Colors.white38, fontSize: 11, letterSpacing: 1.2),
+                style: TextStyle(
+                    color: t.textMuted, fontSize: 11, letterSpacing: 1.2),
               ),
               const SizedBox(height: 10),
               ...rows.map((r) => Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      width: 90,
-                      child: Text(r.label,
-                        style: const TextStyle(color: Colors.white38, fontSize: 11, fontFamily: 'monospace')),
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 90,
+                          child: Text(r.label,
+                              style: TextStyle(
+                                  color: t.textMuted,
+                                  fontSize: 11,
+                                  fontFamily: 'monospace')),
+                        ),
+                        Expanded(
+                          child: SelectableText(r.value,
+                              style: TextStyle(
+                                  color: t.textPrimary,
+                                  fontSize: 11,
+                                  fontFamily: 'monospace')),
+                        ),
+                      ],
                     ),
-                    Expanded(
-                      child: SelectableText(r.value,
-                        style: const TextStyle(color: Colors.white70, fontSize: 11, fontFamily: 'monospace')),
-                    ),
-                  ],
-                ),
-              )),
+                  )),
             ],
           ),
         );
