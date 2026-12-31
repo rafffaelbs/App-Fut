@@ -90,7 +90,7 @@ class _MatchScoreboardState extends State<MatchScoreboard> {
           Expanded(
             child: _team(
               tokens: tokens,
-              name: leftStyle.fullLabel,
+              name: leftStyle.shortLabel,
               style: leftStyle,
               rating: widget.redTeamRating,
               isRed: true,
@@ -102,7 +102,7 @@ class _MatchScoreboardState extends State<MatchScoreboard> {
           Expanded(
             child: _team(
               tokens: tokens,
-              name: rightStyle.fullLabel,
+              name: rightStyle.shortLabel,
               style: rightStyle,
               rating: widget.whiteTeamRating,
               isRed: false,

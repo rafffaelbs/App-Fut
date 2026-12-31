@@ -1269,7 +1269,7 @@ class _MatchScreenState extends State<MatchScreen>
         backgroundColor: tokens.headerBg,
         iconTheme: IconThemeData(color: tokens.headerText),
         title: Text(
-          widget.tournamentName,
+          tokens.formatTitle(widget.tournamentName),
           style: tokens.displayStyle(
             fontSize: 20,
             color: tokens.headerText,
