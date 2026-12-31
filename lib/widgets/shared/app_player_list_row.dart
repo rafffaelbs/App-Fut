@@ -98,9 +98,7 @@ class AppPlayerListRow extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
                 color: pillColor ?? tokens.accent,
-                borderRadius: BorderRadius.circular(
-                  tokens.style == AppStyle.varzea ? 0 : 6,
-                ),
+                borderRadius: BorderRadius.circular(tokens.ratingPillRadius),
               ),
               alignment: Alignment.center,
               child: Text(

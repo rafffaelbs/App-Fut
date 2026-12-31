@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme_tokens.dart';
+import 'app_scroll_edge_fade.dart';
 
 /// Opção de filtro de período para [AppPeriodFilter].
 class AppPeriodOption<T> {
@@ -16,6 +17,7 @@ class AppPeriodFilter<T> extends StatelessWidget {
   final T selected;
   final ValueChanged<T> onChanged;
   final EdgeInsetsGeometry? padding;
+  final bool showEdgeFade;
 
   const AppPeriodFilter({
     super.key,
@@ -23,6 +25,7 @@ class AppPeriodFilter<T> extends StatelessWidget {
     required this.selected,
     required this.onChanged,
     this.padding,
+    this.showEdgeFade = true,
   });
 
   @override
@@ -30,21 +33,24 @@ class AppPeriodFilter<T> extends StatelessWidget {
     final tokens = context.appTokens;
     final radius = BorderRadius.circular(tokens.chipRadius);
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: padding,
-      child: Row(
-        children: [
-          for (var i = 0; i < options.length; i++) ...[
-            if (i > 0) const SizedBox(width: 6),
-            _PeriodChip(
-              label: options[i].label,
-              isSelected: options[i].value == selected,
-              radius: radius,
-              onTap: () => onChanged(options[i].value),
-            ),
+    return AppScrollEdgeFade(
+      enabled: showEdgeFade,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: padding,
+        child: Row(
+          children: [
+            for (var i = 0; i < options.length; i++) ...[
+              if (i > 0) const SizedBox(width: 6),
+              _PeriodChip(
+                label: options[i].label,
+                isSelected: options[i].value == selected,
+                radius: radius,
+                onTap: () => onChanged(options[i].value),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

@@ -190,25 +190,46 @@ class RankName extends StatelessWidget {
 class RatingPill extends StatelessWidget {
   final double rating;
   final double fontSize;
+  final double minWidth;
+  final EdgeInsetsGeometry padding;
 
-  const RatingPill({super.key, required this.rating, this.fontSize = 14});
+  const RatingPill({
+    super.key,
+    required this.rating,
+    this.fontSize = 14,
+    this.minWidth = 40,
+    this.padding = const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+  });
+
+  /// Variante compacta centralizada para pódios (COM-04: `minWidth: 54`).
+  const RatingPill.podium({
+    super.key,
+    required this.rating,
+    this.fontSize = 13,
+    this.minWidth = 54,
+    this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+  });
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.appTokens;
-    return Container(
-      constraints: const BoxConstraints(minWidth: 40),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      alignment: Alignment.center,
+    return DecoratedBox(
       decoration: BoxDecoration(
         color: AppThemeTokens.ratingPillColor(rating),
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(tokens.ratingPillRadius),
       ),
-      child: Text(
-        rating.toStringAsFixed(1),
-        style: tokens.numberStyle(
-          fontSize: fontSize,
-          color: Colors.white,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minWidth: minWidth),
+        child: Padding(
+          padding: padding,
+          child: Text(
+            rating.toStringAsFixed(1),
+            textAlign: TextAlign.center,
+            style: tokens.numberStyle(
+              fontSize: fontSize,
+              color: Colors.white,
+            ),
+          ),
         ),
       ),
     );
