@@ -250,6 +250,19 @@ class SupabaseMatchesRepository implements MatchesRepository {
   ///   biggest contributor to how long the Estatísticas screen took to load.
   /// - Results are cached locally so a slow/flaky connection doesn't mean a
   ///   blank screen -- same pattern as PlayersRepository.getPlayersByGroup.
+  @override
+  Future<List<MatchModel>?> getCachedMatchesByGroup(String groupId) async {
+    final cacheKey = 'matches:group:$groupId';
+    final cached = await _cache.read(cacheKey);
+    if (cached != null) {
+      final fromCache = cached.asMapList().map(MatchModel.fromMap).toList();
+      return _withPendingForGroup(groupId, fromCache);
+    }
+    final pending = await _pendingMatches(groupId: groupId);
+    if (pending.isNotEmpty) return pending.reversed.toList();
+    return null;
+  }
+
   Future<List<MatchModel>> getMatchesByGroup(String groupId) async {
     final cacheKey = 'matches:group:$groupId';
     if (OfflineCooldown.isOffline) {

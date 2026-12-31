@@ -23,6 +23,7 @@ class _SessionsScreenState extends State<SessionsScreen> {
   List<SessionModel> sessions = [];
   bool isLoading = true;
   bool _isAdmin = false;
+  int _loadGeneration = 0;
   bool get _canAdminister =>
       AppServices.instance.features.canAdminister(_isAdmin);
   // sessionId -> confirmados (mapas de jogador, na ordem de chegada)
@@ -47,19 +48,45 @@ class _SessionsScreenState extends State<SessionsScreen> {
   }
 
   Future<void> _loadSessions() async {
-    setState(() => isLoading = true);
+    final generation = ++_loadGeneration;
+    final hadExistingData = sessions.isNotEmpty;
+    if (!hadExistingData) {
+      setState(() => isLoading = true);
+    }
+
+    // 1. Mostra o cache local na hora (sem esperar a rede).
+    if (!hadExistingData) {
+      try {
+        final cached = await AppServices.instance.sessions
+            .getCachedSessionsByGroup(widget.groupId);
+        if (!mounted || generation != _loadGeneration) return;
+        if (cached != null) {
+          setState(() {
+            sessions = cached;
+            isLoading = false;
+          });
+        }
+      } catch (e) {
+        debugPrint('Error reading cached sessions: $e');
+      }
+    }
+
+    // 2. Atualiza em segundo plano pela rede; falha não apaga a lista.
     try {
       final fetched = await AppServices.instance.sessions
           .getSessionsByGroup(widget.groupId);
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         sessions = fetched;
+        isLoading = false;
       });
       await _loadParticipants(fetched);
     } catch (e) {
       debugPrint('Error loading sessions: $e');
     } finally {
-      if (mounted) setState(() => isLoading = false);
+      if (mounted && generation == _loadGeneration && isLoading) {
+        setState(() => isLoading = false);
+      }
     }
   }
 

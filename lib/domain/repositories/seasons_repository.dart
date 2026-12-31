@@ -1,6 +1,10 @@
 import '../../models/season_model.dart';
 
 abstract class SeasonsRepository {
+  /// Lê imediatamente o cache local das temporadas do grupo (sem rede), ou
+  /// `null` quando não há cache disponível.
+  Future<List<SeasonModel>?> getCachedSeasons(String groupId);
+
   Future<List<SeasonModel>> getSeasons(String groupId);
 
   Future<SeasonModel?> getCurrentSeason(String groupId);

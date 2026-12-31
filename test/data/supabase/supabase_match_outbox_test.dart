@@ -58,6 +58,10 @@ class FakeMatchesRepository implements MatchesRepository {
       null;
 
   @override
+  Future<List<MatchModel>?> getCachedMatchesByGroup(String groupId) async =>
+      null;
+
+  @override
   Future<List<MatchModel>> getMatchesBySession(String sessionId) async => [];
 
   @override

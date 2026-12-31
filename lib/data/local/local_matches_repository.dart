@@ -186,6 +186,10 @@ class LocalMatchesRepository implements MatchesRepository {
       null;
 
   @override
+  Future<List<MatchModel>?> getCachedMatchesByGroup(String groupId) async =>
+      null;
+
+  @override
   Future<List<MatchModel>> getMatchesBySession(String sessionId) async {
     final rows = await (_db.select(_db.matches)
           ..where((t) => t.sessionId.equals(sessionId))

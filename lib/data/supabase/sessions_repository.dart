@@ -64,10 +64,30 @@ class SupabaseSessionsRepository implements SessionsRepository {
 
   /// Última versão conhecida da pelada, SEM rede. É o que a tela da partida
   /// usa pra abrir na hora (limite de vitórias, duração, modo de sorteio).
+  @override
   Future<SessionModel?> getCachedSession(String sessionId) async {
     final cached = await _cache.read('session:$sessionId');
     final v = cached?.value;
     if (v is Map) return SessionModel.fromMap(Map<String, dynamic>.from(v));
+    return null;
+  }
+
+  /// Lê imediatamente o cache local das peladas do grupo (sem rede), juntando
+  /// eventuais peladas criadas offline que ainda estão na fila.
+  @override
+  Future<List<SessionModel>?> getCachedSessionsByGroup(String groupId) async {
+    final cached = await _cache.read('sessions:group:$groupId');
+    if (cached != null) {
+      final rows = _mergePending(
+        cached.asMapList(),
+        await _pendingSessionRows(groupId: groupId),
+      );
+      return rows.map(SessionModel.fromMap).toList();
+    }
+    final pending = await _pendingSessionRows(groupId: groupId);
+    if (pending.isNotEmpty) {
+      return pending.map(SessionModel.fromMap).toList();
+    }
     return null;
   }
 

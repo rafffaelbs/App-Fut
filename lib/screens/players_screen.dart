@@ -4,6 +4,8 @@ import '../constants/app_colors.dart';
 import 'package:app_do_fut/app/app_services.dart';
 import '../utils/rating_calculator.dart';
 import '../utils/stats_calculator.dart';
+import '../utils/group_history_mapper.dart';
+import '../models/player_model.dart';
 import '../widgets/shared/icon_picker_modal.dart';
 import '../utils/overall_calculator.dart';
 import '../widgets/player/fifa_card.dart';
@@ -47,6 +49,7 @@ class _PlayersScreenState extends State<PlayersScreen> {
   bool isLoading = true;
   String _groupBy = 'A-Z';
   bool _isAdmin = false;
+  int _loadGeneration = 0;
   bool get _canAdminister =>
       AppServices.instance.features.canAdminister(_isAdmin);
   String _query = '';
@@ -75,74 +78,111 @@ class _PlayersScreenState extends State<PlayersScreen> {
   // LÓGICA DE NEGÓCIO
   // ─────────────────────────────────────────────────────────────
 
-  Future<void> _loadPlayers() async {
-    setState(() => isLoading = true);
-
-    try {
-      final fetchedJogadores = await AppServices.instance.players.getPlayersByGroup(widget.groupId);
-      
-      final List<Map<String, dynamic>> mappedPlayers = fetchedJogadores.map((j) => {
-        'id': j.id,
-        'name': j.name,
-        'icon': j.avatarUrl,
-        'rating': kRatingBase,
-        'totalGames': 0,
-        'community': j.community,
-        'name_effect': j.nameEffectFull ?? j.nameEffect,
-        'monthly_highlight': j.monthlyHighlight,
-        'manual_badges': j.manualBadges.map((b) => b.toMap()).toList(),
-        'advanced_stats': j.advancedStats,
-        'craque_mes_count': j.craqueDoMesCount,
-      }).toList();
-      
-      if (!mounted) return;
-      setState(() {
-        players = mappedPlayers;
-      });
-
-      await _calculateDynamicRatings();
-    } catch (e) {
-      debugPrint("Error loading players: $e");
-    } finally {
-      if (mounted) setState(() => isLoading = false);
-    }
+  List<Map<String, dynamic>> _mapPlayers(List<PlayerModel> fetchedJogadores) {
+    return fetchedJogadores
+        .map((j) => {
+              'id': j.id,
+              'name': j.name,
+              'icon': j.avatarUrl,
+              'rating': kRatingBase,
+              'totalGames': 0,
+              'community': j.community,
+              'name_effect': j.nameEffectFull ?? j.nameEffect,
+              'monthly_highlight': j.monthlyHighlight,
+              'manual_badges': j.manualBadges.map((b) => b.toMap()).toList(),
+              'advanced_stats': j.advancedStats,
+              'craque_mes_count': j.craqueDoMesCount,
+            })
+        .toList();
   }
 
-  Future<void> _calculateDynamicRatings() async {
-    // Note: getAllGroupMatches may still be fetching from SharedPreferences until refactored.
-    // If it's refactored, it will fetch from Supabase.
-    final List<dynamic> allHistory = await getAllGroupMatches(widget.groupId);
-
+  void _applyGlobalStats(List<dynamic> allHistory) {
     if (allHistory.isEmpty) {
-      if (mounted) {
-        setState(() {
-          for (final p in players) {
-            p['rating']     = kRatingBase;
-            p['totalGames'] = 0;
-          }
-        });
+      for (final p in players) {
+        p['rating'] = kRatingBase;
+        p['totalGames'] = 0;
       }
       return;
     }
 
-    final Map<String, Map<String, dynamic>> globalStats = calculateGlobalStats(allHistory);
+    final Map<String, Map<String, dynamic>> globalStats =
+        calculateGlobalStats(allHistory);
 
-    if (mounted) {
-      setState(() {
-        for (int i = 0; i < players.length; i++) {
-          final String pId = (players[i]['id'] ?? '').toString();
-          if (globalStats.containsKey(pId)) {
-            final data = globalStats[pId]!;
-            players[i]['rating'] = data['nota'];
-            players[i]['totalGames'] = data['games'];
-            players[i]['gkGames'] = data['gk_games'] ?? 0;
-          } else {
-            players[i]['rating']     = kRatingBase;
-            players[i]['totalGames'] = 0;
-          }
-        }
-      });
+    for (int i = 0; i < players.length; i++) {
+      final String pId = (players[i]['id'] ?? '').toString();
+      if (globalStats.containsKey(pId)) {
+        final data = globalStats[pId]!;
+        players[i]['rating'] = data['nota'];
+        players[i]['totalGames'] = data['games'];
+        players[i]['gkGames'] = data['gk_games'] ?? 0;
+      } else {
+        players[i]['rating'] = kRatingBase;
+        players[i]['totalGames'] = 0;
+      }
     }
+  }
+
+  Future<void> _loadPlayers() async {
+    final generation = ++_loadGeneration;
+    final hadExistingData = players.isNotEmpty;
+    if (!hadExistingData) {
+      setState(() => isLoading = true);
+    }
+
+    // 1. Mostra o cache local na hora (sem esperar a rede).
+    if (!hadExistingData) {
+      try {
+        final cachedPlayers = await AppServices.instance.players
+            .getCachedPlayersByGroup(widget.groupId);
+        if (!mounted || generation != _loadGeneration) return;
+        if (cachedPlayers != null) {
+          players = _mapPlayers(cachedPlayers);
+          final cachedMatches = await AppServices.instance.matches
+              .getCachedMatchesByGroup(widget.groupId);
+          if (!mounted || generation != _loadGeneration) return;
+          if (cachedMatches != null && cachedMatches.isNotEmpty) {
+            _applyGlobalStats(
+                mapMatchesToLegacyHistory(cachedMatches, cachedPlayers));
+          }
+          setState(() => isLoading = false);
+        }
+      } catch (e) {
+        debugPrint('Error reading cached players: $e');
+      }
+    }
+
+    // 2. Atualiza em segundo plano pela rede; falha não apaga a lista.
+    try {
+      final fetchedJogadores = await AppServices.instance.players
+          .getPlayersByGroup(widget.groupId);
+      if (!mounted || generation != _loadGeneration) return;
+
+      final mappedPlayers = _mapPlayers(fetchedJogadores);
+      setState(() {
+        players = mappedPlayers;
+        isLoading = false;
+      });
+
+      await _calculateDynamicRatings(generation: generation);
+    } catch (e) {
+      debugPrint("Error loading players: $e");
+    } finally {
+      if (mounted && generation == _loadGeneration && isLoading) {
+        setState(() => isLoading = false);
+      }
+    }
+  }
+
+  Future<void> _calculateDynamicRatings({int? generation}) async {
+    final List<dynamic> allHistory = await getAllGroupMatches(widget.groupId);
+    if (!mounted ||
+        (generation != null && generation != _loadGeneration)) {
+      return;
+    }
+
+    setState(() {
+      _applyGlobalStats(allHistory);
+    });
   }
 
   Future<void> _addNewPlayer(String name, double rating, String? iconPath) async {
