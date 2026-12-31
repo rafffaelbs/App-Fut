@@ -265,5 +265,65 @@ void main() {
       );
       expect(rowsGkMoved.every((r) => !r.hasSubstitution), isTrue);
     });
+
+    test('R3: quando A sai para B e volta no lugar de B, mostra A -> B -> A',
+        () {
+      // Caso de jogador de linha.
+      final rowsLine = buildHistoryLineupRows(
+        team: 'red',
+        lineup: [hp('a', 'Ana'), hp('b', 'Beto')],
+        otherTeamLineup: const [],
+        substitutions: const [
+          TrocaRecord(
+            outId: 'a',
+            outName: 'Ana',
+            inId: 'b',
+            inName: 'Beto',
+            team: 'red',
+            minute: '02:00',
+          ),
+          TrocaRecord(
+            outId: 'b',
+            outName: 'Beto',
+            inId: 'a',
+            inName: 'Ana',
+            team: 'red',
+            minute: '05:00',
+          ),
+        ],
+      );
+      expect(rowsLine.length, 1);
+      expect(rowsLine.single.chain.map((p) => p.name), ['Ana', 'Beto', 'Ana']);
+
+      // Caso de goleiro.
+      final rowsGk = buildHistoryLineupRows(
+        team: 'red',
+        lineup: [hp('g1', 'G1', gk: true)],
+        otherTeamLineup: const [],
+        substitutions: const [
+          TrocaRecord(
+            outId: 'g1',
+            outName: 'G1',
+            inId: 'g2',
+            inName: 'G2',
+            team: 'red',
+            isGoalkeeper: true,
+            minute: '02:00',
+          ),
+          TrocaRecord(
+            outId: 'g2',
+            outName: 'G2',
+            inId: 'g1',
+            inName: 'G1',
+            team: 'red',
+            isGoalkeeper: true,
+            minute: '05:00',
+          ),
+        ],
+      );
+      expect(rowsGk.length, 1);
+      expect(rowsGk.single.isGoalkeeper, isTrue);
+      expect(rowsGk.single.chain.map((p) => p.name), ['G1', 'G2', 'G1']);
+    });
   });
 }

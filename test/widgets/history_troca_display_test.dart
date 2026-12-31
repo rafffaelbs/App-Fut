@@ -133,4 +133,50 @@ void main() {
     expect(find.text('Beto'), findsOneWidget);
     expect(find.text('Nenhum lance registrado.'), findsOneWidget);
   });
+
+  testWidgets('R3: HistoryMatchCard exibe A -> B -> A quando A volta no lugar de B',
+      (tester) async {
+    final match = HistoryMatch(
+      id: 'm-return',
+      number: 1,
+      playedAt: DateTime(2026, 12, 31, 20, 0),
+      durationLabel: '08:00',
+      scoreRed: 0,
+      scoreWhite: 0,
+      red: const [
+        HistoryPlayer(id: 'a', name: 'Ana'),
+        HistoryPlayer(id: 'b', name: 'Beto'),
+      ],
+      white: const [HistoryPlayer(id: 'c', name: 'Caio')],
+      events: const [],
+    );
+
+    const subs = [
+      TrocaRecord(
+        outId: 'a',
+        outName: 'Ana',
+        inId: 'b',
+        inName: 'Beto',
+        team: 'red',
+        minute: '02:00',
+      ),
+      TrocaRecord(
+        outId: 'b',
+        outName: 'Beto',
+        inId: 'a',
+        inName: 'Ana',
+        team: 'red',
+        minute: '05:00',
+      ),
+    ];
+
+    await tester.pumpWidget(
+      _host(HistoryMatchCard(match: match, substitutions: subs)),
+    );
+    await tester.tap(find.text('JOGO 1'));
+    await tester.pumpAndSettle();
+
+    // Duas setas na linha da escalação: Ana -> Beto -> Ana.
+    expect(find.byIcon(Icons.arrow_forward), findsNWidgets(2));
+  });
 }

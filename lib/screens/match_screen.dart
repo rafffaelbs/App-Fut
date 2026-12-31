@@ -1868,14 +1868,36 @@ class _MatchScreenState extends State<MatchScreen>
         // Registra quem foi substituído para a escalação gravada no fim (SH8).
         // Mesmo ao substituir goleiro, quem saiu entra como jogador de linha do
         // mesmo time (isGoalkeeper: false) e quem entrou fica gravado no gol.
-        _currentSubbedOut = [
-          ..._currentSubbedOut.where((e) => e.playerId != outId),
+        // Se antes houve "Trocar goleiro" (A -> B) e agora "Substituir" (B -> C),
+        // preserva também o goleiro titular original (A) para que continue
+        // contando o jogo e o histórico encadeie A -> B -> C.
+        final updatedSubbed =
+            _currentSubbedOut.where((e) => e.playerId != outId).toList();
+        if (isGk) {
+          final prevFirst = isRedTeam ? prevFirstGkRed : prevFirstGkWhite;
+          final prevFirstId = prevFirst != null ? _pid(prevFirst) : '';
+          if (prevFirst != null &&
+              prevFirstId.isNotEmpty &&
+              prevFirstId != outId &&
+              prevFirstId != inId &&
+              !updatedSubbed.any((e) => e.playerId == prevFirstId)) {
+            updatedSubbed.add(
+              SubbedOutEntry(
+                player: prevFirst,
+                team: teamKey,
+                isGoalkeeper: false,
+              ),
+            );
+          }
+        }
+        updatedSubbed.add(
           SubbedOutEntry(
             player: outgoing,
             team: teamKey,
             isGoalkeeper: false,
           ),
-        ];
+        );
+        _currentSubbedOut = updatedSubbed;
         if (outId.isNotEmpty && inId.isNotEmpty && outId != inId) {
           _currentTrocas = [
             ..._currentTrocas,
@@ -3364,28 +3386,27 @@ class _MatchScreenState extends State<MatchScreen>
     );
   }
 
-  /// Efetiva regras de fim de partida da SH11 usando exatamente o mesmo plano
-  /// determinístico [planCoringaEndOfMatch] exibido na prévia do diálogo.
+  /// Efetiva regras de fim de partida da SH11 recalculando [planCoringaEndOfMatch]
+  /// sobre o `presentPlayers` já atualizado (quem saiu já no fim da fila e
+  /// marcas `fila_pulado` já aplicadas). Como a ordem dos coringas e os times
+  /// normais coincidem com a prévia, os coringas que entram permanecem idênticos.
   List<Map<String, dynamic>> _applyCoringaEndOfMatch({
     required List<Map<String, dynamic>> exitingCoringas,
     required bool restCoringas,
-    CoringaEndOfMatchPlan? precomputedPlan,
   }) {
     if (!_coringaEnabled) return const [];
 
-    final plan = (!restCoringas && precomputedPlan != null)
-        ? precomputedPlan
-        : planCoringaEndOfMatch(
-            coringaEnabled: _coringaEnabled,
-            pendingCoringaQueueDisable: _pendingCoringaQueueDisable,
-            coringaMaxPerTeam: _coringaMaxPerTeam,
-            presentPlayers: presentPlayers,
-            nextTeamRed: teamRed,
-            nextTeamWhite: teamWhite,
-            exitingCoringas: exitingCoringas,
-            restCoringas: restCoringas,
-            ratingOf: playerOverallOf,
-          );
+    final plan = planCoringaEndOfMatch(
+      coringaEnabled: _coringaEnabled,
+      pendingCoringaQueueDisable: _pendingCoringaQueueDisable,
+      coringaMaxPerTeam: _coringaMaxPerTeam,
+      presentPlayers: presentPlayers,
+      nextTeamRed: teamRed,
+      nextTeamWhite: teamWhite,
+      exitingCoringas: exitingCoringas,
+      restCoringas: restCoringas,
+      ratingOf: playerOverallOf,
+    );
 
     presentPlayers = plan.updatedPresentPlayers;
     if (!plan.coringaEnabledAfter) {
@@ -3503,7 +3524,6 @@ class _MatchScreenState extends State<MatchScreen>
       final enteringCoringas = _applyCoringaEndOfMatch(
         exitingCoringas: exitingCoringas,
         restCoringas: restCoringas,
-        precomputedPlan: precomputedSplitPlan?.coringaPlan,
       );
 
       // Reseta sequências
@@ -3635,7 +3655,6 @@ class _MatchScreenState extends State<MatchScreen>
       final enteringCoringas = _applyCoringaEndOfMatch(
         exitingCoringas: exitingCoringas,
         restCoringas: restCoringas,
-        precomputedPlan: plan.coringaPlan,
       );
 
       isMatchRunning = false;
