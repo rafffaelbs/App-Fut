@@ -8,6 +8,7 @@ import '../widgets/session/session_delete_dialog.dart';
 import '../widgets/session/session_form_sheet.dart';
 import '../widgets/session/session_list_tile.dart';
 import '../services/admin_action_gate.dart';
+import '../services/coringa_config_store.dart';
 import 'tournament_dashboard_screen.dart';
 
 class SessionsScreen extends StatefulWidget {
@@ -117,9 +118,18 @@ class _SessionsScreenState extends State<SessionsScreen> {
   }
 
   Future<void> _openSessionForm({SessionModel? existing}) async {
+    final initialCoringaConfig =
+        existing != null ? await CoringaConfigStore.load(existing.id) : null;
+    if (!mounted) return;
+    CoringaConfig? pendingCoringaConfig;
+
     await showSessionFormSheet(
       context,
       existing: existing,
+      initialCoringaConfig: initialCoringaConfig,
+      onCoringaConfigSubmit: (config) {
+        pendingCoringaConfig = config;
+      },
       onSubmit: (SessionModel session) async {
         // Gets the current season to link to the session
         final currentSeason = await AppServices.instance.seasons
@@ -142,10 +152,19 @@ class _SessionsScreenState extends State<SessionsScreen> {
         );
 
         try {
+          final SessionModel savedSession;
           if (existing == null) {
-            await AppServices.instance.sessions.createSession(model);
+            savedSession =
+                await AppServices.instance.sessions.createSession(model);
           } else {
-            await AppServices.instance.sessions.updateSession(model.copyWith(id: existing.id));
+            savedSession = await AppServices.instance.sessions
+                .updateSession(model.copyWith(id: existing.id));
+          }
+          if (pendingCoringaConfig != null) {
+            await CoringaConfigStore.save(
+              savedSession.id,
+              pendingCoringaConfig!,
+            );
           }
           await _loadSessions();
         } catch (e) {
