@@ -599,67 +599,75 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (_allSeasons.isNotEmpty) ...[
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-            decoration: BoxDecoration(
-              color: tokens.surface,
-              borderRadius: BorderRadius.circular(tokens.controlRadius),
-              border: Border.all(
-                color: tokens.border,
-                width: tokens.borderWidth,
-              ),
-            ),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                value: _allSeasons.any((s) => s.id == _selectedPeriodKey)
-                    ? _selectedPeriodKey
-                    : null,
-                hint: Text(
-                  'Temporadas',
-                  style: TextStyle(
-                    fontFamily: tokens.bodyFontFamily,
-                    color: tokens.accentText,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
+        Row(
+          children: [
+            if (_allSeasons.isNotEmpty) ...[
+              Container(
+                height: 34,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: tokens.surface,
+                  borderRadius: BorderRadius.circular(tokens.controlRadius),
+                  border: Border.all(
+                    color: tokens.border,
+                    width: tokens.borderWidth,
                   ),
                 ),
-                dropdownColor: tokens.surface,
-                isDense: true,
-                icon: Icon(Icons.arrow_drop_down,
-                    color: tokens.accentText, size: 18),
-                style: TextStyle(
-                  fontFamily: tokens.bodyFontFamily,
-                  color: tokens.textPrimary,
-                  fontSize: 12,
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    value: _allSeasons.any((s) => s.id == _selectedPeriodKey)
+                        ? _selectedPeriodKey
+                        : null,
+                    hint: Text(
+                      'Temp.',
+                      style: TextStyle(
+                        fontFamily: tokens.bodyFontFamily,
+                        color: tokens.accentText,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    dropdownColor: tokens.surface,
+                    isDense: true,
+                    icon: Icon(Icons.arrow_drop_down,
+                        color: tokens.accentText, size: 18),
+                    style: TextStyle(
+                      fontFamily: tokens.bodyFontFamily,
+                      color: tokens.textPrimary,
+                      fontSize: 12,
+                    ),
+                    items: _allSeasons.map((s) {
+                      return DropdownMenuItem<String>(
+                        value: s.id,
+                        child: Text('Temporada: ${s.name}'),
+                      );
+                    }).toList(),
+                    onChanged: (val) {
+                      if (val != null) {
+                        setState(() => _selectedPeriodKey = val);
+                        _recomputeStats();
+                      }
+                    },
+                  ),
                 ),
-                items: _allSeasons.map((s) {
-                  return DropdownMenuItem<String>(
-                    value: s.id,
-                    child: Text('Temporada: ${s.name}'),
-                  );
-                }).toList(),
-                onChanged: (val) {
-                  if (val != null) {
-                    setState(() => _selectedPeriodKey = val);
-                    _recomputeStats();
+              ),
+              const SizedBox(width: 8),
+            ],
+            Expanded(
+              child: AppPeriodFilter<String>(
+                options: options,
+                selected: _selectedPeriodKey,
+                onChanged: (val) async {
+                  if (val == 'custom') {
+                    await _pickCustomRange();
                   }
+                  setState(() => _selectedPeriodKey = val);
+                  _recomputeStats();
                 },
               ),
             ),
-          ),
-          const SizedBox(height: 8),
-        ],
-        AppPeriodFilter<String>(
-          options: options,
-          selected: _selectedPeriodKey,
-          onChanged: (val) async {
-            if (val == 'custom') {
-              await _pickCustomRange();
-            }
-            setState(() => _selectedPeriodKey = val);
-            _recomputeStats();
-          },
+          ],
         ),
         if (_selectedPeriodKey == 'custom') ...[
           const SizedBox(height: 8),
@@ -874,28 +882,39 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
             ))
         .toList();
 
+    final currentSortKey = _showGkRanking ? _gkRankSortKey : _rankSortKey;
+    final currentSortDesc =
+        _showGkRanking ? _gkRankSortDescending : _rankSortDescending;
+    final currentSortLabel = sortOpts
+        .firstWhere(
+          (o) => o.value == currentSortKey,
+          orElse: () => sortOpts.first,
+        )
+        .label;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Cabeçalho da seção com título e alternador de goleiros
+        // Cabeçalho compacto em 1 linha: título curto + Linha/Goleiros + ordenação (T2-01, T2-04)
         Row(
           children: [
-            const Text('🏆', style: TextStyle(fontSize: 22)),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Classificação Geral',
-                style: TextStyle(
-                  fontFamily: tokens.bodyFontFamily,
-                  color: tokens.textPrimary,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                ),
+            const Text('🏆', style: TextStyle(fontSize: 18)),
+            const SizedBox(width: 4),
+            Text(
+              'Geral',
+              maxLines: 1,
+              softWrap: false,
+              style: TextStyle(
+                fontFamily: tokens.bodyFontFamily,
+                color: tokens.textPrimary,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
               ),
             ),
-            if (hasGk)
+            const SizedBox(width: 8),
+            if (hasGk) ...[
               SizedBox(
-                width: 170,
+                width: 142,
                 child: AppSegmentedTabs<bool>(
                   items: const [
                     AppTabItem(value: false, label: 'Linha'),
@@ -905,19 +924,13 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
                   onChanged: (v) => setState(() => _showGkRanking = v),
                 ),
               ),
-          ],
-        ),
-        const SizedBox(height: 10),
-
-        // Filtro de ordenação padronizado (SH2)
-        Row(
-          children: [
+              const SizedBox(width: 6),
+            ],
             Expanded(
-              child: AppSortDropdown<String>(
-                label: 'ORDENAR POR:',
-                value: _showGkRanking ? _gkRankSortKey : _rankSortKey,
-                options: sortOpts,
-                onChanged: (val) {
+              child: PopupMenuButton<String>(
+                tooltip: 'Ordenar por: $currentSortLabel',
+                color: tokens.surface,
+                onSelected: (val) {
                   setState(() {
                     if (_showGkRanking) {
                       _gkRankSortKey = val;
@@ -926,9 +939,68 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
                     }
                   });
                 },
+                itemBuilder: (ctx) => sortOpts
+                    .map(
+                      (opt) => PopupMenuItem<String>(
+                        value: opt.value,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                opt.label,
+                                style: TextStyle(
+                                  color: opt.value == currentSortKey
+                                      ? tokens.accentText
+                                      : tokens.textPrimary,
+                                  fontWeight: opt.value == currentSortKey
+                                      ? FontWeight.w700
+                                      : FontWeight.w400,
+                                ),
+                              ),
+                            ),
+                            if (opt.value == currentSortKey)
+                              Icon(Icons.check,
+                                  size: 16, color: tokens.accentText),
+                          ],
+                        ),
+                      ),
+                    )
+                    .toList(),
+                child: Container(
+                  height: 36,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  decoration: BoxDecoration(
+                    color: tokens.surface,
+                    borderRadius: BorderRadius.circular(tokens.controlRadius),
+                    border: Border.all(
+                      color: tokens.border,
+                      width: tokens.borderWidth,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.sort, size: 15, color: tokens.accentText),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          currentSortLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: tokens.bodyFontFamily,
+                            color: tokens.textPrimary,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
             InkWell(
               onTap: () {
                 setState(() {
@@ -942,7 +1014,7 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
               borderRadius: BorderRadius.circular(tokens.controlRadius),
               child: Container(
                 height: 36,
-                width: 36,
+                width: 34,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: tokens.surface,
@@ -953,11 +1025,7 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
                   ),
                 ),
                 child: Icon(
-                  (_showGkRanking
-                          ? _gkRankSortDescending
-                          : _rankSortDescending)
-                      ? Icons.arrow_downward
-                      : Icons.arrow_upward,
+                  currentSortDesc ? Icons.arrow_downward : Icons.arrow_upward,
                   size: 16,
                   color: tokens.accentText,
                 ),
@@ -1127,7 +1195,7 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
             ),
           ],
           const SizedBox(height: 6),
-          RatingPill(rating: nota, fontSize: first ? 13 : 11),
+          RatingPill.podium(rating: nota, fontSize: first ? 13 : 11),
           const SizedBox(height: 6),
           Text(
             () {
@@ -1931,9 +1999,9 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
                         horizontal: 16, vertical: 12),
                     children: [
                       _buildFilterBar(),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
                       _buildViewTypeToggle(),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 12),
 
                       if (_statsTab == 1) ...[
                         TeamStatsView(

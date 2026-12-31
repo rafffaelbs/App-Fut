@@ -22,6 +22,13 @@ Color _teamTextColor(AppThemeTokens tokens, String team) {
 String _teamLabel(String team) =>
     TeamStyleManager.instance.styleOf(team).shortLabel;
 
+String _compactTeamLabel(String team) {
+  final raw = _teamLabel(team).trim();
+  if (raw.toLowerCase() == 'vermelho') return 'Verm.';
+  if (raw.toLowerCase() == 'branco') return 'Br.';
+  return raw;
+}
+
 /// Resumo da pelada no topo do histórico.
 class HistorySummaryCard extends StatelessWidget {
   final HistorySummary summary;
@@ -38,13 +45,14 @@ class HistorySummaryCard extends StatelessWidget {
           Row(
             children: [
               _stat(tokens, '${summary.games}',
-                  summary.games == 1 ? 'jogo' : 'jogos'),
-              _stat(tokens, '${summary.goals}', 'gols'),
-              _stat(tokens, '${summary.redWins}', 'vit. ${_teamLabel('red')}',
+                  summary.games == 1 ? 'Jogo' : 'Jogos'),
+              _stat(tokens, '${summary.goals}', 'Gols'),
+              _stat(tokens, '${summary.redWins}',
+                  'Vit. ${_compactTeamLabel('red')}',
                   color: _teamTextColor(tokens, 'red')),
-              _stat(tokens, '${summary.draws}', 'empates'),
-              _stat(
-                  tokens, '${summary.whiteWins}', 'vit. ${_teamLabel('white')}',
+              _stat(tokens, '${summary.draws}', 'Empates'),
+              _stat(tokens, '${summary.whiteWins}',
+                  'Vit. ${_compactTeamLabel('white')}',
                   color: _teamTextColor(tokens, 'white')),
             ],
           ),
@@ -85,6 +93,9 @@ class HistorySummaryCard extends StatelessWidget {
           Text(
             label,
             textAlign: TextAlign.center,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontFamily: tokens.bodyFontFamily,
               color: tokens.textMuted,

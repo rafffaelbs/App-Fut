@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -101,6 +102,33 @@ void main() {
 
       await tester.pumpAndSettle();
       expect(find.text('Desconhecido'), findsWidgets);
+    });
+
+    testWidgets('T2-14: todos os 5 rótulos do radar ficam na horizontal (angle: 0)', (tester) async {
+      final repoPlayers = [
+        const PlayerModel(id: 'p1', name: 'Gabriel Silva'),
+        const PlayerModel(id: 'p2', name: 'Lucas Mendes'),
+      ];
+      setupTestAppServices(players: StubPlayersRepository(players: repoPlayers));
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: PlayerComparisonScreen(
+            groupId: groupId,
+            player1Id: 'p1',
+            player2Id: 'p2',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Gabriel Silva'), findsOneWidget);
+      expect(find.text('Lucas Mendes'), findsOneWidget);
+      final chart = tester.widget<RadarChart>(find.byType(RadarChart));
+      for (var i = 0; i < 5; i++) {
+        final title = chart.data.getTitle!(i, 180);
+        expect(title.angle, 0);
+      }
     });
   });
 }

@@ -87,5 +87,7 @@ void main() {
     )));
     expect(find.text('11'), findsOneWidget);
     expect(find.text('Ana (5)'), findsOneWidget);
+    expect(find.text('Vit. Verm.'), findsOneWidget);
+    expect(find.text('Vit. Br.'), findsOneWidget);
   });
 }

@@ -32,6 +32,7 @@ import '../widgets/player/fifa_card.dart';
 import '../widgets/shared/app_card.dart';
 import '../widgets/shared/app_page_header.dart';
 import '../widgets/shared/app_period_filter.dart';
+import '../widgets/shared/app_sheet_drag_handle.dart';
 import '../widgets/shared/app_state_views.dart';
 import '../widgets/shared/icon_picker_modal.dart';
 import '../widgets/stats/player_stat_distribution_card.dart';
@@ -1844,6 +1845,104 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
     );
   }
 
+  void _showEditProfileSheet() {
+    final tokens = context.appTokens;
+    final hasGoalSounds =
+        AppServices.instance.features.hasGoalSounds && _canEditProfile;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: tokens.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius:
+            BorderRadius.vertical(top: Radius.circular(tokens.cardRadius)),
+      ),
+      builder: (ctx) {
+        final t = ctx.appTokens;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const AppSheetDragHandle(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                  child: Text(
+                    'Editar perfil',
+                    style: TextStyle(
+                      fontFamily: t.bodyFontFamily,
+                      color: t.textPrimary,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                if (_canEditProfile && _pendingIcon == null)
+                  ListTile(
+                    leading: Icon(Icons.photo_camera_front,
+                        color: t.textPrimary),
+                    title: Text('Mudar foto',
+                        style: TextStyle(color: t.textPrimary)),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _openIconPicker();
+                    },
+                  ),
+                if (_canEditProfile)
+                  ListTile(
+                    leading: Icon(Icons.edit, color: t.textPrimary),
+                    title: Text('Editar nome',
+                        style: TextStyle(color: t.textPrimary)),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _showEditNameDialog();
+                    },
+                  ),
+                if (_canAdminister)
+                  ListTile(
+                    leading: Icon(Icons.tune, color: t.warning),
+                    title: Text('Atributos',
+                        style: TextStyle(color: t.textPrimary)),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _showEditCommunityDialog();
+                    },
+                  ),
+                if (hasGoalSounds)
+                  ListTile(
+                    leading: Icon(Icons.music_note, color: t.warning),
+                    title: Text('Som de Gol',
+                        style: TextStyle(color: t.textPrimary)),
+                    subtitle: Text(
+                      getGoalAudioLabel(_goalSoundUrl),
+                      style: TextStyle(color: t.textMuted, fontSize: 12),
+                    ),
+                    trailing: _isSavingAudio
+                        ? SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: t.warning,
+                            ),
+                          )
+                        : Icon(Icons.chevron_right, color: t.textMuted),
+                    onTap: _isSavingAudio
+                        ? null
+                        : () {
+                            Navigator.pop(ctx);
+                            _showAudioPickerModal();
+                          },
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = context.appTokens;
@@ -1973,154 +2072,57 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
                                   const SizedBox(height: 14),
                                   Wrap(
                                     alignment: WrapAlignment.center,
-                                    spacing: 12,
+                                    spacing: 10,
                                     runSpacing: 8,
                                     children: [
-                                      if (_canEditProfile &&
-                                          _pendingIcon == null)
-                                        OutlinedButton.icon(
-                                          onPressed: _openIconPicker,
-                                          icon: const Icon(
-                                            Icons.photo_camera_front,
-                                            size: 16,
-                                          ),
-                                          label: const Text('Mudar foto'),
-                                          style: OutlinedButton.styleFrom(
-                                            foregroundColor: tokens.textPrimary,
-                                            side: BorderSide(
-                                              color: tokens.border,
-                                            ),
-                                          ),
-                                        ),
-                                      if (_canEditProfile)
-                                        OutlinedButton.icon(
-                                          onPressed: _showEditNameDialog,
-                                          icon: const Icon(Icons.edit, size: 16),
-                                          label: const Text('Editar nome'),
-                                          style: OutlinedButton.styleFrom(
-                                            foregroundColor: tokens.textPrimary,
-                                            side: BorderSide(
-                                              color: tokens.border,
-                                            ),
-                                          ),
-                                        ),
-                                      OutlinedButton.icon(
+                                      ElevatedButton.icon(
                                         onPressed: _showCompareModal,
                                         icon: const Icon(
                                           Icons.compare_arrows,
-                                          size: 16,
+                                          size: 18,
                                         ),
                                         label: const Text('Comparar'),
-                                        style: OutlinedButton.styleFrom(
-                                          foregroundColor: tokens.success,
-                                          side: BorderSide(
-                                            color: tokens.success,
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: tokens.accent,
+                                          foregroundColor: tokens.onAccent,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 18,
+                                            vertical: 10,
+                                          ),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              tokens.controlRadius,
+                                            ),
                                           ),
                                         ),
                                       ),
-                                      // Só admins veem o botão de editar os atributos.
-                                      if (_canAdminister)
+                                      if (_canEditProfile || _canAdminister)
                                         OutlinedButton.icon(
-                                          onPressed: _showEditCommunityDialog,
-                                          icon: const Icon(Icons.tune, size: 16),
-                                          label: const Text('Atributos'),
+                                          onPressed: _showEditProfileSheet,
+                                          icon: const Icon(
+                                            Icons.edit_outlined,
+                                            size: 16,
+                                          ),
+                                          label: const Text('Editar perfil'),
                                           style: OutlinedButton.styleFrom(
-                                            foregroundColor: tokens.warning,
+                                            foregroundColor: tokens.textPrimary,
                                             side: BorderSide(
-                                              color: tokens.warning,
+                                              color: tokens.border,
+                                            ),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 14,
+                                              vertical: 10,
+                                            ),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                tokens.controlRadius,
+                                              ),
                                             ),
                                           ),
                                         ),
                                     ],
                                   ),
-                                  if (AppServices.instance.features
-                                          .hasGoalSounds &&
-                                      _canEditProfile) ...[
-                                    const SizedBox(height: 14),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                        vertical: 8,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: tokens.surfaceAlt,
-                                        borderRadius: BorderRadius.circular(
-                                          tokens.controlRadius,
-                                        ),
-                                        border: Border.all(
-                                          color: tokens.warning
-                                              .withValues(alpha: 0.4),
-                                        ),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          Icon(
-                                            Icons.music_note,
-                                            color: tokens.warning,
-                                            size: 20,
-                                          ),
-                                          const SizedBox(width: 10),
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  "Som de Gol",
-                                                  style: TextStyle(
-                                                    color: tokens.textMuted,
-                                                    fontSize: 11,
-                                                    fontWeight: FontWeight.w500,
-                                                  ),
-                                                ),
-                                                Text(
-                                                  getGoalAudioLabel(
-                                                      _goalSoundUrl),
-                                                  style: TextStyle(
-                                                    color: tokens.textPrimary,
-                                                    fontSize: 13,
-                                                    fontWeight: FontWeight.bold,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          _isSavingAudio
-                                              ? SizedBox(
-                                                  width: 18,
-                                                  height: 18,
-                                                  child:
-                                                      CircularProgressIndicator(
-                                                    strokeWidth: 2,
-                                                    color: tokens.warning,
-                                                  ),
-                                                )
-                                              : TextButton.icon(
-                                                  style: TextButton.styleFrom(
-                                                    foregroundColor:
-                                                        tokens.warning,
-                                                    padding: const EdgeInsets
-                                                        .symmetric(
-                                                      horizontal: 8,
-                                                    ),
-                                                  ),
-                                                  icon: const Icon(
-                                                    Icons.edit,
-                                                    size: 14,
-                                                  ),
-                                                  label: const Text(
-                                                    "Alterar",
-                                                    style: TextStyle(
-                                                      fontSize: 12,
-                                                    ),
-                                                  ),
-                                                  onPressed:
-                                                      _showAudioPickerModal,
-                                                ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
                                   const SizedBox(height: 10),
                                   Text(
                                     rankPosition != null

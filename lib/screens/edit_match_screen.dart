@@ -136,7 +136,7 @@ class _EditMatchScreenState extends State<EditMatchScreen> {
             backgroundColor: tokens.headerBg,
             iconTheme: IconThemeData(color: tokens.headerText),
             title: Text(
-              'Editar Jogo ${widget.match.number}',
+              tokens.formatTitle('Editar Jogo ${widget.match.number}'),
               style: tokens.displayStyle(fontSize: 20, color: tokens.headerText),
             ),
             actions: [
@@ -260,34 +260,61 @@ class _EditMatchScreenState extends State<EditMatchScreen> {
               side('white', _s.scoreWhite, (v) => _s.manualWhite = v),
             ],
           ),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  _s.manualScore
-                      ? 'Placar manual · os lances somam ${d.red} x ${d.white}'
-                      : 'Placar calculado pelos lances',
-                  style: TextStyle(
-                    color: tokens.textMuted,
-                    fontSize: 11,
+          Builder(
+            builder: (_) {
+              final diverges = _s.manualScore &&
+                  (_s.scoreRed != d.red || _s.scoreWhite != d.white);
+              return Row(
+                children: [
+                  Expanded(
+                    child: diverges
+                        ? Row(
+                            children: [
+                              Icon(
+                                Icons.warning_amber_rounded,
+                                size: 15,
+                                color: tokens.warning,
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  'Placar manual · os lances somam ${d.red} x ${d.white}',
+                                  style: TextStyle(
+                                    color: tokens.warning,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          )
+                        : Text(
+                            _s.manualScore
+                                ? 'Placar manual · os lances somam ${d.red} x ${d.white}'
+                                : 'Placar calculado pelos lances',
+                            style: TextStyle(
+                              color: tokens.textMuted,
+                              fontSize: 11,
+                            ),
+                          ),
                   ),
-                ),
-              ),
-              Text(
-                'Ajustar à mão',
-                style: TextStyle(color: tokens.textMuted, fontSize: 11),
-              ),
-              Switch(
-                value: _s.manualScore,
-                onChanged: (v) => setState(() {
-                  _s.manualScore = v;
-                  if (v) {
-                    _s.manualRed = d.red;
-                    _s.manualWhite = d.white;
-                  }
-                }),
-              ),
-            ],
+                  Text(
+                    'Ajustar à mão',
+                    style: TextStyle(color: tokens.textMuted, fontSize: 11),
+                  ),
+                  Switch(
+                    value: _s.manualScore,
+                    onChanged: (v) => setState(() {
+                      _s.manualScore = v;
+                      if (v) {
+                        _s.manualRed = d.red;
+                        _s.manualWhite = d.white;
+                      }
+                    }),
+                  ),
+                ],
+              );
+            },
           ),
         ],
       ),

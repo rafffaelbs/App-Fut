@@ -1595,7 +1595,7 @@ class _RankingScreenState extends State<RankingScreen> {
             ),
           ],
           const SizedBox(height: 6),
-          RatingPill(rating: nota, fontSize: first ? 15 : 13),
+          RatingPill.podium(rating: nota, fontSize: first ? 15 : 13),
           const SizedBox(height: 6),
           Text(
             _jogosLabel(player['games'] as int),
@@ -1793,11 +1793,7 @@ class _RankingScreenState extends State<RankingScreen> {
                   items: const [
                     AppTabItem(value: 0, label: 'Linha'),
                     AppTabItem(value: 1, label: 'Goleiros'),
-                    AppTabItem(
-                      value: 2,
-                      label: 'Melhor Time',
-                      icon: Icons.emoji_events,
-                    ),
+                    AppTabItem(value: 2, label: 'Melhor Time'),
                   ],
                   selected: _selectedTab,
                   onChanged: (v) => setState(() => _selectedTab = v),
