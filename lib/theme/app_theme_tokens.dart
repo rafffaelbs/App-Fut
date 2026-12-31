@@ -336,7 +336,7 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
     List<BoxShadow> cardShadow = const [];
 
     String displayFontFamily = 'Oswald';
-    const String bodyFontFamily = 'Inter';
+    String bodyFontFamily = 'Inter';
     bool headerUppercase = false;
     bool headerItalic = false;
     double headerLetterSpacing = 0.0;
@@ -364,6 +364,7 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
         cardRadius = 4;
         controlRadius = 2;
         chipRadius = 2;
+        displayFontFamily = 'Barlow Condensed';
         headerUppercase = true;
         headerItalic = true;
         headerLetterSpacing = 0.5;
@@ -397,7 +398,8 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
                   offset: Offset(0, 6),
                 ),
               ];
-        displayFontFamily = 'Inter';
+        displayFontFamily = 'Plus Jakarta Sans';
+        bodyFontFamily = 'Plus Jakarta Sans';
         headerLetterSpacing = -0.3;
         headerFontWeight = FontWeight.w600;
       case AppStyle.varzea:
@@ -422,9 +424,11 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
             offset: const Offset(3, 3),
           ),
         ];
+        displayFontFamily = 'Archivo Black';
+        bodyFontFamily = 'Space Grotesk';
         headerUppercase = true;
         headerLetterSpacing = 1.0;
-        headerFontWeight = FontWeight.w700;
+        headerFontWeight = FontWeight.w400;
         highlightFirstPodium = true;
     }
 
