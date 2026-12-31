@@ -127,4 +127,21 @@ void main() {
     expect(matches.events, isEmpty);
     expect(matches.lineups, isNull); // escalação intacta
   });
+
+  testWidgets('T3-06: placar manual divergente destaca aviso com ícone de atenção', (tester) async {
+    await open(tester);
+    expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
+
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    // Ainda igual aos lances (1 x 0)
+    expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
+
+    // Incrementa o placar do time vermelho para divergir dos lances
+    await tester.tap(find.byIcon(Icons.add_circle_outline).first);
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+    expect(find.text('Placar manual · os lances somam 1 x 0'), findsOneWidget);
+  });
 }

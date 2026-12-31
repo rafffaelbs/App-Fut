@@ -49,6 +49,7 @@ void main() {
       expect(find.byType(HistoryMatchCard), findsOneWidget);
 
       // Nenhuma ação de edição deve aparecer
+      expect(find.byIcon(Icons.more_vert), findsNothing);
       expect(find.byIcon(Icons.delete_forever), findsNothing);
       expect(find.byIcon(Icons.edit_outlined), findsNothing);
 
@@ -85,9 +86,10 @@ void main() {
       expect(find.byType(HistoryMatchCard), findsOneWidget);
 
       // Botão exportar continua visível para membros
-      expect(find.byIcon(Icons.download), findsOneWidget);
+      expect(find.byIcon(Icons.share), findsOneWidget);
 
       // Ações de alteração não aparecem
+      expect(find.byIcon(Icons.more_vert), findsNothing);
       expect(find.byIcon(Icons.delete_forever), findsNothing);
       expect(find.byIcon(Icons.edit_outlined), findsNothing);
 
@@ -122,10 +124,10 @@ void main() {
       expect(find.text('JOGO 1'), findsOneWidget);
       expect(find.byType(HistoryMatchCard), findsOneWidget);
 
-      // Ações de alteração aparecem para o admin
-      expect(find.byIcon(Icons.delete_forever), findsOneWidget);
+      // Ações de alteração aparecem para o admin (limpar fica no menu ⋮)
+      expect(find.byIcon(Icons.more_vert), findsOneWidget);
       expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
-      expect(find.byIcon(Icons.download), findsOneWidget);
+      expect(find.byIcon(Icons.share), findsOneWidget);
 
       // Executa long press no card
       await tester.longPress(find.text('JOGO 1'));

@@ -86,9 +86,12 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      // Clica no botão da lixeira
-      expect(find.byIcon(Icons.delete_forever), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.delete_forever));
+      // Abre o menu ⋮ e clica em Limpar histórico
+      expect(find.byIcon(Icons.more_vert), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      expect(find.text('Limpar histórico'), findsOneWidget);
+      await tester.tap(find.text('Limpar histórico'));
       await tester.pumpAndSettle();
 
       // Como o gate devolveu false, o diálogo "Limpar Tudo?" NÃO é exibido
@@ -118,8 +121,10 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      // Clica na lixeira
-      await tester.tap(find.byIcon(Icons.delete_forever));
+      // Abre o menu ⋮ e clica em Limpar histórico
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Limpar histórico'));
       await tester.pumpAndSettle();
 
       // O diálogo de confirmação abre

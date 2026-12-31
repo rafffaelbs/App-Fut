@@ -365,9 +365,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   if (_views.length > 1)
                     IconButton(
                       icon: Icon(
-                        _newestFirst
-                            ? Icons.arrow_downward
-                            : Icons.arrow_upward,
+                        Icons.swap_vert,
                         color: tokens.headerText,
                       ),
                       tooltip: _newestFirst
@@ -378,14 +376,17 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     ),
                   if (!kIsWeb)
                     IconButton(
-                      icon: Icon(Icons.download, color: tokens.headerText),
+                      icon: Icon(Icons.share, color: tokens.headerText),
                       onPressed: _exportHistory,
                       tooltip: "Exportar",
                     ),
                   if (_canAdminister)
-                    IconButton(
-                      icon: Icon(Icons.delete_forever, color: tokens.headerText),
-                      onPressed: () async {
+                    PopupMenuButton<String>(
+                      icon: Icon(Icons.more_vert, color: tokens.headerText),
+                      tooltip: 'Mais opções',
+                      color: tokens.surface,
+                      onSelected: (value) async {
+                        if (value != 'clear') return;
                         final confirmed = await confirmAdminAction(
                           context,
                           motivo: 'limpar todo o histórico',
@@ -402,6 +403,25 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         );
                         if (ok && mounted) _clearHistory();
                       },
+                      itemBuilder: (ctx) => [
+                        PopupMenuItem<String>(
+                          value: 'clear',
+                          child: Row(
+                            children: [
+                              Icon(Icons.delete_forever,
+                                  color: tokens.error, size: 20),
+                              const SizedBox(width: 10),
+                              Text(
+                                'Limpar histórico',
+                                style: TextStyle(
+                                  color: tokens.error,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                 ],
               ),
