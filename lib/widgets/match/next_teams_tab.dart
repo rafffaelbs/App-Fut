@@ -11,6 +11,7 @@ class NextTeamsTab extends StatelessWidget {
   final List<Map<String, dynamic>> coringaWaiting;
   final bool coringaEnabled;
   final int coringaMaxPerTeam;
+  final Map<String, Set<String>> excludedByMatch;
   final int teamSize;
   final List<FinishedMatchInfo> finishedMatches;
   final DateTime? sessionStartTime;
@@ -32,6 +33,7 @@ class NextTeamsTab extends StatelessWidget {
     this.coringaWaiting = const [],
     this.coringaEnabled = false,
     this.coringaMaxPerTeam = 1,
+    this.excludedByMatch = const {},
   });
 
   @override
@@ -111,6 +113,7 @@ class NextTeamsTab extends StatelessWidget {
       playerId: pidOf(player),
       finishedMatches: finishedMatches,
       sessionStartTime: sessionStartTime,
+      excludedByMatch: excludedByMatch,
     );
     return WaitingPlayerCard(
       key: ValueKey('coringa_${pidOf(player)}'),
@@ -185,6 +188,7 @@ class NextTeamsTab extends StatelessWidget {
       playerId: pidOf(player),
       finishedMatches: finishedMatches,
       sessionStartTime: sessionStartTime,
+      excludedByMatch: excludedByMatch,
     );
     return WaitingPlayerCard(
       key: ValueKey(pidOf(player)),

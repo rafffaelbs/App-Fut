@@ -19,14 +19,17 @@ class FinishedMatchInfo {
   });
 
   /// Conta quantas partidas cada jogador atuou na linha (descontando partidas
-  /// jogadas no gol). Usado pela SH9 para escolher quem volta quando a fila é curta.
+  /// jogadas no gol e eventuais IDs substituídos em [excludedByMatch]).
   static Map<String, int> countOutfieldGames(
-    List<FinishedMatchInfo> finishedMatches,
-  ) {
+    List<FinishedMatchInfo> finishedMatches, {
+    Map<String, Set<String>> excludedByMatch = const {},
+  }) {
     final counts = <String, int>{};
     for (final m in finishedMatches) {
+      final excluded = excludedByMatch[m.id];
       for (final pid in m.playerIds) {
         if (pid.isEmpty || m.goalkeeperIds.contains(pid)) continue;
+        if (excluded != null && excluded.contains(pid)) continue;
         counts[pid] = (counts[pid] ?? 0) + 1;
       }
     }
@@ -171,6 +174,7 @@ class BenchTimeCalculator {
     required String playerId,
     required List<FinishedMatchInfo> finishedMatches,
     DateTime? sessionStartTime,
+    Map<String, Set<String>> excludedByMatch = const {},
   }) {
     if (playerId.isEmpty) {
       return WaitingBenchStats(
@@ -186,7 +190,9 @@ class BenchTimeCalculator {
 
     int lastMatchIndex = -1;
     for (int i = sorted.length - 1; i >= 0; i--) {
-      if (sorted[i].playerIds.contains(playerId)) {
+      final m = sorted[i];
+      if (excludedByMatch[m.id]?.contains(playerId) == true) continue;
+      if (m.playerIds.contains(playerId)) {
         lastMatchIndex = i;
         break;
       }

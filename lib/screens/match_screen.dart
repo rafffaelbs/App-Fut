@@ -19,6 +19,7 @@ import '../utils/match_lineup_builder.dart';
 import '../services/coringa_config_store.dart';
 import '../services/group_bootstrap.dart';
 import '../services/match_state_store.dart';
+import '../services/substitution_store.dart';
 import '../services/team_style_manager.dart';
 import '../models/team_style.dart';
 import 'package:uuid/uuid.dart';
@@ -82,6 +83,8 @@ class _MatchScreenState extends State<MatchScreen>
   bool _queueBalanceEnabled = kDefaultQueueBalanceEnabled; // fila equilibrada (ver _planEntering)
   CoringaConfig _coringaConfig = CoringaConfig.disabled;
   bool _pendingCoringaQueueDisable = false;
+  List<SubbedOutEntry> _currentSubbedOut = [];
+  Map<String, Set<String>> _subbedOutByMatch = {};
   bool get _coringaEnabled => _coringaConfig.enabled;
   int get _coringaMaxPerTeam => _coringaConfig.maxPerTeam;
   List<Map<String, dynamic>> teamRed = [];
@@ -418,6 +421,10 @@ class _MatchScreenState extends State<MatchScreen>
 
     final CoringaConfig loadedCoringa =
         CoringaConfigStore.read(prefs, widget.tournamentId);
+    final loadedSubbedCurrent =
+        SubstitutionStore.readCurrent(prefs, widget.tournamentId);
+    final loadedSubbedByMatch =
+        SubstitutionStore.readByMatch(prefs, widget.tournamentId);
 
     setState(() {
       presentPlayers = snapshot.presentPlayers;
@@ -426,6 +433,8 @@ class _MatchScreenState extends State<MatchScreen>
       matchEvents = snapshot.matchEvents;
 
       _coringaConfig = loadedCoringa;
+      _currentSubbedOut = loadedSubbedCurrent;
+      _subbedOutByMatch = loadedSubbedByMatch;
       winLimit = legacy.winLimit;
       // SH11: modo draft desativado no app todo (código mantido, pelada antiga
       // roda como normal com a regra da SH9).
@@ -1476,6 +1485,7 @@ class _MatchScreenState extends State<MatchScreen>
       coringaWaiting: coringaWaiting,
       coringaEnabled: _coringaEnabled,
       coringaMaxPerTeam: _coringaMaxPerTeam,
+      excludedByMatch: _subbedOutByMatch,
       teamSize: widget.totalPlayers,
       finishedMatches: _finishedMatches,
       sessionStartTime: _sessionStartTime,
@@ -1683,10 +1693,189 @@ class _MatchScreenState extends State<MatchScreen>
   }
 
   void _showRemovePopup(Map<String, dynamic> player) {
-    showRemovePlayerDialog(
+    final pid = _pid(player);
+    final bool isRed = teamRed.any((p) => _pid(p) == pid) ||
+        (activeGkRed != null && _pid(activeGkRed!) == pid);
+    final bool isGk = (activeGkRed != null && _pid(activeGkRed!) == pid) ||
+        (activeGkWhite != null && _pid(activeGkWhite!) == pid);
+    _showSubstituteSheet(player, isRedTeam: isRed, isGk: isGk);
+  }
+
+  /// SH8: Troca de jogador em 1 passo (estilo Sofascore).
+  /// Normal só troca por normal; coringa só por coringa não descansando.
+  void _showSubstituteSheet(
+    Map<String, dynamic> outgoing, {
+    required bool isRedTeam,
+    bool isGk = false,
+  }) {
+    final bool outgoingIsCoringa =
+        CoringaCalculator.isCoringa(outgoing, coringaEnabled: _coringaEnabled);
+    final List<Map<String, dynamic>> candidates;
+    if (outgoingIsCoringa) {
+      candidates = CoringaCalculator.coringaQueue(
+        presentPlayers,
+        teamRed: teamRed,
+        teamWhite: teamWhite,
+        coringaEnabled: true,
+        excludeResting: true,
+      );
+    } else {
+      final inField = {
+        for (final p in teamRed) _pid(p),
+        for (final p in teamWhite) _pid(p),
+        ..._activeGkIds,
+      };
+      candidates = presentPlayers
+          .where((p) =>
+              p['desistiu'] != true &&
+              !inField.contains(_pid(p)) &&
+              CoringaCalculator.isNormalPlayer(
+                p,
+                coringaEnabled: _coringaEnabled,
+              ))
+          .toList();
+    }
+
+    showSubstitutePlayerSheet(
       context: context,
-      player: player,
-      onConfirmRemove: () => _removePlayerFromMatch(player),
+      outgoing: outgoing,
+      candidates: candidates,
+      isCoringa: outgoingIsCoringa,
+      onSelectIncoming: (incoming) => _performOneStepSubstitution(
+        outgoing,
+        incoming,
+        isRedTeam: isRedTeam,
+        isGk: isGk,
+      ),
+      onRemoveOnly: () {
+        if (isGk) {
+          setState(() {
+            if (activeGkRed != null && _pid(activeGkRed!) == _pid(outgoing)) {
+              activeGkRed = null;
+            }
+            if (activeGkWhite != null &&
+                _pid(activeGkWhite!) == _pid(outgoing)) {
+              activeGkWhite = null;
+            }
+          });
+          _saveMatchState();
+        } else {
+          _removePlayerFromMatch(outgoing);
+        }
+      },
+    );
+  }
+
+  void _performOneStepSubstitution(
+    Map<String, dynamic> outgoing,
+    Map<String, dynamic> incoming, {
+    required bool isRedTeam,
+    required bool isGk,
+  }) {
+    final prevRed = List<Map<String, dynamic>>.from(teamRed);
+    final prevWhite = List<Map<String, dynamic>>.from(teamWhite);
+    final prevPresent = List<Map<String, dynamic>>.from(presentPlayers);
+    final prevGkRed = activeGkRed;
+    final prevGkWhite = activeGkWhite;
+    final prevSubbedOut = List<SubbedOutEntry>.from(_currentSubbedOut);
+
+    final outId = _pid(outgoing);
+    setState(() {
+      if (isGk) {
+        if (isRedTeam) {
+          activeGkRed = incoming;
+        } else {
+          activeGkWhite = incoming;
+        }
+      } else {
+        final targetTeam = isRedTeam ? teamRed : teamWhite;
+        final idx = targetTeam.indexWhere((p) => _pid(p) == outId);
+        if (idx != -1) {
+          targetTeam[idx] = incoming;
+        }
+      }
+
+      // Quem sai vai para o fim da fila.
+      final pIdx = presentPlayers.indexWhere((p) => _pid(p) == outId);
+      if (pIdx != -1) {
+        final moved = presentPlayers.removeAt(pIdx);
+        presentPlayers.add(moved);
+      }
+
+      // Registra quem foi substituído para a escalação gravada no fim (SH8).
+      _currentSubbedOut = [
+        ..._currentSubbedOut.where((e) => e.playerId != outId),
+        SubbedOutEntry(
+          player: outgoing,
+          team: isRedTeam ? 'red' : 'white',
+          isGoalkeeper: isGk,
+        ),
+      ];
+    });
+    _saveMatchState();
+    unawaited(
+      SubstitutionStore.saveCurrent(widget.tournamentId, _currentSubbedOut),
+    );
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 5),
+        content: Row(
+          children: [
+            const Icon(Icons.arrow_downward, color: Colors.redAccent, size: 16),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                '${outgoing['name']}',
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.redAccent,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 6),
+              child: Icon(Icons.swap_horiz, color: Colors.white54, size: 16),
+            ),
+            const Icon(Icons.arrow_upward, color: Colors.greenAccent, size: 16),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                '${incoming['name']}',
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.greenAccent,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+        action: SnackBarAction(
+          label: 'Desfazer',
+          textColor: AppColors.goldAccent,
+          onPressed: () {
+            setState(() {
+              teamRed = prevRed;
+              teamWhite = prevWhite;
+              presentPlayers = prevPresent;
+              activeGkRed = prevGkRed;
+              activeGkWhite = prevGkWhite;
+              _currentSubbedOut = prevSubbedOut;
+            });
+            _saveMatchState();
+            unawaited(
+              SubstitutionStore.saveCurrent(
+                widget.tournamentId,
+                _currentSubbedOut,
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 
@@ -2020,7 +2209,11 @@ class _MatchScreenState extends State<MatchScreen>
           _saveMatchState();
         });
       },
-      onSubstitute: () => _showRemovePopup(player),
+      onSubstitute: () => _showSubstituteSheet(
+        player,
+        isRedTeam: isRedTeam,
+        isGk: isGk,
+      ),
       coringaEnabled: _coringaEnabled,
       isCoringaPlayer: isCoringaPlayer,
       isCoringaPending: isCoringaPending,
@@ -2042,7 +2235,29 @@ class _MatchScreenState extends State<MatchScreen>
     );
   }
 
-  Map<String, dynamic> _buildLocalMatchRecord() {
+  Map<String, dynamic> _buildLocalMatchRecord({
+    List<SubbedOutEntry> subbedOutSnap = const [],
+  }) {
+    // SH8: inclui substituídos no registro local sem repetir jogador (último time vence).
+    final redList = <Map<String, dynamic>>[];
+    final whiteList = <Map<String, dynamic>>[];
+    final finalIds = <String>{
+      for (final p in teamRed) _pid(p),
+      for (final p in teamWhite) _pid(p),
+      if (firstGkRed != null) _pid(firstGkRed!),
+      if (firstGkWhite != null) _pid(firstGkWhite!),
+    };
+    for (final entry in subbedOutSnap) {
+      if (entry.isGoalkeeper || finalIds.contains(entry.playerId)) continue;
+      if (entry.team == 'white') {
+        whiteList.add(entry.player);
+      } else {
+        redList.add(entry.player);
+      }
+    }
+    redList.addAll(teamRed);
+    whiteList.addAll(teamWhite);
+
     return {
       "match_id": DateTime.now().millisecondsSinceEpoch.toString(),
       "date": DateTime.now().toIso8601String(),
@@ -2051,8 +2266,8 @@ class _MatchScreenState extends State<MatchScreen>
       "scoreWhite": scoreWhite,
       "events": List.from(matchEvents),
       "players": {
-        "red": List.from(teamRed),
-        "white": List.from(teamWhite),
+        "red": redList,
+        "white": whiteList,
         "gk_red": firstGkRed,
         "gk_white": firstGkWhite,
       },
@@ -2091,12 +2306,21 @@ class _MatchScreenState extends State<MatchScreen>
     required int whiteScoreSnap,
     required int durationSnap,
     required DateTime startedAtSnap,
+    List<SubbedOutEntry> subbedOutSnap = const [],
   }) async {
     final List<Map<String, dynamic>> lineupMaps = buildMatchLineupMaps(
       redPlayers: redSnap,
       whitePlayers: whiteSnap,
       gkRed: gkRedSnap,
       gkWhite: gkWhiteSnap,
+      extraPlayers: [
+        for (final entry in subbedOutSnap)
+          (
+            player: entry.player,
+            team: entry.team,
+            isGoalkeeper: entry.isGoalkeeper,
+          ),
+      ],
     );
     final List<Map<String, dynamic>> eventMaps =
         _buildOutboxEventMaps(eventsSnap);
@@ -2319,7 +2543,10 @@ class _MatchScreenState extends State<MatchScreen>
       totalPlayers: widget.totalPlayers,
       gameCounts: isDraftMode
           ? null
-          : FinishedMatchInfo.countOutfieldGames(_finishedMatches),
+          : FinishedMatchInfo.countOutfieldGames(
+              _finishedMatches,
+              excludedByMatch: _subbedOutByMatch,
+            ),
       excludedIds: _activeGkIds,
     );
     final splitEnteringIds = enteringForSplit.map(_pid).toSet();
@@ -2474,18 +2701,30 @@ class _MatchScreenState extends State<MatchScreen>
     final int durationSnap = totalSecondsElapsed;
     final DateTime startedAtSnap = _lastStartTime ??
         DateTime.now().subtract(Duration(seconds: totalSecondsElapsed));
-    final Map<String, dynamic> matchRecord = _buildLocalMatchRecord();
+    final List<SubbedOutEntry> subbedOutSnap = List.from(_currentSubbedOut);
+    final Map<String, dynamic> matchRecord =
+        _buildLocalMatchRecord(subbedOutSnap: subbedOutSnap);
 
     setState(() {
       activeGkRed = null;
       activeGkWhite = null;
       firstGkRed = null;
       firstGkWhite = null;
+      _currentSubbedOut = [];
     });
     _saveMatchState();
+    unawaited(SubstitutionStore.clearCurrent(widget.tournamentId));
 
     // --- Persistência: nada aqui espera a rede ---------------------------
     final String matchId = const Uuid().v4();
+    if (subbedOutSnap.isNotEmpty) {
+      final subbedIds = subbedOutSnap.map((e) => e.playerId).toSet();
+      _subbedOutByMatch = await SubstitutionStore.recordMatchSubbedOut(
+        widget.tournamentId,
+        matchId,
+        subbedIds,
+      );
+    }
     await _enqueueFinishedMatch(
       matchId: matchId,
       redSnap: redSnap,
@@ -2497,6 +2736,7 @@ class _MatchScreenState extends State<MatchScreen>
       whiteScoreSnap: whiteScoreSnap,
       durationSnap: durationSnap,
       startedAtSnap: startedAtSnap,
+      subbedOutSnap: subbedOutSnap,
     );
 
     // Backup local do histórico: em segundo plano.
@@ -2596,7 +2836,10 @@ class _MatchScreenState extends State<MatchScreen>
         ? CoringaCalculator.normalPlayers(leavers, coringaEnabled: true)
         : leavers;
     if (queue.length < needed) {
-      final gameCounts = FinishedMatchInfo.countOutfieldGames(_finishedMatches);
+      final gameCounts = FinishedMatchInfo.countOutfieldGames(
+        _finishedMatches,
+        excludedByMatch: _subbedOutByMatch,
+      );
       final returning = EnteringPlayersCalculator.pickReturning(
         candidates: normalLeavers,
         count: needed - queue.length,

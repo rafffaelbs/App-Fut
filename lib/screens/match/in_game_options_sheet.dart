@@ -210,7 +210,7 @@ void showInGameOptionsSheet({
                   chip(Icons.swap_horiz_rounded, AppColors.orangeStreak,
                       'Trocar goleiro', onSwapGoalkeeper,
                       ctx: ctx),
-                if (isLinePlayer)
+                if (isLinePlayer || isGk)
                   chip(Icons.sync_alt, AppColors.textMuted, 'Substituir',
                       onSubstitute,
                       ctx: ctx),
