@@ -487,25 +487,18 @@ class _DemoData {
       {
         'type': 'goal',
         'team': 'red',
+        'player': 'Gabriel Silva',
         'player_id': 'p1',
-        'player_name': 'Gabriel Silva',
+        'assist': 'Lucas Mendes',
         'assist_id': 'p2',
-        'assist_name': 'Lucas Mendes',
-        'minute': 3,
+        'time': "02:15",
       },
       {
         'type': 'goal',
         'team': 'white',
+        'player': 'Thiago Pereira',
         'player_id': 'p7',
-        'player_name': 'Thiago Pereira',
-        'minute': 5,
-      },
-      {
-        'type': 'yellow_card',
-        'team': 'white',
-        'player_id': 'p8',
-        'player_name': 'Felipe Santos',
-        'minute': 6,
+        'time': "04:40",
       },
     ];
     return {
@@ -1025,7 +1018,7 @@ void main() {
       await _captureWidget(
         tester,
         filename: 'lote1_02_sessoes.png',
-        child: const SessionsScreen(groupId: _groupId),
+        child: const Scaffold(body: SafeArea(child: SessionsScreen(groupId: _groupId))),
       );
     });
 
@@ -1048,7 +1041,7 @@ void main() {
       await _captureWidget(
         tester,
         filename: 'lote1_04_jogadores.png',
-        child: const PlayersScreen(groupId: _groupId),
+        child: const Scaffold(body: SafeArea(child: PlayersScreen(groupId: _groupId))),
       );
     });
 
@@ -1063,6 +1056,13 @@ void main() {
           totalPlayers: 5,
           groupId: _groupId,
         ),
+        afterPump: (t) async {
+          final tab = find.text('PARTIDA');
+          if (tab.evaluate().isNotEmpty) {
+            await t.tap(tab.first);
+            await t.pumpAndSettle(const Duration(milliseconds: 200));
+          }
+        },
       );
     });
 
@@ -1078,7 +1078,7 @@ void main() {
           groupId: _groupId,
         ),
         afterPump: (t) async {
-          final tab = find.text('Próximos');
+          final tab = find.text('PRÓXIMOS');
           if (tab.evaluate().isNotEmpty) {
             await t.tap(tab.first);
             await t.pumpAndSettle(const Duration(milliseconds: 200));
@@ -1099,7 +1099,7 @@ void main() {
           groupId: _groupId,
         ),
         afterPump: (t) async {
-          final tab = find.textContaining('Chegada');
+          final tab = find.text('CHEGADA');
           if (tab.evaluate().isNotEmpty) {
             await t.tap(tab.first);
             await t.pumpAndSettle(const Duration(milliseconds: 200));
@@ -1574,6 +1574,13 @@ void main() {
               totalPlayers: 5,
               groupId: _groupId,
             ),
+            afterPump: (t) async {
+              final tab = find.text('PARTIDA');
+              if (tab.evaluate().isNotEmpty) {
+                await t.tap(tab.first);
+                await t.pumpAndSettle(const Duration(milliseconds: 200));
+              }
+            },
           );
         });
 
@@ -1626,6 +1633,13 @@ void main() {
             totalPlayers: 5,
             groupId: _groupId,
           ),
+          afterPump: (t) async {
+            final tab = find.text('PARTIDA');
+            if (tab.evaluate().isNotEmpty) {
+              await t.tap(tab.first);
+              await t.pumpAndSettle(const Duration(milliseconds: 200));
+            }
+          },
         );
       });
     }
