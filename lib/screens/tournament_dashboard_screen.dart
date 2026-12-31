@@ -57,7 +57,7 @@ class _TournamentDashboardScreenState extends State<TournamentDashboardScreen> {
       if (!isReadOnly)
         const BottomNavigationBarItem(
           icon: Icon(Icons.sports_soccer),
-          label: "Campo",
+          label: "Partida",
         ),
       const BottomNavigationBarItem(
         icon: Icon(Icons.leaderboard),

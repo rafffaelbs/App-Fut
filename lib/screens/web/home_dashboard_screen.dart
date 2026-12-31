@@ -299,7 +299,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         ? '($userSessions/${pctSessions.toStringAsFixed(0)}% participou)'
         : 'Total no grupo';
 
-    final playersSub = '(${ov.activePlayersSeason} ativos na temporada)';
+    final playersSub = ov.activePlayersSeason > 0
+        ? '(${ov.activePlayersSeason} ativos na temporada)'
+        : 'no elenco do grupo';
     final goalsSub =
         '${ov.averageGoalsPerMatch.toStringAsFixed(1)} por partida';
 

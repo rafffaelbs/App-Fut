@@ -7,6 +7,7 @@ import '../utils/group_history_mapper.dart';
 import '../models/player_model.dart';
 import '../widgets/shared/app_card.dart';
 import '../widgets/shared/app_confirm_dialog.dart';
+import '../widgets/shared/app_scroll_edge_fade.dart';
 import '../widgets/shared/app_segmented_tabs.dart';
 import '../widgets/shared/app_state_views.dart';
 import '../widgets/shared/icon_picker_modal.dart';
@@ -292,34 +293,36 @@ class _PlayersScreenState extends State<PlayersScreen> {
   Widget _buildFilterChips(AppThemeTokens tokens) {
     return SizedBox(
       height: 36,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        children: [
-          for (final f in _RosterFilter.values)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ChoiceChip(
-                label: Text(_filterLabels[f]!),
-                selected: _filter == f,
-                onSelected: (_) => setState(() => _filter = f),
-                showCheckmark: false,
-                backgroundColor: tokens.surface,
-                selectedColor: tokens.accent,
-                side: BorderSide(
-                  color: _filter == f ? tokens.accent : tokens.border,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(tokens.chipRadius),
-                ),
-                labelStyle: TextStyle(
-                  color: _filter == f ? tokens.onAccent : tokens.textMuted,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
+      child: AppScrollEdgeFade(
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          children: [
+            for (final f in _RosterFilter.values)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text(_filterLabels[f]!),
+                  selected: _filter == f,
+                  onSelected: (_) => setState(() => _filter = f),
+                  showCheckmark: false,
+                  backgroundColor: tokens.surface,
+                  selectedColor: tokens.accent,
+                  side: BorderSide(
+                    color: _filter == f ? tokens.accent : tokens.border,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(tokens.chipRadius),
+                  ),
+                  labelStyle: TextStyle(
+                    color: _filter == f ? tokens.onAccent : tokens.textMuted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -423,12 +426,16 @@ class _PlayersScreenState extends State<PlayersScreen> {
   }
 
   /// Menu ⋮ (só admin): remover exige confirmação.
-  Widget _removeMenu(AppThemeTokens tokens, Map<String, dynamic> player) {
+  Widget _removeMenu(
+    AppThemeTokens tokens,
+    Map<String, dynamic> player, {
+    Color? iconColor,
+  }) {
     return PopupMenuButton<String>(
       tooltip: 'Mais ações',
       padding: EdgeInsets.zero,
       color: tokens.surface,
-      icon: Icon(Icons.more_vert, size: 18, color: tokens.textMuted),
+      icon: Icon(Icons.more_vert, size: 18, color: iconColor ?? tokens.textMuted),
       onSelected: (_) => _confirmRemove(player),
       itemBuilder: (_) => [
         PopupMenuItem(
@@ -440,10 +447,12 @@ class _PlayersScreenState extends State<PlayersScreen> {
   }
 
   Widget _buildPlayerCard(AppThemeTokens tokens, Map<String, dynamic> player) {
+    final overall = _overallOf(player);
+    final cardIconColor = cardPaletteFor(tierForOverall(overall)).text;
     final card = FifaCard(
       name: player['name'] ?? '',
       iconPath: player['icon'],
-      overall: _overallOf(player),
+      overall: overall,
       attributes: player['community'] as CommunityAttributes?,
       frame: resolvePlayerFrame(player),
       onTap: () => _openPlayer(player),
@@ -457,9 +466,9 @@ class _PlayersScreenState extends State<PlayersScreen> {
           Positioned(
             top: 0,
             right: 0,
-            width: 32,
-            height: 32,
-            child: _removeMenu(tokens, player),
+            width: 36,
+            height: 36,
+            child: _removeMenu(tokens, player, iconColor: cardIconColor),
           ),
         ],
       ),
@@ -781,6 +790,9 @@ class _PlayersScreenState extends State<PlayersScreen> {
         ? _groups()
         : <MapEntry<String, List<Map<String, dynamic>>>>[];
     final total = groups.fold<int>(0, (n, g) => n + g.value.length);
+    final flatAlphaGridPlayers = (_grid && _groupBy == 'A-Z')
+        ? [for (final g in groups) ...g.value]
+        : const <Map<String, dynamic>>[];
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -805,8 +817,29 @@ class _PlayersScreenState extends State<PlayersScreen> {
                             )
                           : CustomScrollView(
                               slivers: [
-                                for (final g in groups)
-                                  ..._buildGroupSlivers(tokens, g.key, g.value),
+                                if (_grid && _groupBy == 'A-Z')
+                                  SliverPadding(
+                                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                                    sliver: SliverGrid(
+                                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                                        crossAxisCount: 2,
+                                        crossAxisSpacing: 12,
+                                        mainAxisSpacing: 14,
+                                        childAspectRatio:
+                                            FifaCard.designWidth / FifaCard.designHeight,
+                                      ),
+                                      delegate: SliverChildBuilderDelegate(
+                                        (_, i) => _buildPlayerCard(
+                                          tokens,
+                                          flatAlphaGridPlayers[i],
+                                        ),
+                                        childCount: flatAlphaGridPlayers.length,
+                                      ),
+                                    ),
+                                  )
+                                else
+                                  for (final g in groups)
+                                    ..._buildGroupSlivers(tokens, g.key, g.value),
                                 // Margem para o botão flutuante não cobrir as cartas.
                                 const SliverToBoxAdapter(child: SizedBox(height: 100)),
                               ],
