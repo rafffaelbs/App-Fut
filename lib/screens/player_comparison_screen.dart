@@ -335,63 +335,46 @@ class _PlayerComparisonScreenState extends State<PlayerComparisonScreen> {
     AppThemeTokens tokens,
     Map<String, dynamic> player,
     Color color,
-    MainAxisAlignment alignment,
   ) {
     final String name = player['name'] ?? 'Desconhecido';
     final String initial = name.isNotEmpty ? name[0].toUpperCase() : '?';
     final String? icon = player['icon'];
 
-    return Row(
-      mainAxisAlignment: alignment,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        if (alignment == MainAxisAlignment.start) ...[
-          CircleAvatar(
-            radius: 20,
-            backgroundColor: tokens.surfaceAlt,
-            child: icon != null
-                ? ClipOval(
-                    child: Padding(
-                      padding: const EdgeInsets.all(4),
-                      child: Image.asset(icon, fit: BoxFit.contain),
-                    ),
-                  )
-                : Text(initial,
-                    style: TextStyle(
-                        color: color,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16)),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-              child: Text(name,
+        CircleAvatar(
+          radius: 22,
+          backgroundColor: tokens.surfaceAlt,
+          child: icon != null
+              ? ClipOval(
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Image.asset(icon, fit: BoxFit.contain),
+                  ),
+                )
+              : Text(
+                  initial,
                   style: TextStyle(
-                      color: color, fontSize: 16, fontWeight: FontWeight.bold),
-                  overflow: TextOverflow.ellipsis)),
-        ] else ...[
-          Expanded(
-              child: Text(name,
-                  style: TextStyle(
-                      color: color, fontSize: 16, fontWeight: FontWeight.bold),
-                  textAlign: TextAlign.right,
-                  overflow: TextOverflow.ellipsis)),
-          const SizedBox(width: 8),
-          CircleAvatar(
-            radius: 20,
-            backgroundColor: tokens.surfaceAlt,
-            child: icon != null
-                ? ClipOval(
-                    child: Padding(
-                      padding: const EdgeInsets.all(4),
-                      child: Image.asset(icon, fit: BoxFit.contain),
-                    ),
-                  )
-                : Text(initial,
-                    style: TextStyle(
-                        color: color,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16)),
+                    color: color,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          name,
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: color,
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+            height: 1.2,
           ),
-        ]
+        ),
       ],
     );
   }
@@ -557,23 +540,27 @@ class _PlayerComparisonScreenState extends State<PlayerComparisonScreen> {
                     children: [
                       // Head-to-Head Header
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           Expanded(
-                              child: _buildPlayerHeader(tokens, player1,
-                                  colorP1, MainAxisAlignment.start)),
-                          Text(
-                            ' VS ',
-                            style: TextStyle(
-                              fontFamily: tokens.displayFontFamily,
-                              color: tokens.textMuted,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              fontStyle: FontStyle.italic,
+                            child: _buildPlayerHeader(tokens, player1, colorP1),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            child: Text(
+                              'VS',
+                              style: TextStyle(
+                                fontFamily: tokens.displayFontFamily,
+                                color: tokens.textMuted,
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                fontStyle: FontStyle.italic,
+                              ),
                             ),
                           ),
                           Expanded(
-                              child: _buildPlayerHeader(
-                                  tokens, player2, colorP2, MainAxisAlignment.end)),
+                            child: _buildPlayerHeader(tokens, player2, colorP2),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 24),
@@ -603,6 +590,7 @@ class _PlayerComparisonScreenState extends State<PlayerComparisonScreen> {
                                 borderData: FlBorderData(show: false),
                                 radarBorderData:
                                     const BorderSide(color: Colors.transparent),
+                                titlePositionPercentageOffset: 0.18,
                                 getTitle: (index, angle) {
                                   final text = [
                                     'Ataque',
@@ -612,7 +600,9 @@ class _PlayerComparisonScreenState extends State<PlayerComparisonScreen> {
                                     'Gana'
                                   ][index];
                                   return RadarChartTitle(
-                                      text: text, angle: angle);
+                                    text: text,
+                                    angle: 0,
+                                  );
                                 },
                                 dataSets: [
                                   RadarDataSet(

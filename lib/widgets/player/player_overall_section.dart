@@ -336,14 +336,27 @@ class PlayerOverallSection extends StatelessWidget {
               Icon(Icons.analytics, color: tokens.accentText),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  'Nota do App (histórico completo)',
-                  style: TextStyle(
-                    fontFamily: tokens.bodyFontFamily,
-                    color: tokens.textPrimary,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Nota do App',
+                      style: TextStyle(
+                        fontFamily: tokens.bodyFontFamily,
+                        color: tokens.textPrimary,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      'Histórico completo',
+                      style: TextStyle(
+                        fontFamily: tokens.bodyFontFamily,
+                        color: tokens.textMuted,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               GestureDetector(
@@ -353,7 +366,8 @@ class PlayerOverallSection extends StatelessWidget {
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
                     color: notaColor,
-                    borderRadius: BorderRadius.circular(tokens.chipRadius),
+                    borderRadius:
+                        BorderRadius.circular(tokens.ratingPillRadius),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,

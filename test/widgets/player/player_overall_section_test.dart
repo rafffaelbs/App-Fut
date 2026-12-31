@@ -37,7 +37,8 @@ void main() {
       onShowRatingBreakdown: () => breakdownTapped = true,
     )));
 
-    expect(find.text('Nota do App (histórico completo)'), findsOneWidget);
+    expect(find.text('Nota do App'), findsOneWidget);
+    expect(find.text('Histórico completo'), findsOneWidget);
     expect(find.text('7.5 / 10'), findsOneWidget);
     expect(find.text('72'), findsOneWidget);
     expect(
