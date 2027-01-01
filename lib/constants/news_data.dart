@@ -73,6 +73,10 @@ const _releases = <NewsRelease>[
         _apps,
       ),
       NewsItem(
+        'Compartilhe a carta do jogador como imagem direto da tela do jogador.',
+        _apps,
+      ),
+      NewsItem(
         'Boas-vindas no primeiro uso com escolha do tema do app.',
         _apps,
       ),

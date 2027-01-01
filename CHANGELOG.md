@@ -16,7 +16,7 @@ Versão do app mantida em `1.2.0+15`.
 - **SH6 (pessoal):** Controle de anotador único por pelada (`sessions.live_extras.editor`), detecção de partidas repetidas (`group_conflicts`), tela "Revisar conflitos" (pendentes, resolvidos e possíveis repetidos) e proteção contra edição simultânea.
 - **T-B5b (pessoal):** Descarte seguro de partidas com erro permanente na fila, apagando no servidor apenas se a partida estiver incompleta.
 - **SH3 (pessoal e Peladex):** Foto própria do jogador com recorte quadrado (512×512 PNG até 512 KB), widget unificado `PlayerImage`, armazenamento em nuvem (`player-photos`, limite de 50 por grupo) e tabela local `player_photos` no Peladex (drift `schemaVersion = 3`).
-- **SH4 (pessoal e Peladex):** Boas-vindas com escolha de tema no primeiro uso (`welcome_seen_v1`), animações leves respeitando `disableAnimations`, testes de acessibilidade e Novidades atualizadas.
+- **SH4 (pessoal e Peladex):** Boas-vindas com escolha de tema no primeiro uso (`welcome_seen_v1`), cartão do jogador compartilhável como imagem (`PlayerDetailScreen`), animações leves respeitando `disableAnimations`, acessibilidade 48dp/130% e Novidades atualizadas.
 
 ---
 
