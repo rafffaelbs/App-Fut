@@ -15,3 +15,11 @@ Future<void> shareSessionText(String text) async {
 Future<void> exportHistoryJson(String jsonString) async {
   throw UnsupportedError('Exportar histórico não é suportado na web.');
 }
+
+Future<void> shareCsvFile(
+  String csvContent, {
+  required String fileName,
+  String? text,
+}) async {
+  throw UnsupportedError('Compartilhar CSV não é suportado na web.');
+}
