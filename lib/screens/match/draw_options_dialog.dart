@@ -10,71 +10,94 @@ void showSorteioOptionsDialog({
   required int activePlayersCount,
   required VoidCallback onDrawAll,
   required VoidCallback onDrawFirst,
+  bool initialAvoidRepeatPairs = false,
+  ValueChanged<bool>? onAvoidRepeatPairsChanged,
 }) {
   final int n = totalPlayersPerTeam * 2;
+  bool avoidRepeatPairs = initialAvoidRepeatPairs;
   showDialog(
     context: context,
-    builder: (ctx) {
-      final tokens = ctx.appTokens;
-      return AlertDialog(
-        backgroundColor: tokens.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(tokens.cardRadius),
-          side: BorderSide(color: tokens.border, width: tokens.borderWidth),
-        ),
-        title: Text(
-          'Sorteio Nivelado',
-          style: TextStyle(color: tokens.textPrimary),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: Icon(Icons.people, color: tokens.warning),
-              title: Text(
-                'Sortear todos os jogadores',
-                style: TextStyle(color: tokens.textPrimary),
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setSt) {
+        final tokens = ctx.appTokens;
+        return AlertDialog(
+          backgroundColor: tokens.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(tokens.cardRadius),
+            side: BorderSide(color: tokens.border, width: tokens.borderWidth),
+          ),
+          title: Text(
+            'Sorteio Nivelado',
+            style: TextStyle(color: tokens.textPrimary),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  'Evitar duplas repetidas',
+                  style: TextStyle(color: tokens.textPrimary, fontSize: 14),
+                ),
+                subtitle: Text(
+                  'Entre times equilibrados, prefere repetir menos duplas das últimas peladas',
+                  style: TextStyle(color: tokens.textMuted, fontSize: 12),
+                ),
+                value: avoidRepeatPairs,
+                activeThumbColor: tokens.accentText,
+                onChanged: (value) {
+                  setSt(() => avoidRepeatPairs = value);
+                  onAvoidRepeatPairsChanged?.call(value);
+                },
               ),
-              subtitle: Text(
-                activePlayersCount > n
-                    ? 'Sorteia $n entre os $activePlayersCount presentes (quem desistiu fica de fora) e monta times equilibrados pelo Overall'
-                    : 'Distribui os $activePlayersCount jogadores (sem os desistentes) em dois times equilibrados pelo Overall',
-                style: TextStyle(color: tokens.textMuted, fontSize: 12),
+              Divider(color: tokens.border),
+              ListTile(
+                leading: Icon(Icons.people, color: tokens.warning),
+                title: Text(
+                  'Sortear todos os jogadores',
+                  style: TextStyle(color: tokens.textPrimary),
+                ),
+                subtitle: Text(
+                  activePlayersCount > n
+                      ? 'Sorteia $n entre os $activePlayersCount presentes (quem desistiu fica de fora) e monta times equilibrados pelo Overall'
+                      : 'Distribui os $activePlayersCount jogadores (sem os desistentes) em dois times equilibrados pelo Overall',
+                  style: TextStyle(color: tokens.textMuted, fontSize: 12),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  onDrawAll();
+                },
               ),
-              onTap: () {
-                Navigator.pop(ctx);
-                onDrawAll();
-              },
-            ),
-            Divider(color: tokens.border),
-            ListTile(
-              leading: Icon(Icons.filter_list, color: tokens.success),
-              title: Text(
-                'Sortear os $n primeiros',
-                style: TextStyle(color: tokens.textPrimary),
+              Divider(color: tokens.border),
+              ListTile(
+                leading: Icon(Icons.filter_list, color: tokens.success),
+                title: Text(
+                  'Sortear os $n primeiros',
+                  style: TextStyle(color: tokens.textPrimary),
+                ),
+                subtitle: Text(
+                  'Apenas os $n primeiros da chegada serão sorteados ($totalPlayersPerTeam por time)',
+                  style: TextStyle(color: tokens.textMuted, fontSize: 12),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  onDrawFirst();
+                },
               ),
-              subtitle: Text(
-                'Apenas os $n primeiros da chegada serão sorteados ($totalPlayersPerTeam por time)',
-                style: TextStyle(color: tokens.textMuted, fontSize: 12),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(
+                'Cancelar',
+                style: TextStyle(color: tokens.textMuted),
               ),
-              onTap: () {
-                Navigator.pop(ctx);
-                onDrawFirst();
-              },
             ),
           ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(
-              'Cancelar',
-              style: TextStyle(color: tokens.textMuted),
-            ),
-          ),
-        ],
-      );
-    },
+        );
+      },
+    ),
   );
 }
 
