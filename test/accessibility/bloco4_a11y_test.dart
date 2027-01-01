@@ -46,17 +46,21 @@ void main() {
     );
   });
 
-  testWidgets('WelcomeThemeScreen atende diretrizes de toque (a11y)', (tester) async {
+  testWidgets('WelcomeThemeScreen atende diretrizes de toque 48dp e fonte 130% (a11y)', (tester) async {
     var continued = false;
     final handle = tester.ensureSemantics();
     await tester.pumpWidget(
-      MaterialApp(
-        theme: ThemeData.dark(),
-        home: WelcomeThemeScreen(onContinue: () => continued = true),
+      MediaQuery(
+        data: const MediaQueryData(textScaler: TextScaler.linear(1.3)),
+        child: MaterialApp(
+          theme: ThemeData.dark(),
+          home: WelcomeThemeScreen(onContinue: () => continued = true),
+        ),
       ),
     );
     await tester.pumpAndSettle();
 
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     await tester.tap(find.text('Pular'));
     await tester.pumpAndSettle();
