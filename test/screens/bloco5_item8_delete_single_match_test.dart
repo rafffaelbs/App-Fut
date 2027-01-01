@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:app_do_fut/app/app_features.dart';
@@ -59,12 +60,39 @@ class _InMemoryMatchesRepository extends StubMatchesRepository {
   final ActionLogsRepository? logs;
   final List<String> deletedIds = [];
   Object? deleteError;
+  Future<void> Function(String matchId, MatchModel model)? onSavePendingMatch;
 
   _InMemoryMatchesRepository({
     required this.groupId,
     required List<MatchModel> initial,
     this.logs,
   }) : items = List<MatchModel>.from(initial);
+
+  @override
+  Future<void> savePendingMatch({
+    required String matchId,
+    required Map<String, dynamic> match,
+    required List<Map<String, dynamic>> lineups,
+    required List<Map<String, dynamic>> events,
+    bool isRetry = false,
+  }) async {
+    final model = MatchModel(
+      id: matchId,
+      sessionId: match['session_id']?.toString() ?? '',
+      teamAScore: (match['score_red'] as num?)?.toInt() ?? 0,
+      teamBScore: (match['score_white'] as num?)?.toInt() ?? 0,
+      startTime: DateTime.tryParse(match['played_at']?.toString() ?? ''),
+      durationSeconds: (match['duration_seconds'] as num?)?.toInt(),
+      lineups: const [],
+      events: const [],
+    );
+    if (onSavePendingMatch != null) {
+      await onSavePendingMatch!(matchId, model);
+    }
+    if (!items.any((m) => m.id == matchId)) {
+      items.add(model);
+    }
+  }
 
   @override
   Future<List<MatchModel>> getMatchesBySession(String sessionId) async =>
@@ -96,11 +124,19 @@ class _InMemoryMatchesRepository extends StubMatchesRepository {
   }
 }
 
-class _TrackingOutbox implements MatchOutbox {
+class _TrackingOutbox implements MatchOutbox, MatchOutboxDeletionGuard {
   final List<String> removedIds = [];
   final SupabaseMatchOutbox _delegate;
 
   _TrackingOutbox(this._delegate);
+
+  @override
+  Future<void> beginDeleteMatch(String matchId) =>
+      _delegate.beginDeleteMatch(matchId);
+
+  @override
+  void cancelDeleteMatch(String matchId) =>
+      _delegate.cancelDeleteMatch(matchId);
 
   @override
   ValueListenable<int> get pending => _delegate.pending;
@@ -461,5 +497,94 @@ void main() {
 
     expect(find.byTooltip('Apagar partida'), findsNothing);
     expect(find.byTooltip('Editar partida'), findsNothing);
+  });
+
+  testWidgets(
+      'HistoryScreen: apagar partida enquanto flush envia ela aguarda o envio terminar antes do deleteMatch (não regrava)',
+      (tester) async {
+    final m1 = makeMatch('m-1', 2, 1, DateTime(2027, 1, 1, 10, 0));
+
+    SharedPreferences.setMockInitialValues({
+      PrefsMatchHistoryStore.keyFor(sessionId): jsonEncode([
+        {'id': 'm-1', 'scoreRed': 2, 'scoreWhite': 1},
+      ]),
+      'pending_matches_v1': jsonEncode([
+        {
+          'match_id': 'm-1',
+          'match': {
+            'session_id': sessionId,
+            'group_id': groupId,
+            'score_red': 2,
+            'score_white': 1,
+            'played_at': DateTime(2027, 1, 1, 10, 0).toIso8601String(),
+            'duration_seconds': 480,
+          },
+          'lineups': [],
+          'events': [],
+        },
+      ]),
+    });
+
+    final saveStarted = Completer<void>();
+    final allowSaveFinish = Completer<void>();
+
+    final matchesRepo = _InMemoryMatchesRepository(
+      groupId: groupId,
+      initial: [m1],
+    )..onSavePendingMatch = (matchId, model) async {
+        if (matchId == 'm-1') {
+          if (!saveStarted.isCompleted) saveStarted.complete();
+          await allowSaveFinish.future;
+        }
+      };
+
+    final rawOutbox = SupabaseMatchOutbox(matchesRepository: matchesRepo);
+    final outbox = _TrackingOutbox(rawOutbox);
+    final historyStore = _TrackingHistoryStore(PrefsMatchHistoryStore());
+
+    setupTestAppServices(
+      features: const AppFeatures.personal(),
+      matches: matchesRepo,
+      permissions: StubPermissionService(adminResult: true),
+      outbox: outbox,
+      matchHistory: historyStore,
+    );
+
+    // Inicia o flush em segundo plano — fica bloqueado no POST de m-1.
+    final flushFuture = rawOutbox.flush();
+    await saveStarted.future;
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: HistoryScreen(
+          groupId: groupId,
+          tournamentId: sessionId,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Admin confirma a exclusão de m-1 enquanto savePendingMatch('m-1') ainda está em andamento.
+    await tester.tap(find.byTooltip('Apagar partida'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Apagar partida'));
+    await tester.pump();
+
+    // Enquanto o POST estiver em andamento, deleteMatch ainda NÃO deve ter rodado.
+    expect(matchesRepo.deletedIds, isEmpty,
+        reason: 'deleteMatch deve esperar o envio em andamento terminar');
+
+    // Libera o POST no servidor (que regrava m-1 no repositório em memória).
+    allowSaveFinish.complete();
+    await flushFuture;
+    await tester.pumpAndSettle();
+
+    // Depois que o POST terminou, deleteMatch rodou e apagou definitivamente.
+    expect(matchesRepo.deletedIds, ['m-1']);
+    expect(matchesRepo.items, isEmpty,
+        reason: 'm-1 não pode reaparecer no servidor após o delete');
+    expect(rawOutbox.pending.value, 0);
+    final remaining = await SupabaseMatchOutbox.readAll();
+    expect(remaining, isEmpty);
   });
 }

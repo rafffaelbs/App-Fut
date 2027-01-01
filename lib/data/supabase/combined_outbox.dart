@@ -10,7 +10,7 @@ import 'supabase_setup_outbox.dart';
 /// sobem depois que não resta nada pendente na preparação (assim nunca dá
 /// erro 23503 por referenciar pelada/jogador que ainda não existe no servidor).
 /// Os números do selo (pending/failed) somam as duas filas.
-class CombinedOutbox implements MatchOutbox {
+class CombinedOutbox implements MatchOutbox, MatchOutboxDeletionGuard {
   CombinedOutbox({
     required SupabaseSetupOutbox setup,
     required MatchOutbox matches,
@@ -112,6 +112,22 @@ class CombinedOutbox implements MatchOutbox {
       await _setup.discardFailed(id);
     } else {
       await _matches.discardFailed(id);
+    }
+  }
+
+  @override
+  Future<void> beginDeleteMatch(String matchId) async {
+    final matches = _matches;
+    if (matches is MatchOutboxDeletionGuard) {
+      await (matches as MatchOutboxDeletionGuard).beginDeleteMatch(matchId);
+    }
+  }
+
+  @override
+  void cancelDeleteMatch(String matchId) {
+    final matches = _matches;
+    if (matches is MatchOutboxDeletionGuard) {
+      (matches as MatchOutboxDeletionGuard).cancelDeleteMatch(matchId);
     }
   }
 

@@ -5,6 +5,7 @@ import 'package:app_do_fut/theme/app_theme_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:app_do_fut/app/app_services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../domain/services/match_outbox.dart';
 import '../services/admin_action_gate.dart';
 import '../services/troca_store.dart';
 import '../models/match_model.dart';
@@ -380,9 +381,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Future<void> _deleteSingleMatch(HistoryMatch match) async {
     if (!_canAdminister) return;
     setState(() => isLoading = true);
+    final outbox = AppServices.instance.outbox;
+    final guard = outbox is MatchOutboxDeletionGuard
+        ? outbox as MatchOutboxDeletionGuard
+        : null;
+    await guard?.beginDeleteMatch(match.id);
     try {
       await AppServices.instance.matches.deleteMatch(match.id);
-      await AppServices.instance.outbox.removeByMatchId(match.id);
+      await outbox.removeByMatchId(match.id);
       await AppServices.instance.matchHistory
           .removeFromSession(widget.tournamentId, match.id);
       await TrocaStore.deleteForMatch(match.id);
@@ -395,6 +401,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         );
       }
     } catch (e) {
+      guard?.cancelDeleteMatch(match.id);
       debugPrint('Error deleting match: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

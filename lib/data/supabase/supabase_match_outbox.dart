@@ -30,7 +30,7 @@ bool isPermanentOutboxError(Object error) {
 /// localmente (1 escrita rápida), a UI segue na hora, e este serviço envia em
 /// segundo plano, com retry automático se a rede falhar. O envio é idempotente
 /// (o id da partida é gerado no app), então tentar de novo não duplica nada.
-class SupabaseMatchOutbox implements MatchOutbox {
+class SupabaseMatchOutbox implements MatchOutbox, MatchOutboxDeletionGuard {
   final MatchesRepository _matchesRepository;
   final ConflictsRepository? _conflictsRepository;
   final Future<String?> Function(String groupId)? _uploaderNameResolver;
@@ -68,6 +68,10 @@ class SupabaseMatchOutbox implements MatchOutbox {
   bool _flushing = false;
   Timer? _retryTimer;
   int _retryDelaySeconds = 5;
+  final Set<String> _deletedOrCancelledIds = {};
+  String? _inFlightMatchId;
+  Completer<void>? _inFlightCompleter;
+  Completer<void>? _flushCompleter;
 
   @visibleForTesting
   Timer? get retryTimer => _retryTimer;
@@ -127,13 +131,19 @@ class SupabaseMatchOutbox implements MatchOutbox {
   Future<void> flush() async {
     if (_flushing) return;
     _flushing = true;
+    final flushCompleter = Completer<void>();
+    _flushCompleter = flushCompleter;
     try {
       final prefs = await SharedPreferences.getInstance();
       _updateCounts(_read(prefs));
 
       while (true) {
         final jobs = _read(prefs);
-        final jobIndex = jobs.indexWhere((j) => j['status'] != 'failed');
+        final jobIndex = jobs.indexWhere(
+          (j) =>
+              j['status'] != 'failed' &&
+              !_deletedOrCancelledIds.contains(j['match_id'].toString()),
+        );
         if (jobIndex == -1) break;
 
         final job = jobs[jobIndex];
@@ -141,6 +151,10 @@ class SupabaseMatchOutbox implements MatchOutbox {
         final attempts = (job['attempts'] as num?)?.toInt() ?? 0;
         final permanentFailures =
             (job['permanent_failures'] as num?)?.toInt() ?? 0;
+
+        final inFlightCompleter = Completer<void>();
+        _inFlightMatchId = matchId;
+        _inFlightCompleter = inFlightCompleter;
 
         try {
           final matchMap = Map<String, dynamic>.from(job['match'] as Map);
@@ -158,6 +172,9 @@ class SupabaseMatchOutbox implements MatchOutbox {
               match: matchMap,
               lineups: lineupsList,
             );
+            if (_deletedOrCancelledIds.contains(matchId)) {
+              continue;
+            }
             if (existingId != null) {
               final groupId = matchMap['group_id']?.toString() ?? '';
               final sessionId = matchMap['session_id']?.toString();
@@ -166,6 +183,9 @@ class SupabaseMatchOutbox implements MatchOutbox {
                 try {
                   uploaderName = await _uploaderNameResolver(groupId);
                 } catch (_) {}
+              }
+              if (_deletedOrCancelledIds.contains(matchId)) {
+                continue;
               }
               final savedConflict =
                   await _conflictsRepository.createMatchConflict(
@@ -194,6 +214,10 @@ class SupabaseMatchOutbox implements MatchOutbox {
             }
           }
 
+          if (_deletedOrCancelledIds.contains(matchId)) {
+            continue;
+          }
+
           await _matchesRepository.savePendingMatch(
             matchId: matchId,
             match: matchMap,
@@ -210,6 +234,9 @@ class SupabaseMatchOutbox implements MatchOutbox {
           lastError.value = null;
           _retryDelaySeconds = 5;
         } catch (e) {
+          if (_deletedOrCancelledIds.contains(matchId)) {
+            continue;
+          }
           debugPrint('SupabaseMatchOutbox: falha ao enviar $matchId: $e');
           final isPermanent = isPermanentOutboxError(e);
 
@@ -268,10 +295,22 @@ class SupabaseMatchOutbox implements MatchOutbox {
             _scheduleRetry();
             break;
           }
+        } finally {
+          if (_inFlightMatchId == matchId) {
+            _inFlightMatchId = null;
+            _inFlightCompleter = null;
+          }
+          if (!inFlightCompleter.isCompleted) {
+            inFlightCompleter.complete();
+          }
         }
       }
     } finally {
       _flushing = false;
+      _flushCompleter = null;
+      if (!flushCompleter.isCompleted) {
+        flushCompleter.complete();
+      }
     }
   }
 
@@ -291,6 +330,7 @@ class SupabaseMatchOutbox implements MatchOutbox {
 
   @override
   Future<void> retryFailed(String matchId) async {
+    if (_deletedOrCancelledIds.contains(matchId)) return;
     final prefs = await SharedPreferences.getInstance();
     final jobs = _read(prefs);
     bool found = false;
@@ -332,13 +372,32 @@ class SupabaseMatchOutbox implements MatchOutbox {
   }
 
   @override
+  Future<void> beginDeleteMatch(String matchId) async {
+    _deletedOrCancelledIds.add(matchId);
+    if (_inFlightMatchId == matchId && _inFlightCompleter != null) {
+      await _inFlightCompleter!.future;
+    }
+  }
+
+  @override
+  void cancelDeleteMatch(String matchId) {
+    _deletedOrCancelledIds.remove(matchId);
+  }
+
+  @override
   Future<void> removeByMatchId(String matchId) async {
+    _deletedOrCancelledIds.add(matchId);
     final prefs = await SharedPreferences.getInstance();
     final jobs = _read(prefs);
     final countBefore = jobs.length;
     jobs.removeWhere((j) => j['match_id'].toString() == matchId);
     if (jobs.length != countBefore) {
       await _write(prefs, jobs);
+    }
+    if (_inFlightMatchId == matchId && _inFlightCompleter != null) {
+      await _inFlightCompleter!.future;
+    } else if (_flushing && _flushCompleter != null) {
+      await _flushCompleter!.future;
     }
   }
 
