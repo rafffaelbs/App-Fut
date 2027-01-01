@@ -66,6 +66,96 @@ List<AppNews> newsFor(NewsApp app) {
 
 const _releases = <NewsRelease>[
   NewsRelease(
+    title: 'Versão 1.3.0',
+    period: 'janeiro de 2027',
+    items: [
+      NewsItem(
+        'Abre direto no último grupo usado, com um menu novo para trocar, '
+        'criar ou editar grupos.',
+        _pessoal,
+      ),
+      NewsItem(
+        'Tela sempre ligada enquanto a partida está aberta (pode desligar nas '
+        'Configurações).',
+        _apps,
+      ),
+      NewsItem(
+        'Modo placar: números gigantes e cronômetro na tela, para deixar o '
+        'celular na beira da quadra.',
+        _apps,
+      ),
+      NewsItem(
+        'Trocar jogadores entre os dois times em um toque, com opção de '
+        'Desfazer.',
+        _apps,
+      ),
+      NewsItem(
+        'Colar a lista do WhatsApp para marcar os confirmados e registrar a '
+        'chegada na quadra na hora.',
+        _apps,
+      ),
+      NewsItem(
+        'Controle de pagamento da pelada com Pix Copia e Cola e lista de quem '
+        'pagou ou falta pagar.',
+        _pessoal,
+      ),
+      NewsItem(
+        'Controle de pagamento da pelada com Pix Copia e Cola, incluído no '
+        'backup.',
+        _peladex,
+      ),
+      NewsItem(
+        'Som de gol local para os jogadores (salvo no backup).',
+        _peladex,
+      ),
+      NewsItem(
+        'Opção no sorteio para evitar duplas repetidas das últimas peladas.',
+        _apps,
+      ),
+      NewsItem(
+        'Dá para apagar uma partida só pelo histórico, sem mexer nas outras.',
+        _apps,
+      ),
+      NewsItem(
+        'Resumo completo da pelada: texto para o WhatsApp, imagem completa e '
+        'cartão para stories.',
+        _apps,
+      ),
+      NewsItem(
+        'Resumo e compartilhamento da pelada atualizados.',
+        _site,
+      ),
+      NewsItem(
+        'Retrospectiva do ano do grupo e de cada jogador, com cartão para '
+        'stories.',
+        _apps,
+      ),
+      NewsItem('Retrospectiva do ano do grupo.', _site),
+      NewsItem(
+        'Fila de agora atualizando sozinha a cada 30 segundos.',
+        _pessoal,
+      ),
+      NewsItem(
+        'Fila de agora atualizando sozinha a cada 60 segundos.',
+        _site,
+      ),
+      NewsItem(
+        'Importar notas por arquivo .csv, com conferência antes de aplicar.',
+        _pessoal,
+      ),
+      NewsItem(
+        'Importar notas por arquivo .csv, com planilha modelo para enviar aos '
+        'amigos.',
+        _peladex,
+      ),
+      NewsItem(
+        'Backup mais claro: aviso para salvar no Google Drive, data do último '
+        'backup e lembrete após 14 dias.',
+        _peladex,
+      ),
+    ],
+  ),
+  NewsRelease(
     title: 'Atualização de 01/01/2027',
     items: [
       NewsItem(

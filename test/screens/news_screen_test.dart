@@ -82,6 +82,37 @@ void main() {
     expect(find.text('Documento técnico'), findsNothing);
   });
 
+  testWidgets('Versão 1.3.0 aparece corretamente em cada app', (tester) async {
+    // App pessoal
+    await pump(tester, NewsApp.pessoal);
+    expect(find.text('Versão 1.3.0'), findsOneWidget);
+    expect(find.textContaining('último grupo usado'), findsOneWidget);
+    expect(find.textContaining('Modo placar'), findsOneWidget);
+    expect(find.textContaining('30 segundos'), findsOneWidget);
+    expect(find.textContaining('Google Drive'), findsNothing);
+    expect(find.textContaining('planilha modelo'), findsNothing);
+    expect(find.textContaining('60 segundos'), findsNothing);
+
+    // Peladex
+    await pump(tester, NewsApp.peladex);
+    expect(find.text('Versão 1.3.0'), findsOneWidget);
+    expect(find.textContaining('Som de gol local'), findsOneWidget);
+    expect(find.textContaining('Google Drive'), findsOneWidget);
+    expect(find.textContaining('planilha modelo'), findsOneWidget);
+    expect(find.textContaining('último grupo usado'), findsNothing);
+    expect(find.textContaining('30 segundos'), findsNothing);
+    expect(find.textContaining('60 segundos'), findsNothing);
+
+    // Site
+    await pump(tester, NewsApp.site);
+    expect(find.text('Versão 1.3.0'), findsOneWidget);
+    expect(find.textContaining('60 segundos'), findsOneWidget);
+    expect(find.textContaining('Retrospectiva do ano do grupo.'), findsOneWidget);
+    expect(find.textContaining('Google Drive'), findsNothing);
+    expect(find.textContaining('Modo placar'), findsNothing);
+    expect(find.textContaining('30 segundos'), findsNothing);
+  });
+
   testWidgets('abre em todos os estilos, claro e escuro', (tester) async {
     for (final style in AppStyle.values) {
       for (final mode in [ThemeMode.light, ThemeMode.dark]) {
