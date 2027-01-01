@@ -49,6 +49,9 @@ class FakeAuthService implements AuthService {
   bool get isSignedIn => signedIn;
 
   @override
+  bool get hasGoogleIdentity => false;
+
+  @override
   Stream<bool> get signedInChanges => _controller.stream;
 
   void emitSignedIn(bool value) {
@@ -58,6 +61,15 @@ class FakeAuthService implements AuthService {
 
   @override
   Future<void> signIn(String email, String password) async {}
+
+  @override
+  Future<void> signInWithGoogle({String? redirectTo}) async {}
+
+  @override
+  Future<void> linkGoogleIdentity({String? redirectTo}) async {}
+
+  @override
+  Future<void> refreshSession() async {}
 
   @override
   Future<void> signOut() async {

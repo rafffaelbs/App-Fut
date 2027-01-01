@@ -20,8 +20,10 @@ import 'manage_formations_screen.dart';
 import 'action_logs_screen.dart';
 import 'conflicts_screen.dart';
 import 'share_link_screen.dart';
+import '../domain/services/auth_service.dart';
 import '../services/admin_action_gate.dart';
 import '../services/screen_wakelock_service.dart';
+import '../widgets/shared/google_g_icon.dart';
 
 class SettingsScreen extends StatefulWidget {
   final String groupId;
@@ -67,6 +69,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String _adminGateMode = AdminGatePrefs.modeDevice;
   bool _hasAdminPassword = false;
   int _pendingConflictsCount = 0;
+  bool _linkingGoogle = false;
 
   @override
   void initState() {
@@ -837,6 +840,88 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } catch (_) {}
   }
 
+  Future<void> _handleLinkGoogle() async {
+    if (_linkingGoogle) return;
+    setState(() => _linkingGoogle = true);
+    try {
+      await AppServices.instance.auth.linkGoogleIdentity();
+      await AppServices.instance.auth.refreshSession();
+      if (mounted && AppServices.instance.auth.hasGoogleIdentity) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Conta Google conectada!')),
+        );
+      }
+    } on AppAuthException catch (e) {
+      if (mounted) {
+        final tokens = context.appTokens;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message), backgroundColor: tokens.error),
+        );
+      }
+    } catch (_) {
+      // Cancelar no navegador volta ao app sem erro
+    } finally {
+      if (mounted) setState(() => _linkingGoogle = false);
+    }
+  }
+
+  Widget _buildGoogleAccountTile() {
+    final tokens = context.appTokens;
+    final linked = AppServices.instance.auth.hasGoogleIdentity;
+    return Container(
+      key: const Key('settings_connect_google_tile'),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        borderRadius: BorderRadius.circular(tokens.cardRadius),
+        border: Border.all(color: tokens.border, width: tokens.borderWidth),
+        boxShadow: tokens.cardShadow,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: ListTile(
+          leading: Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: tokens.surfaceAlt,
+              borderRadius: BorderRadius.circular(tokens.controlRadius),
+              border: Border.all(color: tokens.border, width: tokens.borderWidth),
+            ),
+            child: const Center(child: GoogleGIcon(size: 20)),
+          ),
+          title: Text(
+            linked ? 'Conta Google conectada' : 'Conectar com o Google',
+            style: TextStyle(
+              color: tokens.textPrimary,
+              fontWeight: FontWeight.w600,
+              fontSize: 15,
+            ),
+          ),
+          subtitle: Text(
+            linked
+                ? 'Você já pode entrar usando sua conta Google.'
+                : 'Entre com um toque sem precisar digitar senha.',
+            style: TextStyle(color: tokens.textMuted, fontSize: 12),
+          ),
+          trailing: _linkingGoogle
+              ? SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: tokens.accent,
+                  ),
+                )
+              : linked
+                  ? Icon(Icons.check_circle_rounded, color: tokens.success)
+                  : Icon(Icons.chevron_right_rounded, color: tokens.textMuted),
+          onTap: (linked || _linkingGoogle) ? null : _handleLinkGoogle,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = context.appTokens;
@@ -994,6 +1079,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     await prefs.setBool('show_radar_chart', val);
                   },
                 ),
+
+                // ── CONTA (Onda 2: Conectar com o Google) ────────────────
+                if (features.hasAuth && !features.isReadOnly) ...[
+                  _buildSectionHeader('Conta'),
+                  _buildGoogleAccountTile(),
+                ],
 
                 // ── 3. GRUPO (C1) ────────────────────────────────────────
                 if (canAdmin) ...[

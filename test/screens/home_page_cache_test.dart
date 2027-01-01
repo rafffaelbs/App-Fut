@@ -67,7 +67,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Nenhum grupo ainda.'), findsOneWidget);
+      expect(find.text('Você ainda não está em nenhum grupo'), findsOneWidget);
       expect(find.text('Sem conexão.'), findsOneWidget);
       expect(find.text('Sem conexão. Mostrando dados salvos.'), findsNothing);
     });
@@ -82,7 +82,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Nenhum grupo ainda.'), findsOneWidget);
+      expect(find.text('Você ainda não está em nenhum grupo'), findsOneWidget);
       expect(find.text('Sem conexão.'), findsNothing);
       expect(find.text('Sem conexão. Mostrando dados salvos.'), findsNothing);
     });

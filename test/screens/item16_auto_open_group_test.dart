@@ -36,6 +36,9 @@ class _FakeAuth implements AuthService {
   bool get isSignedIn => _signedIn;
 
   @override
+  bool get hasGoogleIdentity => false;
+
+  @override
   Stream<bool> get signedInChanges => _controller.stream;
 
   @override
@@ -43,6 +46,15 @@ class _FakeAuth implements AuthService {
 
   @override
   Future<void> signUp(String email, String password) async {}
+
+  @override
+  Future<void> signInWithGoogle({String? redirectTo}) async {}
+
+  @override
+  Future<void> linkGoogleIdentity({String? redirectTo}) async {}
+
+  @override
+  Future<void> refreshSession() async {}
 
   @override
   Future<void> signOut() async {
@@ -219,7 +231,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(GroupDashboardScreen), findsNothing);
-      expect(find.text('Nenhum grupo ainda.'), findsOneWidget);
+      expect(find.text('Você ainda não está em nenhum grupo'), findsOneWidget);
       expect(find.text('Entrar com código de convite'), findsOneWidget);
       expect(find.byType(BottomAppBar), findsNothing);
       expect(find.text('Society™ Team 2024'), findsNothing);
@@ -267,7 +279,7 @@ void main() {
 
       expect(find.text('Trocar de grupo'), findsOneWidget);
       expect(find.text('Entrar com código'), findsOneWidget);
-      expect(find.text('Criar grupo'), findsOneWidget);
+      expect(find.text('Criar grupo'), findsNothing);
       expect(find.text('Editar grupo'), findsOneWidget);
       expect(find.text('Excluir grupo'), findsOneWidget);
 
@@ -308,7 +320,7 @@ void main() {
 
       expect(find.text('Trocar de grupo'), findsOneWidget);
       expect(find.text('Entrar com código'), findsOneWidget);
-      expect(find.text('Criar grupo'), findsOneWidget);
+      expect(find.text('Criar grupo'), findsNothing);
       expect(find.text('Editar grupo'), findsNothing);
       expect(find.text('Excluir grupo'), findsNothing);
       expect(find.text('Sair'), findsOneWidget);
@@ -444,7 +456,7 @@ void main() {
       expect(find.byType(AuthGate), findsOneWidget);
       expect(find.byType(GroupDashboardScreen), findsOneWidget);
 
-      // 2. Criar grupo
+      // 2. Excluir grupo mantém AuthGate na árvore (Criar grupo não aparece mais)
       scaffoldState = tester.state<ScaffoldState>(
         find.descendant(
           of: find.byType(GroupDashboardScreen),
@@ -453,29 +465,7 @@ void main() {
       );
       scaffoldState.openDrawer();
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Criar grupo'));
-      await tester.pumpAndSettle();
-
-      await tester.enterText(find.byType(TextField), 'Grupo Novo');
-      await tester.tap(find.text('CRIAR GRUPO'));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(AuthGate), findsOneWidget);
-      expect(find.byType(GroupDashboardScreen), findsOneWidget);
-      final createdDashboard = tester.widget<GroupDashboardScreen>(
-        find.byType(GroupDashboardScreen),
-      );
-      expect(createdDashboard.groupName, 'Grupo Novo');
-
-      // 3. Excluir grupo
-      scaffoldState = tester.state<ScaffoldState>(
-        find.descendant(
-          of: find.byType(GroupDashboardScreen),
-          matching: find.byType(Scaffold),
-        ),
-      );
-      scaffoldState.openDrawer();
-      await tester.pumpAndSettle();
+      expect(find.text('Criar grupo'), findsNothing);
       await tester.tap(find.text('Excluir grupo'));
       await tester.pumpAndSettle();
 
@@ -484,8 +474,8 @@ void main() {
 
       expect(find.byType(AuthGate), findsOneWidget);
       expect(find.byType(HomePage), findsOneWidget);
-      expect(find.text('Grupo Novo'), findsNothing);
-      expect(find.text('Grupo Alfa'), findsOneWidget);
+      expect(find.text('Grupo Alfa'), findsNothing);
+      expect(find.text('Grupo Beta'), findsOneWidget);
     });
   });
 }

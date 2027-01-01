@@ -8,11 +8,18 @@ class AppAuthException implements Exception {
 }
 
 abstract class AuthService {
+  static const String androidRedirectUrl =
+      'io.github.enzzodani.appdofut://login-callback';
+
   String? get currentUserId;
   String? get currentUserEmail;
   bool get isSignedIn;
+  bool get hasGoogleIdentity;
   Stream<bool> get signedInChanges;
   Future<void> signIn(String email, String password);
   Future<void> signUp(String email, String password);
+  Future<void> signInWithGoogle({String? redirectTo});
+  Future<void> linkGoogleIdentity({String? redirectTo});
+  Future<void> refreshSession();
   Future<void> signOut();
 }

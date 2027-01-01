@@ -35,8 +35,13 @@ import 'package:app_do_fut/utils/overall_calculator.dart';
 class StubAuthService implements AuthService {
   String? userId;
   String? userEmail;
+  bool googleLinked;
 
-  StubAuthService({this.userId = 'test-user', this.userEmail = 'test@example.com'});
+  StubAuthService({
+    this.userId = 'test-user',
+    this.userEmail = 'test@example.com',
+    this.googleLinked = false,
+  });
 
   @override
   String? get currentUserId => userId;
@@ -48,6 +53,9 @@ class StubAuthService implements AuthService {
   bool get isSignedIn => userId != null;
 
   @override
+  bool get hasGoogleIdentity => googleLinked;
+
+  @override
   Stream<bool> get signedInChanges => Stream.value(isSignedIn);
 
   @override
@@ -55,6 +63,15 @@ class StubAuthService implements AuthService {
 
   @override
   Future<void> signUp(String email, String password) async {}
+
+  @override
+  Future<void> signInWithGoogle({String? redirectTo}) async {}
+
+  @override
+  Future<void> linkGoogleIdentity({String? redirectTo}) async {}
+
+  @override
+  Future<void> refreshSession() async {}
 
   @override
   Future<void> signOut() async {}

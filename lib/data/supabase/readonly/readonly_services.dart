@@ -20,6 +20,9 @@ class NullAuthService implements AuthService {
   bool get isSignedIn => false;
 
   @override
+  bool get hasGoogleIdentity => false;
+
+  @override
   Stream<bool> get signedInChanges => const Stream.empty();
 
   @override
@@ -31,6 +34,15 @@ class NullAuthService implements AuthService {
   Future<void> signUp(String email, String password) {
     throw UnsupportedError('Site somente leitura');
   }
+
+  @override
+  Future<void> signInWithGoogle({String? redirectTo}) async {}
+
+  @override
+  Future<void> linkGoogleIdentity({String? redirectTo}) async {}
+
+  @override
+  Future<void> refreshSession() async {}
 
   @override
   Future<void> signOut() async {}

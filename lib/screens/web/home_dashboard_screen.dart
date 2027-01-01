@@ -10,6 +10,7 @@ import 'package:app_do_fut/theme/app_theme_tokens.dart';
 import 'package:app_do_fut/utils/dashboard_highlights.dart';
 import 'package:app_do_fut/widgets/shared/app_card.dart';
 import 'package:app_do_fut/widgets/shared/app_state_views.dart';
+import 'package:app_do_fut/widgets/shared/connect_google_banner.dart';
 import 'package:app_do_fut/widgets/shared/ranking_player_bits.dart';
 import 'package:app_do_fut/models/milestone_update.dart';
 import 'package:app_do_fut/services/avatar_style_manager.dart';
@@ -113,6 +114,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                const ConnectGoogleBanner(),
                 _buildWelcomeHero(tokens, data),
                 _retrospectiveEntryCard(tokens),
                 _overviewCards(tokens, data),

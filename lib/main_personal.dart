@@ -6,9 +6,12 @@ import 'package:app_do_fut/screens/group_dashboard_screen.dart';
 import 'package:app_do_fut/screens/login_screen.dart';
 import 'package:app_do_fut/screens/complete_profile_screen.dart';
 import 'package:app_do_fut/screens/join_group_screen.dart';
+import 'package:app_do_fut/screens/pending_approval_screen.dart';
 import 'package:app_do_fut/screens/welcome_theme_screen.dart';
 import 'package:app_do_fut/services/last_group_store.dart';
+import 'package:app_do_fut/services/pending_join_store.dart';
 import 'package:app_do_fut/services/welcome_store.dart';
+import 'package:app_do_fut/widgets/shared/app_card.dart';
 import 'package:app_do_fut/widgets/shared/app_confirm_dialog.dart';
 import 'package:app_do_fut/widgets/shared/group_form_sheet.dart';
 import 'package:app_do_fut/widgets/shared/outbox_status_action.dart';
@@ -130,6 +133,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(triggerOutboxFlush());
+      unawaited(AppServices.instance.auth.refreshSession());
     }
   }
 
@@ -238,6 +242,7 @@ class _HomePageState extends State<HomePage> {
   GroupModel? _activeGroup;
   bool _activeGroupFromCache = false;
   bool _openedFromGroupList = false;
+  String? _pendingApprovalGroupName;
   Map<String, bool> _groupAdminStatus = {};
 
   @override
@@ -274,14 +279,27 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  Future<void> _refreshPendingApproval(String? userId) async {
+    final pending = await PendingJoinStore.read(userId);
+    if (!mounted) return;
+    if (pending != _pendingApprovalGroupName) {
+      setState(() => _pendingApprovalGroupName = pending);
+    }
+  }
+
   Future<void> _openJoinGroupScreen() async {
-    await Navigator.push(
+    final requestedGroupName = await Navigator.push<String?>(
       context,
       MaterialPageRoute(
         builder: (_) =>
             JoinGroupScreen(defaultName: widget.suggestedName ?? ''),
       ),
     );
+    if (requestedGroupName != null &&
+        requestedGroupName.isNotEmpty &&
+        mounted) {
+      setState(() => _pendingApprovalGroupName = requestedGroupName);
+    }
     await _loadGroups();
   }
 
@@ -309,10 +327,19 @@ class _HomePageState extends State<HomePage> {
       } catch (_) {
         adminMap = {};
       }
+      final userId = AppServices.instance.auth.currentUserId;
+      if (fetchedGroups.isNotEmpty) {
+        unawaited(PendingJoinStore.clear(userId));
+      } else {
+        unawaited(_refreshPendingApproval(userId));
+      }
       if (!mounted) return;
       setState(() {
         groups = fetchedGroups;
         _groupAdminStatus = adminMap;
+        if (fetchedGroups.isNotEmpty) {
+          _pendingApprovalGroupName = null;
+        }
       });
 
       if (widget.autoOpenGroup && !_autoOpened && fetchedGroups.isNotEmpty) {
@@ -629,54 +656,148 @@ class _HomePageState extends State<HomePage> {
           ? Center(
               child: CircularProgressIndicator(color: tokens.accent),
             )
+          : groups.isEmpty && _pendingApprovalGroupName != null
+          ? PendingApprovalScreen(
+              groupName: _pendingApprovalGroupName!,
+              userEmail: AppServices.instance.auth.currentUserEmail,
+              isRefreshing: isLoading,
+              onRefresh: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                await _loadGroups();
+                if (mounted &&
+                    groups.isEmpty &&
+                    _pendingApprovalGroupName != null) {
+                  messenger.showSnackBar(
+                    const SnackBar(
+                      content: Text('Ainda aguardando aprovação do organizador.'),
+                    ),
+                  );
+                }
+              },
+              onSignOut: () => AppServices.instance.auth.signOut(),
+            )
           : groups.isEmpty
           ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    "Nenhum grupo ainda.",
-                    style: TextStyle(color: tokens.textMuted),
-                  ),
-                  if (_hasConnectionError) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      "Sem conexão.",
-                      style: TextStyle(color: tokens.textMuted),
-                    ),
-                  ] else if (AppServices.instance.groups.lastLoadFromCache) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      "Sem conexão. Mostrando dados salvos.",
-                      style: TextStyle(color: tokens.textMuted),
-                    ),
-                  ],
-                  const SizedBox(height: 20),
-                  if (AppServices.instance.features.hasMembershipManagement)
-                    ElevatedButton.icon(
-                      onPressed: _openJoinGroupScreen,
-                      icon: Icon(
-                        Icons.group_add_rounded,
-                        color: tokens.onAccent,
-                      ),
-                      label: const Text('Entrar com código de convite'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: tokens.accent,
-                        foregroundColor: tokens.onAccent,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(tokens.controlRadius),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AppCard(
+                        padding: const EdgeInsets.all(22),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Center(
+                              child: Container(
+                                width: 60,
+                                height: 60,
+                                decoration: BoxDecoration(
+                                  color: tokens.accentSoft,
+                                  borderRadius:
+                                      BorderRadius.circular(tokens.cardRadius),
+                                  border: Border.all(
+                                    color: tokens.border,
+                                    width: tokens.borderWidth,
+                                  ),
+                                ),
+                                child: Icon(
+                                  Icons.groups_rounded,
+                                  color: tokens.accentText,
+                                  size: 32,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              'Você ainda não está em nenhum grupo',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontFamily: tokens.bodyFontFamily,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                                color: tokens.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Peça o código de convite ao organizador da sua pelada para solicitar entrada.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontFamily: tokens.bodyFontFamily,
+                                fontSize: 13,
+                                height: 1.45,
+                                color: tokens.textMuted,
+                              ),
+                            ),
+                            if (_hasConnectionError) ...[
+                              const SizedBox(height: 10),
+                              Text(
+                                'Sem conexão.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: tokens.warning),
+                              ),
+                            ] else if (AppServices
+                                .instance.groups.lastLoadFromCache) ...[
+                              const SizedBox(height: 10),
+                              Text(
+                                'Sem conexão. Mostrando dados salvos.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: tokens.textMuted),
+                              ),
+                            ],
+                            const SizedBox(height: 22),
+                            if (AppServices
+                                .instance.features.hasMembershipManagement)
+                              SizedBox(
+                                height: 48,
+                                child: FilledButton.icon(
+                                  onPressed: _openJoinGroupScreen,
+                                  icon: Icon(
+                                    Icons.group_add_rounded,
+                                    size: 20,
+                                    color: tokens.onAccent,
+                                  ),
+                                  label: const Text(
+                                    'Entrar com código de convite',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: tokens.accent,
+                                    foregroundColor: tokens.onAccent,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(
+                                        tokens.controlRadius,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
-                    ),
-                  const SizedBox(height: 8),
-                  Text(
-                    "ou toque no + para criar seu próprio grupo",
-                    style: TextStyle(
-                      color: tokens.textMuted.withValues(alpha: 0.7),
-                      fontSize: 12,
-                    ),
+                      if ((AppServices.instance.auth.currentUserEmail ?? '')
+                          .isNotEmpty) ...[
+                        const SizedBox(height: 14),
+                        Text(
+                          'Conectado como ${AppServices.instance.auth.currentUserEmail}',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: tokens.bodyFontFamily,
+                            fontSize: 12,
+                            color: tokens.textMuted,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                ],
+                ),
               ),
             )
           : Column(
@@ -792,16 +913,6 @@ class _HomePageState extends State<HomePage> {
               ],
             ),
 
-      floatingActionButton: AppServices.instance.features.isReadOnly
-          ? null
-          : FloatingActionButton(
-              backgroundColor: tokens.accent,
-              foregroundColor: tokens.onAccent,
-              elevation: 4,
-              shape: const CircleBorder(),
-              onPressed: () => _showGroupDialog(),
-              child: Icon(Icons.add, color: tokens.onAccent, size: 30),
-            ),
     );
   }
 }

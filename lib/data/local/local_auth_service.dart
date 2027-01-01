@@ -19,6 +19,9 @@ class LocalAuthService implements AuthService {
   bool get isSignedIn => true;
 
   @override
+  bool get hasGoogleIdentity => false;
+
+  @override
   Stream<bool> get signedInChanges => const Stream<bool>.empty();
 
   @override
@@ -26,6 +29,15 @@ class LocalAuthService implements AuthService {
 
   @override
   Future<void> signUp(String email, String password) async {}
+
+  @override
+  Future<void> signInWithGoogle({String? redirectTo}) async {}
+
+  @override
+  Future<void> linkGoogleIdentity({String? redirectTo}) async {}
+
+  @override
+  Future<void> refreshSession() async {}
 
   @override
   Future<void> signOut() async {}
