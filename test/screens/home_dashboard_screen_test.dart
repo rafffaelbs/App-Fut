@@ -42,6 +42,12 @@ void main() {
     expect(find.text('Sem peladas ainda.'), findsOneWidget);
     expect(find.text('Craque do mês (selo oficial)'), findsNothing);
     expect(find.textContaining('Destaque do mês'), findsNWidgets(2));
+
+    // "Novidades" fica no fim do Início e abre a lista do próprio app.
+    await tester.tap(find.text('Novidades'));
+    await tester.pumpAndSettle();
+    expect(find.text('Documento técnico'), findsOneWidget);
+    expect(find.text('Versão 1.2.0'), findsOneWidget);
   });
 
   testWidgets('cartões com dados: poucos jogos, destaque e última pelada', (tester) async {

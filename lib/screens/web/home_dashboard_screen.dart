@@ -1,4 +1,6 @@
 import '../../services/team_style_manager.dart';
+import 'package:app_do_fut/constants/news_data.dart';
+import 'package:app_do_fut/screens/news_screen.dart';
 import 'package:app_do_fut/models/player_model.dart';
 import 'package:app_do_fut/screens/player_detail.dart';
 import 'package:app_do_fut/screens/tournament_dashboard_screen.dart';
@@ -152,11 +154,31 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                       '${p.assists} ${p.assists == 1 ? 'assistência' : 'assistências'}',
                   data,
                 ),
+                _newsLink(tokens),
               ],
             ),
           ),
         );
       },
+    );
+  }
+
+  /// Entrada discreta para "Novidades", no fim do Início.
+  Widget _newsLink(AppThemeTokens tokens) {
+    return Center(
+      child: TextButton.icon(
+        icon: Icon(Icons.new_releases_outlined,
+            size: 18, color: tokens.textMuted),
+        label: Text('Novidades', style: TextStyle(color: tokens.textMuted)),
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => NewsScreen(
+              app: newsAppFor(AppServices.instance.features),
+            ),
+          ),
+        ),
+      ),
     );
   }
 

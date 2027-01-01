@@ -1,0 +1,193 @@
+import '../app/app_features.dart';
+
+/// Fonte única da tela "Novidades" (empacotada no app: o Peladex não tem
+/// internet). Texto para quem joga; o detalhe técnico fica no CHANGELOG.md.
+///
+/// Cada item diz em quais distribuições aparece. Item do Peladex não pode citar
+/// nada que só existe no app pessoal (há teste para isso).
+enum NewsApp { pessoal, peladex, site }
+
+NewsApp newsAppFor(AppFeatures features) {
+  if (features.isReadOnly) return NewsApp.site;
+  return features.hasAuth ? NewsApp.pessoal : NewsApp.peladex;
+}
+
+/// Documento técnico de cada distribuição; `null` esconde o cartão.
+/// O Peladex ganha o seu quando tiver repositório próprio (TW4/TW9): o
+/// CHANGELOG atual fala também do app pessoal.
+String? technicalDocUrl(NewsApp app) => switch (app) {
+  NewsApp.pessoal || NewsApp.site =>
+    'https://github.com/rafffaelbs/App-Fut/blob/main/CHANGELOG.md',
+  NewsApp.peladex => null,
+};
+
+const _todos = {NewsApp.pessoal, NewsApp.peladex, NewsApp.site};
+const _apps = {NewsApp.pessoal, NewsApp.peladex};
+const _online = {NewsApp.pessoal, NewsApp.site};
+const _pessoal = {NewsApp.pessoal};
+const _peladex = {NewsApp.peladex};
+const _site = {NewsApp.site};
+
+class NewsItem {
+  final String text;
+  final Set<NewsApp> apps;
+  const NewsItem(this.text, this.apps);
+}
+
+class NewsRelease {
+  final String title;
+  final String? period;
+  final List<NewsItem> items;
+  const NewsRelease({required this.title, this.period, required this.items});
+}
+
+/// Versões de uma distribuição, já filtradas (da mais nova para a mais antiga).
+class AppNews {
+  final String title;
+  final String? period;
+  final List<String> items;
+  const AppNews({required this.title, this.period, required this.items});
+}
+
+List<AppNews> newsFor(NewsApp app) {
+  final result = <AppNews>[];
+  for (final release in _releases) {
+    final items = [
+      for (final item in release.items)
+        if (item.apps.contains(app)) item.text,
+    ];
+    if (items.isEmpty) continue;
+    result.add(
+      AppNews(title: release.title, period: release.period, items: items),
+    );
+  }
+  return result;
+}
+
+const _releases = <NewsRelease>[
+  // Ainda sem número de versão: preencher quando o Enzo decidir.
+  NewsRelease(
+    title: 'Atualização de 31/12/2026',
+    items: [
+      NewsItem('Temas: 4 estilos e 3 cores, no claro ou no escuro.', _todos),
+      NewsItem(
+        'Toque no ícone de paleta, no topo, para escolher o tema.',
+        _site,
+      ),
+      NewsItem('Telas com o visual padronizado e mais fáceis de ler.', _todos),
+      NewsItem(
+        'Faltou gente para completar o time? Entra quem jogou menos entre os '
+        'que acabaram de sair, e o aviso "Entra:" mostra antes de confirmar.',
+        _apps,
+      ),
+      NewsItem('Jogador coringa ("café com leite"), com fila própria.', _apps),
+      NewsItem('Troca de jogador em um toque, com opção de desfazer.', _apps),
+      NewsItem(
+        'As trocas aparecem nos lances, na súmula e no histórico.',
+        _apps,
+      ),
+      NewsItem(
+        'Acompanhe a "Fila de agora" na aba Peladas: quem está jogando e quem '
+        'espera.',
+        _online,
+      ),
+      NewsItem(
+        'Peladas, elenco e estatísticas aparecem mais rápido quando o sinal '
+        'está ruim.',
+        _pessoal,
+      ),
+    ],
+  ),
+  NewsRelease(
+    title: 'Versão 1.2.0',
+    period: 'novembro e dezembro de 2026',
+    items: [
+      NewsItem(
+        'Primeira versão do Peladex: funciona sem internet e sem conta, com os '
+        'dados guardados no seu celular.',
+        _peladex,
+      ),
+      NewsItem(
+        'Organize a pelada: fila de chegada, sorteio dos times, placar, '
+        'cronômetro, gols, assistências e goleiros.',
+        _peladex,
+      ),
+      NewsItem('Backup: exporte e importe todos os seus dados.', _peladex),
+      NewsItem(
+        'Site para consultar ranking, peladas e jogadores pelo navegador, sem '
+        'precisar entrar com conta.',
+        _site,
+      ),
+      NewsItem(
+        'Aba Início com os destaques do mês, a última pelada e as conquistas.',
+        _todos,
+      ),
+      NewsItem(
+        'Estatísticas de times e parcerias, melhor time da pelada, maiores '
+        'duelos e troféus da resenha.',
+        _todos,
+      ),
+      NewsItem(
+        'Nota do jogador calculada pela história inteira, e ranking de '
+        'goleiros próprio.',
+        _todos,
+      ),
+      NewsItem('Formações no campo para cada tamanho de time.', _todos),
+      NewsItem(
+        'Histórico novo, com o resumo da pelada e cada partida em detalhes.',
+        _todos,
+      ),
+      NewsItem('Dá para corrigir uma partida já encerrada.', _apps),
+      NewsItem(
+        'Fila equilibrada (opcional) e escolha do uniforme de cada time.',
+        _apps,
+      ),
+      NewsItem(
+        'Confirmação com digital, PIN ou senha antes de apagar ou editar dados '
+        'importantes.',
+        _apps,
+      ),
+      NewsItem(
+        'Dados do grupo na nuvem, com login, administradores e pedidos de '
+        'entrada.',
+        _pessoal,
+      ),
+      NewsItem(
+        'Sem internet, dá para criar pelada e jogadores e encerrar partidas: '
+        'tudo é enviado quando o sinal voltar.',
+        _pessoal,
+      ),
+      NewsItem('Avisos pessoais no sino, no topo da tela.', _pessoal),
+      NewsItem(
+        'O administrador compartilha o link do site do grupo.',
+        _pessoal,
+      ),
+    ],
+  ),
+  NewsRelease(
+    title: 'Versão 1.1.0',
+    period: '1º de maio de 2026',
+    items: [
+      NewsItem('Entrada com e-mail e senha.', _pessoal),
+      NewsItem('Temporadas, com ranking por temporada ou mês.', _pessoal),
+      NewsItem(
+        'Pódios, gráficos de evolução, comparação entre jogadores e medalhas.',
+        _pessoal,
+      ),
+      NewsItem('Compartilhar o ranking como imagem.', _pessoal),
+    ],
+  ),
+  NewsRelease(
+    title: 'Versão 1.0.0',
+    period: '27 de abril de 2026',
+    items: [
+      NewsItem('Primeira versão: grupos, peladas e elenco.', _pessoal),
+      NewsItem(
+        'Partida ao vivo com fila de chegada, sorteio, placar, cronômetro, gols '
+        'e assistências.',
+        _pessoal,
+      ),
+      NewsItem('Ranking e perfil de cada jogador.', _pessoal),
+    ],
+  ),
+];
