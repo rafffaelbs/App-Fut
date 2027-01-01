@@ -162,7 +162,7 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
 
   bool get _canShowPlayerRetrospective {
     final features = AppServices.instance.features;
-    if (features.isReadOnly) return false;
+    if (features.isReadOnly) return true; // Site: todos podem ver retrospectiva
     if (!features.hasAuth) return true; // Peladex
     if (features.canAdminister(_isAdmin)) return true; // Admin pessoal
     return _hasLoadedMyPlayers && _myPlayerIds.contains(widget.playerId);

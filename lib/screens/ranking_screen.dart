@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:app_do_fut/screens/player_detail.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:screenshot/screenshot.dart';
 import '../utils/share_helper.dart';
@@ -895,7 +894,6 @@ class _RankingScreenState extends State<RankingScreen> {
   }
 
   Future<void> _shareRanking() async {
-    if (kIsWeb) return;
     final tokens = context.appTokens;
     await showModalBottomSheet<void>(
       context: context,
@@ -965,7 +963,6 @@ class _RankingScreenState extends State<RankingScreen> {
   }
 
   Future<void> _shareCompleteBundle() async {
-    if (kIsWeb) return;
     final tokens = context.appTokens;
     final theme = Theme.of(context);
     final summaryText = _buildWhatsAppText();
@@ -1018,7 +1015,6 @@ class _RankingScreenState extends State<RankingScreen> {
   }
 
   Future<void> _shareFullRankingImage() async {
-    if (kIsWeb) return;
     final tokens = context.appTokens;
     final theme = Theme.of(context);
     final summaryText = _buildWhatsAppText();
@@ -1044,7 +1040,6 @@ class _RankingScreenState extends State<RankingScreen> {
   }
 
   Future<void> _shareStoriesCard() async {
-    if (kIsWeb) return;
     final tokens = context.appTokens;
     final theme = Theme.of(context);
     final summaryText = _buildWhatsAppText();
@@ -1978,7 +1973,7 @@ class _RankingScreenState extends State<RankingScreen> {
                       )
                     : null,
                 actions: [
-                  if (!kIsWeb && !isLoading && leaderboard.isNotEmpty)
+                  if (!isLoading && leaderboard.isNotEmpty)
                     _isSharingScreenshot
                         ? Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 16),
