@@ -48,7 +48,7 @@ void main() {
     expect(_textos(NewsApp.pessoal), isNot(contains('peladex')));
     expect(_textos(NewsApp.site), isNot(contains('peladex')));
     expect(_textos(NewsApp.site), contains('ícone de paleta'));
-    expect(_textos(NewsApp.pessoal), isNot(contains('ícone de paleta')));
+    expect(_textos(NewsApp.peladex), isNot(contains('ícone de paleta')));
     // Antes do Peladex e do site existirem, não há versão antiga para eles.
     final versoesPeladex = newsFor(NewsApp.peladex).map((r) => r.title);
     expect(versoesPeladex, isNot(contains('Versão 1.0.0')));

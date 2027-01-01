@@ -148,6 +148,29 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
   });
+
+  testWidgets('paleta no topo só para quem não tem Configurações',
+      (tester) async {
+    for (final isAdmin in [false, true]) {
+      setupTestAppServices(
+        features: const AppFeatures.personal(),
+        permissions: StubPermissionService(adminResult: isAdmin),
+      );
+      await tester.pumpWidget(MaterialApp(
+        key: ValueKey(isAdmin),
+        home: const GroupDashboardScreen(groupId: 'g', groupName: 'Fut'),
+      ));
+      await tester.runAsync(
+          () => Future.delayed(const Duration(milliseconds: 500)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.byIcon(Icons.palette_outlined),
+          isAdmin ? findsNothing : findsOneWidget);
+      expect(find.byIcon(Icons.settings),
+          isAdmin ? findsOneWidget : findsNothing);
+    }
+  });
 }
 
 class _MyMembershipRepo extends StubMembershipRepository {
@@ -158,4 +181,3 @@ class _MyMembershipRepo extends StubMembershipRepository {
   @override
   Future<GroupMemberModel?> getMyMembership(String groupId) async => _myMembership;
 }
-
