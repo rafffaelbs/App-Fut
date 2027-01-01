@@ -22,8 +22,13 @@ Versão: `1.2.0+15` (inalterada).
 - `concurrent_edit_guard.dart` para alertas de edição simultânea.
 - Testes em `test/utils/match_conflict_detector_test.dart` e `test/data/supabase/supabase_match_outbox_conflict_test.dart`.
 
+### Onda 3 — T-B5b: Apagar partida pela metade ao descartar (só pessoal)
+- `PartialMatchDiscardHelper` (`lib/services/partial_match_discard_helper.dart`): inspeciona a partida no servidor antes de descartar (incompleta → `deleteMatch` + remove da fila; completa/inexistente → só remove da fila; falha de rede/erro ao apagar → não remove calado).
+- Integrado em `lib/screens/match/match_summary_and_exit_dialogs.dart` com texto explicando o que vai acontecer e fallback `"Descartar só deste celular (pode sobrar um pedaço no servidor)"`.
+- 5 testes em `test/services/partial_match_discard_helper_test.dart`.
+
 ## Em andamento
-- Onda 3 — T-B5b: Apagar partida pela metade ao descartar (só pessoal)
+- Onda 4 — SH3: Foto própria do jogador (pessoal e Peladex)
 
 ## Próximas ondas
 - Onda 3 — T-B5b: Apagar partida pela metade ao descartar
