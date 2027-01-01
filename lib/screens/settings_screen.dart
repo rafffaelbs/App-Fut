@@ -7,7 +7,9 @@ import '../services/avatar_style_manager.dart';
 import '../services/team_style_manager.dart';
 import '../models/team_style.dart';
 import '../widgets/shared/team_kit_icon.dart';
+import '../constants/support_config.dart';
 import '../widgets/shared/app_appearance_section.dart';
+import '../widgets/shared/support_project_section.dart';
 import 'manage_badges_screen.dart';
 import 'admin_debug_screen.dart';
 import 'backup_screen.dart';
@@ -24,11 +26,17 @@ import '../services/screen_wakelock_service.dart';
 class SettingsScreen extends StatefulWidget {
   final String groupId;
   final bool isAdmin;
+  final String supportPixKey;
+  final String supportSyncFormUrl;
+  final Future<bool> Function(String url)? onOpenSupportUrl;
 
   const SettingsScreen({
     super.key,
     required this.groupId,
     this.isAdmin = false,
+    this.supportPixKey = kSupportPixKey,
+    this.supportSyncFormUrl = kSupportSyncFormUrl,
+    this.onOpenSupportUrl,
   });
 
   @override
@@ -1129,7 +1137,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => const BackupScreen(),
+                            builder: (context) =>
+                                BackupScreen(groupId: widget.groupId),
                           ),
                         );
                       },
@@ -1151,6 +1160,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         );
                       },
                     ),
+                ],
+                if (features.hasDbExportImport &&
+                    !features.hasAuth &&
+                    (widget.supportPixKey.trim().isNotEmpty ||
+                        widget.supportSyncFormUrl.trim().isNotEmpty)) ...[
+                  _buildSectionHeader('Projeto'),
+                  SupportProjectSection(
+                    pixKey: widget.supportPixKey,
+                    syncFormUrl: widget.supportSyncFormUrl,
+                    onOpenUrl: widget.onOpenSupportUrl,
+                  ),
                 ],
               ],
             ),

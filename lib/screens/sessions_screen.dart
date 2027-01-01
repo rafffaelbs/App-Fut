@@ -10,9 +10,11 @@ import '../widgets/session/session_list_tile.dart';
 import '../widgets/shared/app_card.dart';
 import '../widgets/shared/app_state_views.dart';
 import '../services/admin_action_gate.dart';
+import '../services/backup_reminder_service.dart';
 import '../services/coringa_config_store.dart';
 import '../utils/concurrent_edit_guard.dart';
 import '../utils/duplicate_detector.dart';
+import 'backup_screen.dart';
 import 'live_queue_screen.dart';
 import 'session_payment_screen.dart';
 import 'tournament_dashboard_screen.dart';
@@ -30,9 +32,14 @@ class _SessionsScreenState extends State<SessionsScreen> {
   List<SessionModel> sessions = [];
   bool isLoading = true;
   bool _isAdmin = false;
+  bool _showBackupReminder = false;
   int _loadGeneration = 0;
   bool get _canAdminister =>
       AppServices.instance.features.canAdminister(_isAdmin);
+  bool get _isPeladex =>
+      AppServices.instance.features.hasDbExportImport &&
+      !AppServices.instance.features.hasAuth &&
+      AppServices.instance.backup != null;
   // sessionId -> confirmados (mapas de jogador, na ordem de chegada)
   Map<String, List<Map<String, dynamic>>> _participants = {};
 
@@ -41,6 +48,28 @@ class _SessionsScreenState extends State<SessionsScreen> {
     super.initState();
     _loadSessions();
     _checkAdmin();
+    _checkBackupReminder();
+  }
+
+  Future<void> _checkBackupReminder() async {
+    if (!_isPeladex) {
+      if (mounted && _showBackupReminder) {
+        setState(() => _showBackupReminder = false);
+      }
+      return;
+    }
+    try {
+      final lastBackup = await BackupReminderService.getLastBackupExportedAt();
+      final matches =
+          await AppServices.instance.matches.getMatchesByGroup(widget.groupId);
+      final shouldShow = BackupReminderService.shouldShowReminder(
+        lastBackupAt: lastBackup,
+        matches: matches,
+      );
+      if (mounted) setState(() => _showBackupReminder = shouldShow);
+    } catch (_) {
+      if (mounted) setState(() => _showBackupReminder = false);
+    }
   }
 
   Future<void> _checkAdmin() async {
@@ -301,6 +330,55 @@ class _SessionsScreenState extends State<SessionsScreen> {
     );
   }
 
+  Widget _buildBackupReminderBanner(AppThemeTokens tokens) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: AppCard(
+        key: const ValueKey('sessions_backup_reminder_banner'),
+        padding: EdgeInsets.zero,
+        color: tokens.warning.withValues(alpha: 0.10),
+        borderColor: tokens.warning.withValues(alpha: 0.45),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(tokens.cardRadius),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(tokens.cardRadius),
+            onTap: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => BackupScreen(groupId: widget.groupId),
+                ),
+              );
+              _checkBackupReminder();
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                children: [
+                  Icon(Icons.backup_outlined, color: tokens.warning, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Há partidas novas sem backup recente. Toque para exportar.',
+                      style: TextStyle(
+                        fontFamily: tokens.bodyFontFamily,
+                        color: tokens.textPrimary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Icon(Icons.chevron_right, color: tokens.textMuted, size: 18),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildLiveQueueBanner(AppThemeTokens tokens) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
@@ -394,6 +472,8 @@ class _SessionsScreenState extends State<SessionsScreen> {
                       physics: const AlwaysScrollableScrollPhysics(),
                       children: [
                         if (hasLiveQueue) _buildLiveQueueBanner(tokens),
+                        if (_showBackupReminder && _isPeladex)
+                          _buildBackupReminderBanner(tokens),
                         const _EmptySessions(),
                       ],
                     )
@@ -403,6 +483,10 @@ class _SessionsScreenState extends State<SessionsScreen> {
                         if (hasLiveQueue)
                           SliverToBoxAdapter(
                             child: _buildLiveQueueBanner(tokens),
+                          ),
+                        if (_showBackupReminder && _isPeladex)
+                          SliverToBoxAdapter(
+                            child: _buildBackupReminderBanner(tokens),
                           ),
                         for (final group in groups)
                           SliverMainAxisGroup(
