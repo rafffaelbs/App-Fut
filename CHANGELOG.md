@@ -17,6 +17,7 @@ tela "Novidades" (`lib/constants/news_data.dart`).
 - Completar time com quem acabou de sair, jogador coringa e troca de jogador em um passo.
 - "Fila de agora" (app pessoal e site) e registro de trocas e coringas no histórico.
 - Tela "Novidades" nos apps e no site.
+- App pessoal: ícone de paleta para quem não é administrador escolher o tema.
 
 ### Changed
 - Componentes visuais padronizados (`lib/widgets/shared/app_*.dart`).

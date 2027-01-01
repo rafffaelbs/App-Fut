@@ -219,13 +219,20 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
           ),
         ),
         actions: [
-          // Site somente leitura: não tem Configurações, então a aparência
-          // fica num ícone discreto aqui.
-          if (AppServices.instance.features.isReadOnly)
+          // Sem Configurações (site e membro comum), a aparência fica num
+          // ícone discreto aqui.
+          if (AppServices.instance.features.isReadOnly ||
+              (!_checkingAdmin &&
+                  !AppServices.instance.features.canAdminister(_isAdmin)))
             IconButton(
               icon: Icon(Icons.palette_outlined, color: tokens.headerText),
               tooltip: 'Aparência',
-              onPressed: () => showAppearanceSheet(context),
+              onPressed: () => showAppearanceSheet(
+                context,
+                storageLabel: AppServices.instance.features.isReadOnly
+                    ? 'neste navegador'
+                    : 'neste aparelho',
+              ),
             ),
           if (!kIsWeb && AppServices.instance.features.hasAuth && _myPlayerId != null)
             IconButton(

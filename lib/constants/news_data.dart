@@ -65,7 +65,7 @@ List<AppNews> newsFor(NewsApp app) {
 }
 
 const _releases = <NewsRelease>[
-  // Ainda sem número de versão: preencher quando o Enzo decidir.
+  // Identificada pela data (escolha do Enzo), sem número de versão.
   NewsRelease(
     title: 'Atualização de 31/12/2026',
     items: [
@@ -73,6 +73,11 @@ const _releases = <NewsRelease>[
       NewsItem(
         'Toque no ícone de paleta, no topo, para escolher o tema.',
         _site,
+      ),
+      NewsItem(
+        'Quem não é administrador também escolhe o tema, no ícone de paleta no '
+        'topo.',
+        _pessoal,
       ),
       NewsItem('Telas com o visual padronizado e mais fáceis de ler.', _todos),
       NewsItem(

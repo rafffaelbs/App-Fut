@@ -4,8 +4,12 @@ import '../../services/theme_manager.dart';
 import '../../theme/app_theme_tokens.dart';
 import 'app_sheet_drag_handle.dart';
 
-/// Abre a escolha de aparência numa folha inferior (site).
-Future<void> showAppearanceSheet(BuildContext context) {
+/// Abre a escolha de aparência numa folha inferior, para quem não tem
+/// Configurações (site e membro comum do app).
+Future<void> showAppearanceSheet(
+  BuildContext context, {
+  String storageLabel = 'neste aparelho',
+}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -18,15 +22,15 @@ Future<void> showAppearanceSheet(BuildContext context) {
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(context.appTokens.cardRadius),
         ),
-        child: const SafeArea(
+        child: SafeArea(
           top: false,
           child: SingleChildScrollView(
-            padding: EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.only(bottom: 12),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                AppSheetDragHandle(),
-                AppAppearanceSection(storageLabel: 'neste navegador'),
+                const AppSheetDragHandle(),
+                AppAppearanceSection(storageLabel: storageLabel),
               ],
             ),
           ),
@@ -37,7 +41,7 @@ Future<void> showAppearanceSheet(BuildContext context) {
 }
 
 /// Escolha de modo (claro/escuro), cor e estilo. Usada nas Configurações do
-/// app e no ícone de paleta do site.
+/// app e no ícone de paleta.
 class AppAppearanceSection extends StatelessWidget {
   /// Onde a escolha fica guardada, para o texto de ajuda.
   final String storageLabel;
