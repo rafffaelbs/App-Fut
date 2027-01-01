@@ -729,31 +729,36 @@ class SupabaseMatchesRepository implements MatchesRepository {
 
   Future<void> _deleteMatchImpl(String matchId) async {
     Map<String, dynamic>? existing;
-    if (_logs != null) {
-      try {
-        final row = await _client
-            .from("matches")
-            .select("group_id, session_id, score_red, score_white, played_at")
-            .eq("id", matchId)
-            .maybeSingle();
-        if (row != null) existing = Map<String, dynamic>.from(row);
-      } catch (_) {}
-    }
+    try {
+      final row = await _client
+          .from("matches")
+          .select("group_id, session_id, score_red, score_white, played_at")
+          .eq("id", matchId)
+          .maybeSingle();
+      if (row != null) existing = Map<String, dynamic>.from(row);
+    } catch (_) {}
 
     await _client.from("match_events").delete().eq("match_id", matchId);
     await _client.from("match_lineups").delete().eq("match_id", matchId);
     await _client.from("rating_history").delete().eq("match_id", matchId);
     await _client.from("matches").delete().eq("id", matchId);
 
+    final sessionId = existing?['session_id']?.toString();
     final gid = existing?['group_id']?.toString();
+    if (sessionId != null && sessionId.isNotEmpty) {
+      await _cache.invalidate('matches:session:$sessionId');
+    }
+    if (gid != null && gid.isNotEmpty) {
+      await _cache.invalidate('matches:group:$gid');
+    }
+
     if (gid != null && gid.isNotEmpty) {
       await _logs?.log(
         groupId: gid,
         action: ActionLogsRepository.actionMatchDelete,
         details: {
           'match_id': matchId,
-          if (existing?['session_id'] != null)
-            'session_id': existing!['session_id'],
+          if (sessionId != null) 'session_id': sessionId,
           if (existing?['score_red'] != null)
             'score_red': existing!['score_red'],
           if (existing?['score_white'] != null)

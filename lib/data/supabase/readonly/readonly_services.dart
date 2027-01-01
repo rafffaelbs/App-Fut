@@ -81,6 +81,9 @@ class ReadonlyMatchOutbox implements MatchOutbox {
 
   @override
   Future<void> discardFailed(String matchId) async {}
+
+  @override
+  Future<void> removeByMatchId(String matchId) async {}
 }
 
 class EmptyMatchHistoryStore implements MatchHistoryStore {
@@ -96,6 +99,9 @@ class EmptyMatchHistoryStore implements MatchHistoryStore {
   Future<void> appendToSession(String sessionId, Map<String, dynamic> record) {
     throw UnsupportedError('Site somente leitura');
   }
+
+  @override
+  Future<void> removeFromSession(String sessionId, String matchId) async {}
 }
 
 class EmptyCustomBadgesRepository implements CustomBadgesRepository {

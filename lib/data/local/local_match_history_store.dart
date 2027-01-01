@@ -160,6 +160,12 @@ class LocalMatchHistoryStore implements MatchHistoryStore {
     // tabelas SQLite.
   }
 
+  @override
+  Future<void> removeFromSession(String sessionId, String matchId) async {
+    // No-op: o histórico local no app público é derivado diretamente das
+    // tabelas SQLite.
+  }
+
   static String _formatDuration(int totalSeconds) {
     final safeSeconds = totalSeconds < 0 ? 0 : totalSeconds;
     final min = safeSeconds ~/ 60;

@@ -314,8 +314,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
       // the deletion to the associated events, lineups, and rating history.
       for (final match in history) {
         if (match['id'] != null) {
-          await AppServices.instance.matches.deleteMatch(match['id']);
-          await TrocaStore.deleteForMatch(match['id'].toString());
+          final matchId = match['id'].toString();
+          await AppServices.instance.matches.deleteMatch(matchId);
+          await AppServices.instance.outbox.removeByMatchId(matchId);
+          await AppServices.instance.matchHistory
+              .removeFromSession(widget.tournamentId, matchId);
+          await TrocaStore.deleteForMatch(matchId);
         }
       }
       await _loadHistory();
@@ -348,6 +352,56 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
     if (result == true) {
       _loadHistory();
+    }
+  }
+
+  Future<void> _promptDeleteMatch(HistoryMatch match) async {
+    if (!_canAdminister) return;
+    final confirmed = await confirmAdminAction(
+      context,
+      motivo: 'apagar partida',
+    );
+    if (!confirmed || !mounted) return;
+
+    final ok = await showAppConfirmDialog(
+      context,
+      title: 'Apagar partida?',
+      message:
+          'A partida ${match.scoreRed} x ${match.scoreWhite} será apagada permanentemente do histórico, do ranking e das estatísticas.',
+      confirmLabel: 'Apagar partida',
+      cancelLabel: 'Cancelar',
+      destructive: true,
+    );
+    if (!ok || !mounted) return;
+
+    await _deleteSingleMatch(match);
+  }
+
+  Future<void> _deleteSingleMatch(HistoryMatch match) async {
+    if (!_canAdminister) return;
+    setState(() => isLoading = true);
+    try {
+      await AppServices.instance.matches.deleteMatch(match.id);
+      await AppServices.instance.outbox.removeByMatchId(match.id);
+      await AppServices.instance.matchHistory
+          .removeFromSession(widget.tournamentId, match.id);
+      await TrocaStore.deleteForMatch(match.id);
+      history.removeWhere((m) => m['id']?.toString() == match.id);
+      _views.removeWhere((v) => v.id == match.id);
+      await _loadHistory();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Partida apagada.')),
+        );
+      }
+    } catch (e) {
+      debugPrint('Error deleting match: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erro ao apagar partida: ${e.toString()}')),
+        );
+        setState(() => isLoading = false);
+      }
     }
   }
 
@@ -513,6 +567,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 playersById: _playersById,
                 showAdminActions: _canAdminister,
                 onEdit: () => _promptPasswordForEdit(v),
+                onDelete: () => _promptDeleteMatch(v),
                 onLongPress: !_canAdminister || legacyIndex < 0
                     ? null
                     : () => _showDebugInfo(history[legacyIndex]),

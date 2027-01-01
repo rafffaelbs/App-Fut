@@ -45,6 +45,8 @@ class _RecordingOutbox implements MatchOutbox {
   Future<void> retryFailed(String matchId) async {}
   @override
   Future<void> discardFailed(String matchId) async {}
+  @override
+  Future<void> removeByMatchId(String matchId) async {}
 }
 
 AppServices _buildServices(MatchOutbox outbox) => AppServices(

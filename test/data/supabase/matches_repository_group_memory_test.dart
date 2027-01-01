@@ -26,7 +26,9 @@ void main() {
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((req) async {
       await req.drain<void>();
-      if (req.uri.path.endsWith('/matches') && req.method == 'GET') {
+      if (req.uri.path.endsWith('/matches') &&
+          req.method == 'GET' &&
+          req.uri.queryParameters.containsKey('group_id')) {
         matchesGets++;
         await Future<void>.delayed(const Duration(milliseconds: 50));
         req.response

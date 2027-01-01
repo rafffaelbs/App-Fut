@@ -46,6 +46,9 @@ class _CapturingMatchOutbox implements MatchOutbox {
   Future<void> retryFailed(String matchId) async {}
   @override
   Future<void> discardFailed(String matchId) async {}
+
+  @override
+  Future<void> removeByMatchId(String matchId) async {}
 }
 
 class _CapturingMatchHistoryStore implements MatchHistoryStore {
@@ -70,6 +73,9 @@ class _CapturingMatchHistoryStore implements MatchHistoryStore {
 
   @override
   Future<List<Map<String, dynamic>>> readSession(String sessionId) async => [];
+
+  @override
+  Future<void> removeFromSession(String sessionId, String matchId) async {}
 }
 
 void main() {

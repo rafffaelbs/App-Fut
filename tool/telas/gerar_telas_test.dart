@@ -841,6 +841,8 @@ class _FakeMatchOutbox implements MatchOutbox {
   Future<void> retryFailed(String matchId) async {}
   @override
   Future<void> discardFailed(String matchId) async {}
+  @override
+  Future<void> removeByMatchId(String matchId) async {}
 }
 
 class _FakeMatchHistoryStore implements MatchHistoryStore {
@@ -850,6 +852,8 @@ class _FakeMatchHistoryStore implements MatchHistoryStore {
   Future<bool> hasSession(String sessionId) async => false;
   @override
   Future<List<Map<String, dynamic>>> readSession(String sessionId) async => [];
+  @override
+  Future<void> removeFromSession(String sessionId, String matchId) async {}
 }
 
 class _FakeCustomBadgesRepo implements CustomBadgesRepository {

@@ -114,4 +114,8 @@ class CombinedOutbox implements MatchOutbox {
       await _matches.discardFailed(id);
     }
   }
+
+  @override
+  Future<void> removeByMatchId(String matchId) =>
+      _matches.removeByMatchId(matchId);
 }
