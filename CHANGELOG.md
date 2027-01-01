@@ -7,6 +7,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Sem número] - 2026-12-31
+
+Versão do app ainda em `1.2.0+15`. A lista em português para quem joga está na
+tela "Novidades" (`lib/constants/news_data.dart`).
+
+### Added
+- 24 temas (4 estilos × 3 cores × claro/escuro) nos apps e no site.
+- Completar time com quem acabou de sair, jogador coringa e troca de jogador em um passo.
+- "Fila de agora" (app pessoal e site) e registro de trocas e coringas no histórico.
+- Tela "Novidades" nos apps e no site.
+
+### Changed
+- Componentes visuais padronizados (`lib/widgets/shared/app_*.dart`).
+- Cache primeiro nas telas principais do app pessoal.
+
+### Technical
+- Supabase: colunas aditivas `matches.extras` e `sessions.live_extras`; drift `schemaVersion = 2` no Peladex.
+
+---
+
+## [1.2.0] - 2026-11-15 a 2026-12-30
+
+Numeração do `pubspec.yaml` (`1.2.0+3` a `1.2.0+15`). Inclui o que foi publicado como "3.1.0" (abaixo).
+
+### Added
+- Site somente leitura por link.
+- Peladex, app público sem internet e sem conta, com backup `.db`.
+- Aba Início, avisos pessoais, novo histórico com edição, fila equilibrada e uniformes.
+- Pelada e jogadores criados sem internet no app pessoal.
+
+### Changed
+- Dados do app pessoal no Supabase, atrás de interfaces (`lib/domain/`).
+
+---
+
 ## [3.1.0] - 2026-11-20
 
 ### Added
