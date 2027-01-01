@@ -18,6 +18,21 @@ Future<void> shareRankingImage(
   ], text: text);
 }
 
+Future<void> shareMultipleImages(
+  List<({Uint8List bytes, String fileName})> images, {
+  String text = '',
+}) async {
+  final dir = await getTemporaryDirectory();
+  final files = <XFile>[];
+  for (final img in images) {
+    final file = await File('${dir.path}/${img.fileName}')
+        .writeAsBytes(img.bytes);
+    files.add(XFile(file.path, mimeType: 'image/png'));
+  }
+
+  await Share.shareXFiles(files, text: text.isNotEmpty ? text : null);
+}
+
 Future<void> shareSessionText(String text) async {
   await Share.share(text);
 }

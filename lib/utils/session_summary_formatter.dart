@@ -26,6 +26,50 @@ DateTime? inferSessionDateFromMatches(List<Map<String, dynamic>> matches) {
   return null;
 }
 
+/// Soma o total de gols marcados em todas as partidas.
+int totalGoalsFromMatches(List<Map<String, dynamic>> matches) {
+  var total = 0;
+  for (final m in matches) {
+    final scoreRed = (m['scoreRed'] as num?)?.toInt() ??
+        (m['team_a_score'] as num?)?.toInt() ??
+        0;
+    final scoreWhite = (m['scoreWhite'] as num?)?.toInt() ??
+        (m['team_b_score'] as num?)?.toInt() ??
+        0;
+    total += scoreRed + scoreWhite;
+  }
+  return total;
+}
+
+/// Retorna os líderes em participações em gol (G+A > 0), ordenados por G+A
+/// decrescente.
+List<Map<String, dynamic>> topGoalContributionsFromLeaderboard(
+  List<Map<String, dynamic>> leaderboard, {
+  int limit = 5,
+}) {
+  int gaOf(Map<String, dynamic> p) {
+    final explicit = (p['ga'] as num?)?.toInt();
+    if (explicit != null) return explicit;
+    return ((p['goals'] as num?)?.toInt() ?? 0) +
+        ((p['assists'] as num?)?.toInt() ?? 0);
+  }
+
+  final contributors = leaderboard.where((p) => gaOf(p) > 0).toList();
+  contributors.sort((a, b) {
+    final cmpGa = gaOf(b).compareTo(gaOf(a));
+    if (cmpGa != 0) return cmpGa;
+    final cmpGoals = ((b['goals'] as num?)?.toInt() ?? 0)
+        .compareTo((a['goals'] as num?)?.toInt() ?? 0);
+    if (cmpGoals != 0) return cmpGoals;
+    return ((b['nota'] as num?)?.toDouble() ?? 0)
+        .compareTo((a['nota'] as num?)?.toDouble() ?? 0);
+  });
+  if (limit > 0 && contributors.length > limit) {
+    return contributors.sublist(0, limit);
+  }
+  return contributors;
+}
+
 /// Retorna a lista de artilheiros ordenada por gols decrescente (somente `goals > 0`).
 List<Map<String, dynamic>> topScorersFromLeaderboard(
   List<Map<String, dynamic>> leaderboard, {
@@ -91,15 +135,16 @@ List<Map<String, dynamic>> topRatingsFromLeaderboard(
   return rated;
 }
 
-/// Monta o texto de resumo da pelada pronto para enviar no WhatsApp.
+/// Monta o texto de resumo da pelada pronto para enviar no WhatsApp e como
+/// legenda das imagens compartilhadas.
 ///
-/// Inclui:
-/// - Nome e data da pelada
-/// - Placar de cada partida
-/// - Artilheiros
-/// - Assistências
-/// - Goleiros (quando houver)
-/// - Maiores notas
+/// Cabeçalho: nome da pelada, data, quantidade de partidas e total de gols.
+/// Seções (omitidas quando vazias), sempre nesta ordem:
+/// 1. G+A
+/// 2. Gols
+/// 3. Assistências
+/// 4. Notas
+/// 5. Goleiros
 String buildSessionWhatsAppSummary({
   required String sessionName,
   DateTime? sessionDate,
@@ -111,37 +156,38 @@ String buildSessionWhatsAppSummary({
   final resolvedTitle =
       sessionName.trim().isNotEmpty ? sessionName.trim() : 'Pelada';
   final resolvedDate = sessionDate ?? inferSessionDateFromMatches(matches);
+  final totalGoals = totalGoalsFromMatches(matches);
+  final matchLabel = matches.length == 1 ? 'partida' : 'partidas';
+  final goalLabel = totalGoals == 1 ? 'gol' : 'gols';
   final buffer = StringBuffer();
 
   buffer.writeln('🏆 *$resolvedTitle*');
   if (resolvedDate != null) {
     buffer.writeln('📅 ${formatSessionDatePtBr(resolvedDate)}');
   }
-  buffer.writeln('🏟️ ${matches.length} ${matches.length == 1 ? 'partida' : 'partidas'}');
+  buffer.writeln('🏟️ ${matches.length} $matchLabel · ⚽ $totalGoals $goalLabel');
 
-  // Placares
-  if (matches.isNotEmpty) {
+  // 1. G+A
+  final contributors =
+      topGoalContributionsFromLeaderboard(leaderboard, limit: highlightLimit);
+  if (contributors.isNotEmpty) {
     buffer.writeln();
-    buffer.writeln('*Placares:*');
-    for (var i = 0; i < matches.length; i++) {
-      final m = matches[i];
-      final scoreRed = (m['scoreRed'] as num?)?.toInt() ??
-          (m['team_a_score'] as num?)?.toInt() ??
-          0;
-      final scoreWhite = (m['scoreWhite'] as num?)?.toInt() ??
-          (m['team_b_score'] as num?)?.toInt() ??
-          0;
-      buffer.writeln('• Jogo ${i + 1}: Vermelho $scoreRed x $scoreWhite Branco');
+    buffer.writeln('🔥 *G+A:*');
+    for (var i = 0; i < contributors.length; i++) {
+      final p = contributors[i];
+      final name = (p['name'] ?? 'Jogador').toString();
+      final goals = (p['goals'] as num?)?.toInt() ?? 0;
+      final assists = (p['assists'] as num?)?.toInt() ?? 0;
+      final ga = (p['ga'] as num?)?.toInt() ?? (goals + assists);
+      buffer.writeln('${i + 1}. $name — $ga (${goals}G + ${assists}A)');
     }
   }
 
-  // Artilheiros
+  // 2. Gols
   final scorers = topScorersFromLeaderboard(leaderboard, limit: highlightLimit);
-  buffer.writeln();
-  buffer.writeln('⚽ *Artilheiros:*');
-  if (scorers.isEmpty) {
-    buffer.writeln('• Nenhum gol registrado');
-  } else {
+  if (scorers.isNotEmpty) {
+    buffer.writeln();
+    buffer.writeln('⚽ *Gols:*');
     for (var i = 0; i < scorers.length; i++) {
       final p = scorers[i];
       final name = (p['name'] ?? 'Jogador').toString();
@@ -151,14 +197,12 @@ String buildSessionWhatsAppSummary({
     }
   }
 
-  // Assistências
+  // 3. Assistências
   final assisters =
       topAssistersFromLeaderboard(leaderboard, limit: highlightLimit);
-  buffer.writeln();
-  buffer.writeln('👟 *Assistências:*');
-  if (assisters.isEmpty) {
-    buffer.writeln('• Nenhuma assistência registrada');
-  } else {
+  if (assisters.isNotEmpty) {
+    buffer.writeln();
+    buffer.writeln('👟 *Assistências:*');
     for (var i = 0; i < assisters.length; i++) {
       final p = assisters[i];
       final name = (p['name'] ?? 'Jogador').toString();
@@ -168,7 +212,20 @@ String buildSessionWhatsAppSummary({
     }
   }
 
-  // Goleiros
+  // 4. Notas
+  final ratings = topRatingsFromLeaderboard(leaderboard, limit: highlightLimit);
+  if (ratings.isNotEmpty) {
+    buffer.writeln();
+    buffer.writeln('⭐ *Notas:*');
+    for (var i = 0; i < ratings.length; i++) {
+      final p = ratings[i];
+      final name = (p['name'] ?? 'Jogador').toString();
+      final nota = ((p['nota'] as num?)?.toDouble() ?? 0).toStringAsFixed(1);
+      buffer.writeln('${i + 1}. $name — $nota');
+    }
+  }
+
+  // 5. Goleiros
   if (gkLeaderboard.isNotEmpty) {
     final gks = List<Map<String, dynamic>>.from(gkLeaderboard);
     gks.sort((a, b) => ((b['nota'] as num?)?.toDouble() ?? 0)
@@ -186,19 +243,6 @@ String buildSessionWhatsAppSummary({
       buffer.writeln(
         '${i + 1}. $name — $games $jLabel · $cs CS · $conceded GS · Nota $nota',
       );
-    }
-  }
-
-  // Maiores notas
-  final ratings = topRatingsFromLeaderboard(leaderboard, limit: highlightLimit);
-  if (ratings.isNotEmpty) {
-    buffer.writeln();
-    buffer.writeln('⭐ *Maiores notas:*');
-    for (var i = 0; i < ratings.length; i++) {
-      final p = ratings[i];
-      final name = (p['name'] ?? 'Jogador').toString();
-      final nota = ((p['nota'] as num?)?.toDouble() ?? 0).toStringAsFixed(1);
-      buffer.writeln('${i + 1}. $name — $nota');
     }
   }
 

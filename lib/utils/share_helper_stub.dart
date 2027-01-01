@@ -8,6 +8,13 @@ Future<void> shareRankingImage(
   throw UnsupportedError('Compartilhar ranking não é suportado na web.');
 }
 
+Future<void> shareMultipleImages(
+  List<({Uint8List bytes, String fileName})> images, {
+  String text = '',
+}) async {
+  throw UnsupportedError('Compartilhar imagens não é suportado na web.');
+}
+
 Future<void> shareSessionText(String text) async {
   throw UnsupportedError('Compartilhar texto não é suportado na web.');
 }
