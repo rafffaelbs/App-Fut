@@ -16,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../helpers/test_app_services.dart';
 
 class _NoopOutbox implements MatchOutbox {
+  final List<Map<String, dynamic>> enqueuedJobs = [];
   final ValueNotifier<int> _pending = ValueNotifier(0);
   final ValueNotifier<int> _failed = ValueNotifier(0);
   final ValueNotifier<String?> _lastError = ValueNotifier(null);
@@ -28,7 +29,10 @@ class _NoopOutbox implements MatchOutbox {
   ValueListenable<String?> get lastError => _lastError;
 
   @override
-  Future<void> enqueue(Map<String, dynamic> job) async {}
+  Future<void> enqueue(Map<String, dynamic> job) async {
+    enqueuedJobs.add(job);
+    _pending.value = enqueuedJobs.length;
+  }
   @override
   Future<void> flush() async {}
   @override
@@ -43,7 +47,7 @@ class _NoopOutbox implements MatchOutbox {
   Future<void> removeByMatchId(String matchId) async {}
 }
 
-AppServices _buildPublicServices() => AppServices(
+AppServices _buildPublicServices({MatchOutbox? outbox}) => AppServices(
       features: AppFeatures.public(),
       groups: StubGroupsRepository(),
       members: StubMembershipRepository(),
@@ -56,7 +60,7 @@ AppServices _buildPublicServices() => AppServices(
       actionLogs: StubActionLogsRepository(),
       auth: StubAuthService(),
       permissions: StubPermissionService(),
-      outbox: _NoopOutbox(),
+      outbox: outbox ?? _NoopOutbox(),
       matchHistory: StubMatchHistoryStore(),
       customBadges: StubCustomBadgesRepository(),
     );
@@ -89,6 +93,7 @@ Map<String, Object> _baseMatchPrefs({
   Map<String, dynamic>? gkWhite,
   int scoreRed = 0,
   int scoreWhite = 0,
+  int secondsPlayed = 0,
   List<Map<String, dynamic>> events = const [],
   bool coringaEnabled = false,
   int coringaMaxPerTeam = 1,
@@ -102,7 +107,7 @@ Map<String, Object> _baseMatchPrefs({
     'score_white_$sessionId': scoreWhite,
     'match_events_$sessionId': jsonEncode(events),
     'is_overtime_$sessionId': false,
-    'seconds_played_$sessionId': 0,
+    'seconds_played_$sessionId': secondsPlayed,
     'is_running_$sessionId': false,
     'red_streak_$sessionId': 0,
     'white_streak_$sessionId': 0,
@@ -334,6 +339,221 @@ void main() {
       // Trocar CoringaUm com CoringaDois continua liberado.
       expect(find.text('CoringaDois'), findsWidgets);
     });
+
+    Future<Map<String, dynamic>> runInProgressSwapAndFinish(
+      WidgetTester tester, {
+      required String sessionId,
+      required String outgoingName,
+      required String incomingName,
+      bool undoAfterSwap = false,
+    }) async {
+      _setupMatchViewport(tester);
+      final outbox = _NoopOutbox();
+      AppServices.instance = _buildPublicServices(outbox: outbox);
+
+      const groupId = 'grp-swap-finish';
+      final p1 = {'id': 'p1', 'name': 'Alice', 'rating': 7.0};
+      final p2 = {'id': 'p2', 'name': 'Beto', 'rating': 7.0};
+      final p3 = {'id': 'p3', 'name': 'Caio', 'rating': 7.0};
+      final p4 = {'id': 'p4', 'name': 'Dani', 'rating': 7.0};
+      final gk1 = {'id': 'gk1', 'name': 'GoleiroUm', 'rating': 7.0};
+      final gk2 = {'id': 'gk2', 'name': 'GoleiroDois', 'rating': 7.0};
+
+      final startTs =
+          DateTime.now().subtract(const Duration(seconds: 60)).toIso8601String();
+      SharedPreferences.setMockInitialValues({
+        ..._baseMatchPrefs(
+          groupId: groupId,
+          sessionId: sessionId,
+          present: [p1, p2, p3, p4, gk1, gk2],
+          red: [p1, p2],
+          white: [p3, p4],
+          gkRed: gk1,
+          gkWhite: gk2,
+          scoreRed: 1,
+          secondsPlayed: 0,
+          events: [
+            {
+              'type': 'goal',
+              'playerId': 'p1',
+              'player': 'Alice',
+              'team': 'Vermelho',
+              'time': '01:00',
+            }
+          ],
+        ),
+        'is_running_$sessionId': true,
+        'start_timestamp_$sessionId': startTs,
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MatchScreen(
+            tournamentName: 'Pelada Swap',
+            tournamentId: sessionId,
+            totalPlayers: 2,
+            groupId: groupId,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      await tester.tap(find.text('PARTIDA'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+
+      await tester.tap(find.text(outgoingName).first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+
+      await tester.tap(find.text('Trocar com o outro time'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+
+      await tester.tap(find.text(incomingName).last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+
+      if (undoAfterSwap) {
+        await tester.tap(find.text('Desfazer'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 600));
+      }
+
+      // Finaliza a partida: Stop -> "Ver Súmula" -> "Encerrar Partida".
+      await tester.tap(find.byIcon(Icons.stop));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      await tester.tap(find.text('Ver Súmula'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      await tester.tap(find.text('Encerrar Partida'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(outbox.enqueuedJobs, hasLength(1));
+      return outbox.enqueuedJobs.single;
+    }
+
+    Map<String, ({String team, bool isGk})> lineupById(
+      Map<String, dynamic> job,
+    ) {
+      final lineups = (job['lineups'] as List)
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      expect(lineups, hasLength(6));
+      return {
+        for (final row in lineups)
+          row['player_id'] as String: (
+            team: row['team'] as String,
+            isGk: row['is_goalkeeper'] == true,
+          ),
+      };
+    }
+
+    testWidgets(
+      'Em andamento: linha <-> linha atualiza match_lineups e preserva gol',
+      (tester) async {
+        final job = await runInProgressSwapAndFinish(
+          tester,
+          sessionId: 'sess-swap-ll',
+          outgoingName: 'Alice',
+          incomingName: 'Caio',
+        );
+        final byId = lineupById(job);
+        expect(byId['p1'], (team: 'white', isGk: false));
+        expect(byId['p3'], (team: 'red', isGk: false));
+        expect(byId['p2'], (team: 'red', isGk: false));
+        expect(byId['p4'], (team: 'white', isGk: false));
+        expect(byId['gk1'], (team: 'red', isGk: true));
+        expect(byId['gk2'], (team: 'white', isGk: true));
+
+        final events = job['events'] as List<Map<String, dynamic>>;
+        expect(events.single['player_id'], 'p1');
+        expect(events.single['team'], 'red');
+      },
+    );
+
+    testWidgets(
+      'Em andamento: goleiro <-> linha atualiza match_lineups sem sumir nem duplicar GK',
+      (tester) async {
+        final job = await runInProgressSwapAndFinish(
+          tester,
+          sessionId: 'sess-swap-gl',
+          outgoingName: 'GoleiroUm',
+          incomingName: 'Caio',
+        );
+        final byId = lineupById(job);
+        expect(byId['p3'], (team: 'red', isGk: true));
+        expect(byId['gk1'], (team: 'white', isGk: false));
+        expect(byId['gk2'], (team: 'white', isGk: true));
+        expect(byId['p1'], (team: 'red', isGk: false));
+        expect(byId['p2'], (team: 'red', isGk: false));
+        expect(byId['p4'], (team: 'white', isGk: false));
+
+        final whiteGks = byId.entries
+            .where((e) => e.value.team == 'white' && e.value.isGk)
+            .map((e) => e.key)
+            .toList();
+        final redGks = byId.entries
+            .where((e) => e.value.team == 'red' && e.value.isGk)
+            .map((e) => e.key)
+            .toList();
+        expect(redGks, ['p3']);
+        expect(whiteGks, ['gk2']);
+
+        final events = job['events'] as List<Map<String, dynamic>>;
+        expect(events.single['player_id'], 'p1');
+      },
+    );
+
+    testWidgets(
+      'Em andamento: goleiro <-> goleiro atualiza match_lineups',
+      (tester) async {
+        final job = await runInProgressSwapAndFinish(
+          tester,
+          sessionId: 'sess-swap-gg',
+          outgoingName: 'GoleiroUm',
+          incomingName: 'GoleiroDois',
+        );
+        final byId = lineupById(job);
+        expect(byId['gk1'], (team: 'white', isGk: true));
+        expect(byId['gk2'], (team: 'red', isGk: true));
+        expect(byId['p1'], (team: 'red', isGk: false));
+        expect(byId['p2'], (team: 'red', isGk: false));
+        expect(byId['p3'], (team: 'white', isGk: false));
+        expect(byId['p4'], (team: 'white', isGk: false));
+
+        final events = job['events'] as List<Map<String, dynamic>>;
+        expect(events.single['player_id'], 'p1');
+      },
+    );
+
+    testWidgets(
+      'Em andamento: Desfazer após goleiro <-> linha restaura match_lineups original',
+      (tester) async {
+        final job = await runInProgressSwapAndFinish(
+          tester,
+          sessionId: 'sess-swap-undo',
+          outgoingName: 'GoleiroUm',
+          incomingName: 'Caio',
+          undoAfterSwap: true,
+        );
+        final byId = lineupById(job);
+        expect(byId['gk1'], (team: 'red', isGk: true));
+        expect(byId['gk2'], (team: 'white', isGk: true));
+        expect(byId['p1'], (team: 'red', isGk: false));
+        expect(byId['p2'], (team: 'red', isGk: false));
+        expect(byId['p3'], (team: 'white', isGk: false));
+        expect(byId['p4'], (team: 'white', isGk: false));
+
+        final events = job['events'] as List<Map<String, dynamic>>;
+        expect(events.single['player_id'], 'p1');
+      },
+    );
   });
 
   group('Item 11 - Modo placar', () {
