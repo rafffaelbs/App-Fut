@@ -15,6 +15,7 @@ class SupabaseMatchesRepository implements MatchesRepository {
   final SupabaseClient _client;
   final CacheStore _cache;
   final ActionLogsRepository? _logs;
+  final Set<String> _loggedMatchCreates = {};
   static const _uuid = Uuid();
 
   SupabaseMatchesRepository({
@@ -401,9 +402,10 @@ class SupabaseMatchesRepository implements MatchesRepository {
             .insert(events.map((e) => {...e, "match_id": matchId}).toList()),
     ]);
 
-    if (!isRetry) {
+    if (!_loggedMatchCreates.contains(matchId)) {
       final gid = match['group_id']?.toString();
       if (gid != null && gid.isNotEmpty) {
+        _loggedMatchCreates.add(matchId);
         await _logs?.log(
           groupId: gid,
           action: ActionLogsRepository.actionMatchCreate,
@@ -414,6 +416,7 @@ class SupabaseMatchesRepository implements MatchesRepository {
             if (match['score_white'] != null)
               'score_white': match['score_white'],
             if (match['played_at'] != null) 'played_at': match['played_at'],
+            if (isRetry) 'offline': true,
           },
         );
       }
