@@ -47,7 +47,7 @@ class PartialMatchDiscardHelper {
 
     try {
       final matches = await matchesRepo
-          .getMatchesBySession(sessionId)
+          .getMatchesBySessionFromServer(sessionId)
           .timeout(const Duration(seconds: 10));
       MatchModel? remote;
       for (final m in matches) {

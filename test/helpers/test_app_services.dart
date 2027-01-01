@@ -378,6 +378,10 @@ class StubMatchesRepository implements MatchesRepository {
       cachedMatches;
 
   @override
+  Future<List<MatchModel>> getMatchesBySessionFromServer(String sessionId) =>
+      getMatchesBySession(sessionId);
+
+  @override
   Future<List<MatchModel>?> getCachedMatchesByGroup(String groupId) async =>
       cachedMatches;
 

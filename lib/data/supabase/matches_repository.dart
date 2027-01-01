@@ -257,6 +257,22 @@ class SupabaseMatchesRepository implements MatchesRepository {
   /// - Results are cached locally so a slow/flaky connection doesn't mean a
   ///   blank screen -- same pattern as PlayersRepository.getPlayersByGroup.
   @override
+  Future<List<MatchModel>> getMatchesBySessionFromServer(
+    String sessionId,
+  ) async {
+    final response = await _client
+        .from('matches')
+        .select('*, match_lineups(*, players(*)), match_events(*)')
+        .eq('session_id', sessionId)
+        .order('played_at', ascending: true)
+        .timeout(_netTimeout);
+    return (response as List)
+        .whereType<Map>()
+        .map((item) => MatchModel.fromMap(Map<String, dynamic>.from(item)))
+        .toList();
+  }
+
+  @override
   Future<List<MatchModel>?> getCachedMatchesByGroup(String groupId) async {
     final cacheKey = 'matches:group:$groupId';
     final cached = await _cache.read(cacheKey);

@@ -13,6 +13,11 @@ abstract class MatchesRepository {
 
   Future<List<MatchModel>> getMatchesBySession(String sessionId);
 
+  /// Consulta as partidas da pelada diretamente no servidor, SEM ler cache nem
+  /// mesclar partidas pendentes locais. Lança erro se não houver rede.
+  Future<List<MatchModel>> getMatchesBySessionFromServer(String sessionId) =>
+      getMatchesBySession(sessionId);
+
   /// Lê imediatamente o cache local das partidas do grupo (sem rede), ou `null`
   /// quando não há cache disponível.
   Future<List<MatchModel>?> getCachedMatchesByGroup(String groupId);

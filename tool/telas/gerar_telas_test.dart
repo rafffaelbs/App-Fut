@@ -729,6 +729,10 @@ class _FakeMatchesRepo implements MatchesRepository {
   Future<List<MatchModel>?> getCachedMatchesByGroup(String groupId) async =>
       _DemoData.matches;
   @override
+  Future<List<MatchModel>> getMatchesBySessionFromServer(String sessionId) =>
+      getMatchesBySession(sessionId);
+
+  @override
   Future<List<MatchModel>> getMatchesBySession(String sessionId) async =>
       _DemoData.matches.where((m) => m.sessionId == sessionId).toList();
   @override

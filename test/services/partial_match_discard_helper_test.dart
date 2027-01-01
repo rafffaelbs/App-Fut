@@ -1,8 +1,15 @@
+import 'dart:io';
+
+import 'package:app_do_fut/data/supabase/cache_store.dart';
+import 'package:app_do_fut/data/supabase/matches_repository.dart';
 import 'package:app_do_fut/models/match_event_model.dart';
 import 'package:app_do_fut/models/match_lineup_model.dart';
 import 'package:app_do_fut/models/match_model.dart';
 import 'package:app_do_fut/services/partial_match_discard_helper.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../helpers/test_app_services.dart';
 
@@ -31,6 +38,13 @@ class _TrackingOutbox extends StubMatchOutbox {
   @override
   Future<void> discardFailed(String matchId) async {
     discardedIds.add(matchId);
+  }
+}
+
+class _OfflineHttpClient extends http.BaseClient {
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    throw const SocketException('Sem internet');
   }
 }
 
@@ -157,5 +171,26 @@ void main() {
       throwsException,
     );
     expect(outbox.discardedIds, isEmpty);
+  });
+
+  test('B2: SupabaseMatchesRepository real sem rede retorna checkFailed mesmo com cache preenchido', () async {
+    SharedPreferences.setMockInitialValues({});
+    final cache = CacheStore();
+    // Preenche cache com lista vazia para simular o cenário perigoso antigo.
+    await cache.write('matches:session:s1', const []);
+
+    final client = SupabaseClient(
+      'https://example.supabase.co',
+      'anon-key',
+      httpClient: _OfflineHttpClient(),
+    );
+    final realRepo = SupabaseMatchesRepository(client: client, cache: cache);
+
+    final state = await PartialMatchDiscardHelper.inspectFailedJob(
+      failedJob(),
+      realRepo,
+    );
+
+    expect(state, PartialMatchServerState.checkFailed);
   });
 }

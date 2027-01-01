@@ -353,7 +353,7 @@ class SupabaseMatchOutbox implements MatchOutbox {
     }
 
     final existingMatches = await _matchesRepository
-        .getMatchesBySession(sessionId)
+        .getMatchesBySessionFromServer(sessionId)
         .timeout(const Duration(seconds: 10));
     for (final existing in existingMatches) {
       if (existing.id == matchId) continue;
