@@ -42,6 +42,7 @@ import '../widgets/shared/app_state_views.dart';
 import '../widgets/shared/icon_picker_modal.dart';
 import '../widgets/stats/player_stat_distribution_card.dart';
 import '../services/group_bootstrap.dart';
+import 'year_retrospective_screen.dart';
 
 class PlayerDetailScreen extends StatefulWidget {
   final String groupId;
@@ -1712,6 +1713,22 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
     );
   }
 
+  void _openPlayerRetrospective() {
+    final displayName = playerName.isNotEmpty
+        ? playerName
+        : (widget.initialPlayerName ?? 'Jogador');
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => YearRetrospectiveScreen(
+          groupId: widget.groupId,
+          initialPlayerId: widget.playerId,
+          initialPlayerName: displayName,
+        ),
+      ),
+    );
+  }
+
   void _showCompareModal() {
     showPlayerCompareModal(
       context: context,
@@ -2172,6 +2189,33 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
                                           ),
                                           shape: RoundedRectangleBorder(
                                             borderRadius: BorderRadius.circular(
+                                              tokens.controlRadius,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      OutlinedButton.icon(
+                                        key: const Key(
+                                          'open_player_retrospective_button',
+                                        ),
+                                        onPressed: _openPlayerRetrospective,
+                                        icon: const Icon(
+                                          Icons.auto_awesome,
+                                          size: 16,
+                                        ),
+                                        label: const Text('Retrospectiva'),
+                                        style: OutlinedButton.styleFrom(
+                                          foregroundColor: tokens.textPrimary,
+                                          side: BorderSide(
+                                            color: tokens.border,
+                                          ),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 14,
+                                            vertical: 10,
+                                          ),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(
                                               tokens.controlRadius,
                                             ),
                                           ),
