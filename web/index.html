@@ -69,6 +69,17 @@
       color: #8E99A8;
       letter-spacing: 0.3px;
     }
+    html.tema-claro body,
+    html.tema-claro #loading-container {
+      background-color: #F3F5F8;
+    }
+    html.tema-claro .spinner {
+      border-color: rgba(15, 23, 42, 0.12);
+      border-top-color: #1D4ED8;
+    }
+    html.tema-claro .loading-text {
+      color: #475569;
+    }
     @keyframes spin {
       0% { transform: rotate(0deg); }
       100% { transform: rotate(360deg); }
@@ -76,6 +87,19 @@
   </style>
 </head>
 <body>
+  <script>
+    // Tela de carregamento no mesmo claro/escuro do site: a escolha salva
+    // (chave do SharedPreferences na web) ou, sem ela, a do aparelho.
+    (function () {
+      var salvo = null;
+      try {
+        salvo = JSON.parse(localStorage.getItem('flutter.app_theme_mode_v1'));
+      } catch (e) {}
+      var claro = salvo ? salvo === 'light'
+        : window.matchMedia('(prefers-color-scheme: light)').matches;
+      if (claro) document.documentElement.classList.add('tema-claro');
+    })();
+  </script>
   <div id="loading-container">
     <div class="spinner"></div>
     <div class="loading-text">Carregando...</div>

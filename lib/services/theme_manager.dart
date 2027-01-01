@@ -27,15 +27,22 @@ class ThemeManager {
 
   AppThemeSelection _defaultSelection = AppThemeSelection.personalDefault;
 
+  bool _modeFollowsDevice = false;
+
   AppThemeSelection get current => selectionNotifier.value;
   ValueListenable<AppThemeSelection> get listenable => selectionNotifier;
 
   /// Inicializa com o padrão do flavor e restaura a escolha salva, se houver.
+  ///
+  /// Com [deviceBrightness] (usado pelo site), enquanto a pessoa não escolher
+  /// claro ou escuro o modo acompanha o do aparelho.
   Future<void> init({
     required AppThemeSelection defaultSelection,
     bool persist = true,
+    Brightness? deviceBrightness,
   }) async {
     _defaultSelection = defaultSelection;
+    _modeFollowsDevice = false;
     if (!persist) {
       selectionNotifier.value = defaultSelection;
       return;
@@ -55,13 +62,28 @@ class ThemeManager {
         ? ThemeMode.light
         : modeStr == 'dark'
             ? ThemeMode.dark
-            : defaultSelection.mode;
+            : deviceBrightness != null
+                ? _modeFor(deviceBrightness)
+                : defaultSelection.mode;
+    _modeFollowsDevice =
+        deviceBrightness != null && modeStr != 'light' && modeStr != 'dark';
 
     selectionNotifier.value = AppThemeSelection(
       style: style,
       color: color,
       mode: mode,
     );
+  }
+
+  static ThemeMode _modeFor(Brightness brightness) =>
+      brightness == Brightness.light ? ThemeMode.light : ThemeMode.dark;
+
+  /// Acompanha a troca de claro/escuro do aparelho sem gravar nada.
+  /// Não faz nada depois que a pessoa escolhe um modo.
+  void followDeviceBrightness(Brightness brightness) {
+    if (!_modeFollowsDevice) return;
+    selectionNotifier.value =
+        selectionNotifier.value.copyWith(mode: _modeFor(brightness));
   }
 
   Future<void> setStyle(AppStyle style) async {
@@ -79,6 +101,7 @@ class ThemeManager {
   }
 
   Future<void> setMode(ThemeMode mode) async {
+    _modeFollowsDevice = false;
     final normalized =
         mode == ThemeMode.light ? ThemeMode.light : ThemeMode.dark;
     final next = selectionNotifier.value.copyWith(mode: normalized);
@@ -96,6 +119,7 @@ class ThemeManager {
     AppThemeSelection defaultSelection = AppThemeSelection.personalDefault,
   }) {
     _defaultSelection = defaultSelection;
+    _modeFollowsDevice = false;
     selectionNotifier.value = _defaultSelection;
   }
 }
