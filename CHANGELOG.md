@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.4.0] - 2027-01-01
+
+App `1.4.0+17`. Login com Google, migração de contas existentes, telas novas de entrada, votação de notas no app e no site, e Retrospectiva no site com opção A.
+
+### Added
+- **Login com Google e migração (app pessoal):** entrar/criar conta com Google (`signInWithOAuth`), deep link `io.github.enzzodani.appdofut://login-callback` restrito ao flavor `personal`, aviso "Conectar com o Google" na tela inicial (Conectar / Mais tarde 7 dias / Não exibir mais) e item fixo em Configurações (`linkIdentity`).
+- **Telas de entrada redesenhadas:** login e cadastro separados em abas, completar o nome com aviso de conta existente, sem grupo (somente entrada por código), entrar com código e tela fixa "Aguardando aprovação" com Atualizar e Sair.
+- **Votação de notas (app pessoal e site):** cartão na tela inicial quando aberta e elegível, tela Votar (um jogador por vez, 6 notas de 0 a 100, observação até 500 caracteres, pular, editar/apagar até fechar, resiliência offline) e tela "Gerenciar votação" em Configurações para o responsável (abrir, acompanhar andamento sem notas, fechar e baixar um `.csv` UTF-8 com BOM por votante).
+- **Site:** botão "Entrar" no topo preservando a tela inicial somente leitura, login com Google/e-mail com restauração automática de `#/g/<token>`, entrada com código / aguardando aprovação, votação para membros logados e Retrospectiva opção A (visitante vê aba Grupo + convite "Entre para ver a sua"; membro vê a própria e a do grupo; admin vê todas).
+
+### Fixed
+- App pessoal: botão Voltar do Android após tocar num grupo da lista agora retorna para a lista de grupos.
+- Pagamento da pelada: colar uma lista com nova chave Pix reseta "Tipo da chave Pix" para "Automático".
+- Histórico: "Limpar histórico" agora aguarda o `MatchOutboxDeletionGuard` antes de apagar cada partida.
+
+---
+
 ## [1.3.0] - 2027-01-01
 
 App `1.3.0+16`. Tudo o que mudou no app pessoal e no site desde a release `v3.2.0` (inclui as entradas "Sem número" e `1.2.0` logo abaixo).

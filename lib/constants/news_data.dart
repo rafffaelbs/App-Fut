@@ -66,6 +66,46 @@ List<AppNews> newsFor(NewsApp app) {
 
 const _releases = <NewsRelease>[
   NewsRelease(
+    title: 'Versão 1.4.0',
+    period: 'janeiro de 2027',
+    items: [
+      NewsItem(
+        'Entrar com Google no login e no cadastro, mantendo e-mail e senha.',
+        _online,
+      ),
+      NewsItem(
+        'Quem já tinha conta com e-mail e senha pode conectar o Google pelo '
+        'aviso na tela inicial ou nas Configurações.',
+        _pessoal,
+      ),
+      NewsItem(
+        'Novas telas de entrada, cadastro, completar nome, entrar com código e '
+        'estado fixo "Aguardando aprovação".',
+        _pessoal,
+      ),
+      NewsItem(
+        'Votação de notas da comunidade pelo app e pelo site: um jogador por '
+        'vez, 6 notas de 0 a 100, observação opcional e opção de pular.',
+        _online,
+      ),
+      NewsItem(
+        'Gerenciar votação nas Configurações para o responsável abrir, '
+        'acompanhar, fechar e baixar os votos em arquivos .csv.',
+        _pessoal,
+      ),
+      NewsItem(
+        'Botão "Entrar" no topo do site para votar nas notas, pedir entrada '
+        'com código e ver sua retrospectiva individual.',
+        _site,
+      ),
+      NewsItem(
+        'Retrospectiva no site: a do grupo continua aberta pelo link; ao '
+        'entrar, cada membro vê a própria retrospectiva e admins veem todas.',
+        _site,
+      ),
+    ],
+  ),
+  NewsRelease(
     title: 'Versão 1.3.0',
     period: 'janeiro de 2027',
     items: [
