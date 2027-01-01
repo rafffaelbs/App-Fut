@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../app/app_services.dart';
@@ -15,29 +17,84 @@ import '../widgets/shared/team_kit_icon.dart';
 ///
 /// Mostra os times em campo (com goleiros), a fila normal na ordem, a fila de
 /// coringas, quem está descansando e o horário da última atualização.
-/// Atualiza ao abrir e ao puxar para baixo — sem timer nem Realtime.
+/// Atualiza ao abrir, ao puxar para baixo e automaticamente em silêncio
+/// (30 s no app pessoal, 60 s no site) enquanto a tela estiver visível.
 class LiveQueueScreen extends StatefulWidget {
   final String groupId;
 
-  const LiveQueueScreen({super.key, required this.groupId});
+  /// Intervalo opcional de atualização automática (usado em testes).
+  final Duration? refreshInterval;
+
+  const LiveQueueScreen({
+    super.key,
+    required this.groupId,
+    this.refreshInterval,
+  });
 
   @override
   State<LiveQueueScreen> createState() => _LiveQueueScreenState();
 }
 
-class _LiveQueueScreenState extends State<LiveQueueScreen> {
+class _LiveQueueScreenState extends State<LiveQueueScreen>
+    with WidgetsBindingObserver {
   LiveQueueSnapshot? _snapshot;
   bool _isLoading = true;
+  bool _isFetching = false;
+  bool _isAppVisible = true;
   String? _friendlyError;
+  Timer? _autoRefreshTimer;
 
   TeamStyle _leftStyle = TeamStyle.defaultLeft;
   TeamStyle _rightStyle = TeamStyle.defaultRight;
 
+  Duration get _effectiveInterval =>
+      widget.refreshInterval ??
+      (AppServices.instance.features.isReadOnly
+          ? const Duration(seconds: 60)
+          : const Duration(seconds: 30));
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadTeamStyles();
     _load();
+    _startAutoRefresh();
+  }
+
+  @override
+  void dispose() {
+    _stopAutoRefresh();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final visible = state == AppLifecycleState.resumed;
+    if (visible == _isAppVisible) return;
+    _isAppVisible = visible;
+    if (visible) {
+      _startAutoRefresh();
+    } else {
+      _stopAutoRefresh();
+    }
+  }
+
+  void _startAutoRefresh() {
+    _stopAutoRefresh();
+    if (!_isAppVisible || _effectiveInterval <= Duration.zero) return;
+    _autoRefreshTimer = Timer.periodic(_effectiveInterval, (_) {
+      if (!mounted || !_isAppVisible) return;
+      final isCurrentRoute = ModalRoute.of(context)?.isCurrent ?? true;
+      if (!isCurrentRoute) return;
+      _load(silent: true);
+    });
+  }
+
+  void _stopAutoRefresh() {
+    _autoRefreshTimer?.cancel();
+    _autoRefreshTimer = null;
   }
 
   Future<void> _loadTeamStyles() async {
@@ -51,7 +108,8 @@ class _LiveQueueScreenState extends State<LiveQueueScreen> {
     } catch (_) {}
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool silent = false}) async {
+    if (_isFetching) return;
     final service = AppServices.instance.liveQueue;
     if (service == null) {
       if (mounted) {
@@ -64,7 +122,8 @@ class _LiveQueueScreenState extends State<LiveQueueScreen> {
       return;
     }
 
-    if (_snapshot == null && mounted) {
+    _isFetching = true;
+    if (!silent && _snapshot == null && mounted) {
       setState(() {
         _isLoading = true;
         _friendlyError = null;
@@ -83,9 +142,14 @@ class _LiveQueueScreenState extends State<LiveQueueScreen> {
       if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _friendlyError =
-            'Não foi possível carregar a fila agora. Verifique sua conexão e puxe para tentar novamente.';
+        // Se já havia dados na tela, mantém últimos dados e horário sem erro.
+        if (_snapshot == null) {
+          _friendlyError =
+              'Não foi possível carregar a fila agora. Verifique sua conexão e puxe para tentar novamente.';
+        }
       });
+    } finally {
+      _isFetching = false;
     }
   }
 
@@ -245,7 +309,7 @@ class _LiveQueueScreenState extends State<LiveQueueScreen> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Atualizado às ${_formatHourMinute(snap.updatedAt)} · Puxe para atualizar',
+                  'Atualizado às ${_formatHourMinute(snap.updatedAt)} · Atualiza a cada ${_effectiveInterval.inSeconds}s',
                   style: TextStyle(
                     fontFamily: tokens.bodyFontFamily,
                     color: tokens.textMuted,

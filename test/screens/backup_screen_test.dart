@@ -171,6 +171,8 @@ void main() {
       expect(sharedPath, fakeBackup.exportReturnPath);
 
       // Testa importação cancelada no diálogo de confirmação
+      await tester.ensureVisible(find.byKey(const Key('backup_import_button')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('backup_import_button')));
       await tester.pumpAndSettle();
 

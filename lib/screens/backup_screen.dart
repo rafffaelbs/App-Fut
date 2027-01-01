@@ -4,6 +4,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../app/app_services.dart';
 import '../domain/services/backup_service.dart';
+import '../services/backup_reminder_service.dart';
 import '../services/dashboard_store.dart';
 import '../services/group_bootstrap.dart';
 import '../theme/app_theme_tokens.dart';
@@ -17,10 +18,16 @@ import '../widgets/shared/app_confirm_dialog.dart';
 class BackupScreen extends StatefulWidget {
   const BackupScreen({
     super.key,
+    this.groupId,
     this.pickBackupFilePath,
     this.shareBackupFile,
+    this.shareBackupWithText,
     this.onImportCompleted,
+    this.nowProvider,
   });
+
+  /// Grupo opcional para checar se há partida nova há >= 14 dias sem backup.
+  final String? groupId;
 
   /// Seletor opcional de arquivo para testes.
   final Future<String?> Function()? pickBackupFilePath;
@@ -28,8 +35,14 @@ class BackupScreen extends StatefulWidget {
   /// Compartilhamento opcional de arquivo para testes.
   final Future<void> Function(String path)? shareBackupFile;
 
+  /// Compartilhamento opcional com texto para testes (valida orientação do Drive).
+  final Future<void> Function(String path, String text)? shareBackupWithText;
+
   /// Ação opcional após importação bem-sucedida (por padrão recarrega a rota `/`).
   final VoidCallback? onImportCompleted;
+
+  /// Relógio opcional para testes.
+  final DateTime Function()? nowProvider;
 
   @override
   State<BackupScreen> createState() => _BackupScreenState();
@@ -38,6 +51,40 @@ class BackupScreen extends StatefulWidget {
 class _BackupScreenState extends State<BackupScreen> {
   bool _isBusy = false;
   String? _busyMessage;
+  DateTime? _lastBackupAt;
+  bool _showOverdueWarning = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadBackupStatus();
+  }
+
+  Future<void> _loadBackupStatus() async {
+    final lastBackup = await BackupReminderService.getLastBackupExportedAt();
+    bool showWarning = false;
+
+    final groupId = widget.groupId;
+    if (groupId != null && groupId.trim().isNotEmpty) {
+      try {
+        final matches =
+            await AppServices.instance.matches.getMatchesByGroup(groupId);
+        showWarning = BackupReminderService.shouldShowReminder(
+          lastBackupAt: lastBackup,
+          matches: matches,
+          now: widget.nowProvider?.call(),
+        );
+      } catch (_) {
+        showWarning = false;
+      }
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _lastBackupAt = lastBackup;
+      _showOverdueWarning = showWarning;
+    });
+  }
 
   Future<String?> _pickFile() async {
     if (widget.pickBackupFilePath != null) {
@@ -52,13 +99,19 @@ class _BackupScreenState extends State<BackupScreen> {
   }
 
   Future<void> _shareFile(String path) async {
+    const shareText =
+        'Backup do banco de dados (.db)\n$kBackupGoogleDriveHint';
+    if (widget.shareBackupWithText != null) {
+      await widget.shareBackupWithText!(path, shareText);
+      return;
+    }
     if (widget.shareBackupFile != null) {
       await widget.shareBackupFile!(path);
       return;
     }
     await Share.shareXFiles(
       <XFile>[XFile(path)],
-      text: 'Backup do banco de dados (.db)',
+      text: shareText,
     );
   }
 
@@ -73,12 +126,23 @@ class _BackupScreenState extends State<BackupScreen> {
 
     try {
       final exportedPath = await backupService.exportBackup();
+      final exportedAt = await BackupReminderService.recordBackupExported(
+        widget.nowProvider?.call(),
+      );
+      if (mounted) {
+        setState(() {
+          _lastBackupAt = exportedAt;
+          _showOverdueWarning = false;
+        });
+      }
       if (!mounted) return;
       await _shareFile(exportedPath);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Backup (.db) gerado com sucesso!'),
+          content: Text(
+            'Backup (.db) gerado com sucesso! $kBackupGoogleDriveHint',
+          ),
         ),
       );
     } on BackupException catch (e) {
@@ -270,6 +334,40 @@ class _BackupScreenState extends State<BackupScreen> {
               ],
             ),
           ),
+          const SizedBox(height: 12),
+          _buildLastBackupCard(tokens),
+          if (_showOverdueWarning) ...[
+            const SizedBox(height: 12),
+            AppCard(
+              key: const Key('backup_overdue_warning'),
+              padding: const EdgeInsets.all(14),
+              color: tokens.warning.withValues(alpha: 0.12),
+              borderColor: tokens.warning.withValues(alpha: 0.5),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.schedule,
+                    color: tokens.warning,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      _lastBackupAt == null
+                          ? 'Você já tem partidas registradas e ainda não gerou um backup. Gere um para não perder seus dados.'
+                          : 'Faz 14 dias ou mais desde o último backup gerado e há partida nova. Vale gerar uma nova cópia.',
+                      style: TextStyle(
+                        color: tokens.textPrimary,
+                        fontSize: 13,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 20),
           if (_isBusy && _busyMessage != null) ...[
             AppCard(
@@ -306,8 +404,8 @@ class _BackupScreenState extends State<BackupScreen> {
             title: 'Exportar banco (.db)',
             description:
                 'Gera uma cópia completa e segura dos dados locais (grupo, '
-                'jogadores, temporadas, peladas, partidas e insígnias) para '
-                'guardar ou enviar para outro aparelho.',
+                'jogadores, temporadas, peladas, partidas e insígnias). '
+                '$kBackupGoogleDriveHint',
             buttonKey: const Key('backup_export_button'),
             buttonLabel: 'Exportar banco (.db)',
             onPressed: (!hasBackupService || _isBusy) ? null : _handleExport,
@@ -326,6 +424,49 @@ class _BackupScreenState extends State<BackupScreen> {
             buttonLabel: 'Importar banco (.db)',
             isCaution: true,
             onPressed: (!hasBackupService || _isBusy) ? null : _handleImport,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLastBackupCard(AppThemeTokens tokens) {
+    final lastBackup = _lastBackupAt;
+    final label = lastBackup == null
+        ? 'Nenhum backup gerado ainda.'
+        : 'Último backup gerado: ${BackupReminderService.formatDateTime(lastBackup)}';
+
+    return AppCard(
+      key: const Key('backup_last_exported_card'),
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.history, color: tokens.accentText, size: 20),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: tokens.textPrimary,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  kBackupUnverifiedNote,
+                  style: TextStyle(
+                    color: tokens.textMuted,
+                    fontSize: 12,
+                    height: 1.35,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
