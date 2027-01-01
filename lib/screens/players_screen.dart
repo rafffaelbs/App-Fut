@@ -625,6 +625,8 @@ class _PlayersScreenState extends State<PlayersScreen> {
                             context: context,
                             takenIcons: takenIcons,
                             currentIcon: selectedIcon,
+                            groupId: widget.groupId,
+                            isAdmin: _isAdmin,
                             onSelected: (path) {
                               setStateDialog(() => selectedIcon = path);
                             },

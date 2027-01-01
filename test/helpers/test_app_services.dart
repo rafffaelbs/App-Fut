@@ -2,7 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:app_do_fut/app/app_features.dart';
 import 'package:app_do_fut/app/app_services.dart';
 import 'package:app_do_fut/domain/repositories/action_logs_repository.dart';
+import 'package:app_do_fut/domain/repositories/conflicts_repository.dart';
 import 'package:app_do_fut/domain/repositories/custom_badges_repository.dart';
+import 'package:app_do_fut/domain/repositories/player_photos_repository.dart';
 import 'package:app_do_fut/domain/repositories/groups_repository.dart';
 import 'package:app_do_fut/domain/repositories/match_history_store.dart';
 import 'package:app_do_fut/domain/repositories/matches_repository.dart';
@@ -478,6 +480,8 @@ AppServices setupTestAppServices({
   ShareLinkRepository? shareLinks,
   LiveQueueService? liveQueue,
   ActionLogsRepository? actionLogs,
+  ConflictsRepository? conflicts,
+  PlayerPhotosRepository? playerPhotos,
 }) {
   final services = AppServices(
     features: features ?? AppFeatures.personal(),
@@ -497,6 +501,8 @@ AppServices setupTestAppServices({
     customBadges: StubCustomBadgesRepository(),
     shareLinks: shareLinks,
     liveQueue: liveQueue,
+    conflicts: conflicts,
+    playerPhotos: playerPhotos,
   );
   AppServices.instance = services;
   return services;

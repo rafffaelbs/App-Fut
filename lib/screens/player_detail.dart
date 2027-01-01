@@ -1818,6 +1818,8 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
       context: context,
       takenIcons: takenIcons,
       currentIcon: effectiveIcon,
+      groupId: widget.groupId,
+      isAdmin: _canAdminister,
       onSelected: (path) {
         setState(() => _pendingIcon = path);
       },
