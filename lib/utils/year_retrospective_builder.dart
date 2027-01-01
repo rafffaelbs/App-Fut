@@ -3,6 +3,7 @@ import '../models/player_model.dart';
 import '../models/session_model.dart';
 import 'group_history_mapper.dart';
 import 'group_milestones_calculator.dart';
+import 'rating_calculator.dart';
 
 class RetroPlayerStat {
   final String playerId;
@@ -23,8 +24,10 @@ class RetroPlayerStat {
 class RetroPairStat {
   final String playerAId;
   final String playerAName;
+  final String? playerAAvatarUrl;
   final String playerBId;
   final String playerBName;
+  final String? playerBAvatarUrl;
   final int games;
   final int wins;
   final int losses;
@@ -32,8 +35,10 @@ class RetroPairStat {
   const RetroPairStat({
     required this.playerAId,
     required this.playerAName,
+    this.playerAAvatarUrl,
     required this.playerBId,
     required this.playerBName,
+    this.playerBAvatarUrl,
     required this.games,
     this.wins = 0,
     this.losses = 0,
@@ -88,11 +93,13 @@ class RetroMatchHighlight {
 class RetroWinStreak {
   final String playerId;
   final String playerName;
+  final String? avatarUrl;
   final int streak;
 
   const RetroWinStreak({
     required this.playerId,
     required this.playerName,
+    this.avatarUrl,
     required this.streak,
   });
 }
@@ -105,6 +112,9 @@ class GroupYearRetrospective {
   final int totalHatTricks;
   final RetroPlayerStat? topScorer;
   final RetroPlayerStat? topAssist;
+  final List<RetroPlayerStat> topScorers;
+  final List<RetroPlayerStat> topAssists;
+  final List<RetroPlayerStat> topGA;
   final RetroWinStreak? longestWinStreak;
   final RetroMatchHighlight? biggestWin;
   final RetroPairStat? bestDuo;
@@ -120,6 +130,9 @@ class GroupYearRetrospective {
     this.totalHatTricks = 0,
     this.topScorer,
     this.topAssist,
+    this.topScorers = const [],
+    this.topAssists = const [],
+    this.topGA = const [],
     this.longestWinStreak,
     this.biggestWin,
     this.bestDuo,
@@ -147,6 +160,12 @@ class PlayerYearRetrospective {
   final int ownGoals;
   final int hatTricks;
   final int longestWinStreak;
+  final int? goalsRank;
+  final int? assistsRank;
+  final int? gaRank;
+  final double? averageRating;
+  final int gkGames;
+  final int gkCleanSheets;
   final RetroPairStat? bestDuo;
   final RetroPairStat? biggestRival;
   final RetroSessionHighlight? bestSession;
@@ -166,6 +185,12 @@ class PlayerYearRetrospective {
     this.ownGoals = 0,
     this.hatTricks = 0,
     this.longestWinStreak = 0,
+    this.goalsRank,
+    this.assistsRank,
+    this.gaRank,
+    this.averageRating,
+    this.gkGames = 0,
+    this.gkCleanSheets = 0,
     this.bestDuo,
     this.biggestRival,
     this.bestSession,
@@ -174,7 +199,7 @@ class PlayerYearRetrospective {
 
   int get ga => goals + assists;
   double get winRate => matches > 0 ? (wins / matches) * 100 : 0.0;
-  bool get isEmpty => matches == 0 && goals == 0 && assists == 0;
+  bool get isEmpty => matches == 0 && gkGames == 0 && goals == 0 && assists == 0;
 }
 
 class YearRetrospective {
@@ -224,20 +249,37 @@ List<int> extractAvailableYears(
   return sorted;
 }
 
+/// Resolve o ano padrão da retrospectiva:
+/// - Em janeiro (`now.month == 1`), abre o ano anterior (`now.year - 1`).
+/// - Nos outros meses, abre o ano atual (`now.year`).
+/// - Se não houver partidas nesse ano e [availableYears] não estiver vazio,
+///   abre o ano mais recente com partidas (`availableYears.first`).
+int resolveDefaultRetrospectiveYear(
+  List<int> availableYears, {
+  DateTime? now,
+}) {
+  final ref = now ?? DateTime.now();
+  final preferred = ref.month == 1 ? ref.year - 1 : ref.year;
+  if (availableYears.isEmpty) return preferred;
+  if (availableYears.contains(preferred)) return preferred;
+  return availableYears.first;
+}
+
 /// Constrói a retrospectiva completa (grupo + jogadores) para um ano específico.
 ///
-/// Usa apenas os dados do histórico salvo e `computeGroupMilestones`, sem
-/// alterar fórmulas de nenhum `*_calculator.dart`.
+/// Usa apenas os dados do histórico salvo, `computeGroupMilestones` e
+/// `rating_calculator.dart`, sem alterar fórmulas de nenhum `*_calculator.dart`.
 YearRetrospective buildYearRetrospective({
   required List<MatchModel> matches,
   required List<PlayerModel> players,
   List<SessionModel> sessions = const [],
   int? year,
+  DateTime? now,
 }) {
   final sessionsById = {for (final s in sessions) s.id: s};
   final availableYears = extractAvailableYears(matches, sessions: sessions);
   final targetYear =
-      year ?? (availableYears.isNotEmpty ? availableYears.first : DateTime.now().year);
+      year ?? resolveDefaultRetrospectiveYear(availableYears, now: now);
 
   final namesById = <String, String>{
     for (final p in players) p.id: p.name,
@@ -319,9 +361,11 @@ YearRetrospective buildYearRetrospective({
     sAcc.matches += 1;
     sAcc.goals += matchGoalsTotal;
 
-    // Extrai elencos (lineups ou customPlayers).
+    // Extrai elencos (lineups ou customPlayers) e marca goleiros.
     final redIds = <String>{};
     final whiteIds = <String>{};
+    final gkIds = <String>{};
+    final lineupRatingByPlayer = <String, double>{};
     if (m.lineups.isNotEmpty) {
       for (final l in m.lineups) {
         if (l.playerId.isEmpty) continue;
@@ -331,6 +375,8 @@ YearRetrospective buildYearRetrospective({
         if (l.player?.avatarUrl != null && avatarsById[l.playerId] == null) {
           avatarsById[l.playerId] = l.player!.avatarUrl;
         }
+        if (l.isGoalkeeper) gkIds.add(l.playerId);
+        if (l.rating != null) lineupRatingByPlayer[l.playerId] = l.rating!;
         if (l.isTeamA) {
           redIds.add(l.playerId);
         } else if (l.isTeamB) {
@@ -348,6 +394,7 @@ YearRetrospective buildYearRetrospective({
         final p = m.customPlayers!.gkRed!;
         namesById.putIfAbsent(p.id, () => p.name);
         redIds.add(p.id);
+        gkIds.add(p.id);
       }
       for (final p in m.customPlayers!.white) {
         if (p.id.isNotEmpty) {
@@ -360,6 +407,7 @@ YearRetrospective buildYearRetrospective({
         final p = m.customPlayers!.gkWhite!;
         namesById.putIfAbsent(p.id, () => p.name);
         whiteIds.add(p.id);
+        gkIds.add(p.id);
       }
     }
 
@@ -368,6 +416,10 @@ YearRetrospective buildYearRetrospective({
 
     // Eventos da partida.
     final goalsInMatch = <String, int>{};
+    final assistsInMatch = <String, int>{};
+    final ownGoalsInMatch = <String, int>{};
+    final yellowInMatch = <String, int>{};
+    final redCardsInMatch = <String, int>{};
     for (final ev in m.events) {
       if (ev.isGoal && ev.playerId.isNotEmpty) {
         final p = accFor(ev.playerId, fallbackName: ev.player?.name);
@@ -380,11 +432,17 @@ YearRetrospective buildYearRetrospective({
         if (aid != null && aid.isNotEmpty) {
           final a = accFor(aid, fallbackName: ev.assistPlayer?.name);
           a.assists += 1;
+          assistsInMatch[aid] = (assistsInMatch[aid] ?? 0) + 1;
           sAcc.playerAssists[aid] = (sAcc.playerAssists[aid] ?? 0) + 1;
         }
       } else if (ev.isOwnGoal && ev.playerId.isNotEmpty) {
         final p = accFor(ev.playerId, fallbackName: ev.player?.name);
         p.ownGoals += 1;
+        ownGoalsInMatch[ev.playerId] = (ownGoalsInMatch[ev.playerId] ?? 0) + 1;
+      } else if (ev.isYellowCard && ev.playerId.isNotEmpty) {
+        yellowInMatch[ev.playerId] = (yellowInMatch[ev.playerId] ?? 0) + 1;
+      } else if (ev.isRedCard && ev.playerId.isNotEmpty) {
+        redCardsInMatch[ev.playerId] = (redCardsInMatch[ev.playerId] ?? 0) + 1;
       }
     }
 
@@ -395,9 +453,23 @@ YearRetrospective buildYearRetrospective({
       }
     }
 
-    // Participações e sequências.
-    void registerPlayerResult(String pid, {required bool won, required bool lost}) {
+    // Participações, sequências, goleiro e notas.
+    void registerPlayerResult(
+      String pid, {
+      required bool won,
+      required bool lost,
+      required int teamGoals,
+      required int conceded,
+    }) {
       final p = accFor(pid);
+      final isGk = gkIds.contains(pid);
+      final status = won ? 1 : (lost ? -1 : 0);
+
+      if (isGk) {
+        p.gkGames += 1;
+        if (conceded == 0) p.gkCleanSheets += 1;
+      }
+
       p.matches += 1;
       sAcc.playerMatches[pid] = (sAcc.playerMatches[pid] ?? 0) + 1;
       if (won) {
@@ -414,13 +486,50 @@ YearRetrospective buildYearRetrospective({
         p.draws += 1;
         p.currentStreak = 0;
       }
+
+      final explicitRating = lineupRatingByPlayer[pid];
+      final matchRating = explicitRating ??
+          (isGk
+              ? calculateGkMatchRating(
+                  status: status,
+                  goals: goalsInMatch[pid] ?? 0,
+                  assists: assistsInMatch[pid] ?? 0,
+                  conceded: conceded,
+                  yellow: yellowInMatch[pid] ?? 0,
+                  red: redCardsInMatch[pid] ?? 0,
+                  teamWinStreak: p.currentStreak,
+                )
+              : calculateMatchRating(
+                  status: status,
+                  goals: goalsInMatch[pid] ?? 0,
+                  assists: assistsInMatch[pid] ?? 0,
+                  ownGoals: ownGoalsInMatch[pid] ?? 0,
+                  teamGoals: teamGoals,
+                  conceded: conceded,
+                  yellow: yellowInMatch[pid] ?? 0,
+                  red: redCardsInMatch[pid] ?? 0,
+                  teamWinStreak: p.currentStreak,
+                ));
+      p.matchRatings.add(matchRating);
     }
 
     for (final pid in redIds) {
-      registerPlayerResult(pid, won: redWon, lost: whiteWon);
+      registerPlayerResult(
+        pid,
+        won: redWon,
+        lost: whiteWon,
+        teamGoals: m.teamAScore,
+        conceded: m.teamBScore,
+      );
     }
     for (final pid in whiteIds) {
-      registerPlayerResult(pid, won: whiteWon, lost: redWon);
+      registerPlayerResult(
+        pid,
+        won: whiteWon,
+        lost: redWon,
+        teamGoals: m.teamBScore,
+        conceded: m.teamAScore,
+      );
     }
 
     // Duplas do mesmo time.
@@ -485,41 +594,91 @@ YearRetrospective buildYearRetrospective({
       .where((ms) => ms.date.year == targetYear)
       .toList();
 
-  // Artilheiro e garçom do grupo.
-  RetroPlayerStat? topScorer;
-  RetroPlayerStat? topAssist;
+  // Rankings de gols, assistências e G+A (para Top 3 do grupo e posição individual).
+  final scorersSorted = pStats.values.where((p) => p.goals > 0).toList()
+    ..sort((a, b) {
+      final cmpG = b.goals.compareTo(a.goals);
+      if (cmpG != 0) return cmpG;
+      final cmpA = b.assists.compareTo(a.assists);
+      if (cmpA != 0) return cmpA;
+      return a.name.compareTo(b.name);
+    });
+  final assistsSorted = pStats.values.where((p) => p.assists > 0).toList()
+    ..sort((a, b) {
+      final cmpA = b.assists.compareTo(a.assists);
+      if (cmpA != 0) return cmpA;
+      final cmpG = b.goals.compareTo(a.goals);
+      if (cmpG != 0) return cmpG;
+      return a.name.compareTo(b.name);
+    });
+  final gaSorted =
+      pStats.values.where((p) => (p.goals + p.assists) > 0).toList()
+        ..sort((a, b) {
+          final cmpGA = (b.goals + b.assists).compareTo(a.goals + a.assists);
+          if (cmpGA != 0) return cmpGA;
+          final cmpG = b.goals.compareTo(a.goals);
+          if (cmpG != 0) return cmpG;
+          return a.name.compareTo(b.name);
+        });
+
+  final goalsRankById = <String, int>{
+    for (var i = 0; i < scorersSorted.length; i++) scorersSorted[i].id: i + 1,
+  };
+  final assistsRankById = <String, int>{
+    for (var i = 0; i < assistsSorted.length; i++) assistsSorted[i].id: i + 1,
+  };
+  final gaRankById = <String, int>{
+    for (var i = 0; i < gaSorted.length; i++) gaSorted[i].id: i + 1,
+  };
+
+  final topScorers = scorersSorted
+      .take(3)
+      .map(
+        (p) => RetroPlayerStat(
+          playerId: p.id,
+          playerName: p.name,
+          avatarUrl: p.avatarUrl,
+          value: p.goals,
+          secondaryValue: p.assists,
+        ),
+      )
+      .toList();
+  final topAssists = assistsSorted
+      .take(3)
+      .map(
+        (p) => RetroPlayerStat(
+          playerId: p.id,
+          playerName: p.name,
+          avatarUrl: p.avatarUrl,
+          value: p.assists,
+          secondaryValue: p.goals,
+        ),
+      )
+      .toList();
+  final topGA = gaSorted
+      .take(3)
+      .map(
+        (p) => RetroPlayerStat(
+          playerId: p.id,
+          playerName: p.name,
+          avatarUrl: p.avatarUrl,
+          value: p.goals + p.assists,
+          secondaryValue: p.goals,
+        ),
+      )
+      .toList();
+
+  final topScorer = topScorers.isNotEmpty ? topScorers.first : null;
+  final topAssist = topAssists.isNotEmpty ? topAssists.first : null;
   RetroWinStreak? longestWinStreak;
 
   for (final p in pStats.values) {
-    if (p.goals > 0 &&
-        (topScorer == null ||
-            p.goals > topScorer.value ||
-            (p.goals == topScorer.value && p.assists > topScorer.secondaryValue))) {
-      topScorer = RetroPlayerStat(
-        playerId: p.id,
-        playerName: p.name,
-        avatarUrl: p.avatarUrl,
-        value: p.goals,
-        secondaryValue: p.assists,
-      );
-    }
-    if (p.assists > 0 &&
-        (topAssist == null ||
-            p.assists > topAssist.value ||
-            (p.assists == topAssist.value && p.goals > topAssist.secondaryValue))) {
-      topAssist = RetroPlayerStat(
-        playerId: p.id,
-        playerName: p.name,
-        avatarUrl: p.avatarUrl,
-        value: p.assists,
-        secondaryValue: p.goals,
-      );
-    }
     if (p.longestStreak > 0 &&
         (longestWinStreak == null || p.longestStreak > longestWinStreak.streak)) {
       longestWinStreak = RetroWinStreak(
         playerId: p.id,
         playerName: p.name,
+        avatarUrl: p.avatarUrl,
         streak: p.longestStreak,
       );
     }
@@ -534,8 +693,10 @@ YearRetrospective buildYearRetrospective({
       groupBestDuo = RetroPairStat(
         playerAId: pair.first,
         playerAName: namesById[pair.first] ?? pair.first,
+        playerAAvatarUrl: avatarsById[pair.first],
         playerBId: pair.second,
         playerBName: namesById[pair.second] ?? pair.second,
+        playerBAvatarUrl: avatarsById[pair.second],
         games: pair.games,
         wins: pair.wins,
         losses: pair.losses,
@@ -550,8 +711,10 @@ YearRetrospective buildYearRetrospective({
       groupBiggestRivalry = RetroPairStat(
         playerAId: pair.first,
         playerAName: namesById[pair.first] ?? pair.first,
+        playerAAvatarUrl: avatarsById[pair.first],
         playerBId: pair.second,
         playerBName: namesById[pair.second] ?? pair.second,
+        playerBAvatarUrl: avatarsById[pair.second],
         games: pair.games,
         wins: pair.firstWins,
         losses: pair.secondWins,
@@ -576,23 +739,11 @@ YearRetrospective buildYearRetrospective({
     }
   }
 
-  // Marcas do grupo no ano.
+  // Marcas do grupo no ano (sem placeholders vazios).
   final groupMilestoneTexts = <String>[
     for (final ms in yearMilestones.take(6)) ms.title,
   ];
-  if (groupMilestoneTexts.isEmpty && yearMatches.isNotEmpty) {
-    groupMilestoneTexts.add(
-      '${yearMatches.length} partida${yearMatches.length == 1 ? '' : 's'} disputada${yearMatches.length == 1 ? '' : 's'} em $targetYear',
-    );
-    groupMilestoneTexts.add(
-      '$totalGoals gol${totalGoals == 1 ? '' : 's'} marcado${totalGoals == 1 ? '' : 's'} na temporada',
-    );
-    if (totalHatTricks > 0) {
-      groupMilestoneTexts.add(
-        '$totalHatTricks hat-trick${totalHatTricks == 1 ? '' : 's'} no ano',
-      );
-    }
-  } else if (totalHatTricks > 0 && groupMilestoneTexts.length < 6) {
+  if (totalHatTricks > 0 && groupMilestoneTexts.length < 6) {
     groupMilestoneTexts.add(
       '$totalHatTricks hat-trick${totalHatTricks == 1 ? '' : 's'} no ano',
     );
@@ -613,8 +764,10 @@ YearRetrospective buildYearRetrospective({
         bestDuo = RetroPairStat(
           playerAId: p.id,
           playerAName: p.name,
+          playerAAvatarUrl: p.avatarUrl,
           playerBId: partnerId,
           playerBName: partnerName,
+          playerBAvatarUrl: avatarsById[partnerId],
           games: pair.games,
           wins: pair.wins,
           losses: pair.losses,
@@ -637,8 +790,10 @@ YearRetrospective buildYearRetrospective({
         biggestRival = RetroPairStat(
           playerAId: p.id,
           playerAName: p.name,
+          playerAAvatarUrl: p.avatarUrl,
           playerBId: rivalId,
           playerBName: rivalName,
+          playerBAvatarUrl: avatarsById[rivalId],
           games: pair.games,
           wins: myWins,
           losses: myLosses,
@@ -674,7 +829,7 @@ YearRetrospective buildYearRetrospective({
       }
     }
 
-    // Marcas do jogador no ano.
+    // Marcas do jogador no ano (sem placeholders vazios).
     final pMilestones = <String>[
       for (final ms in yearMilestones.where((m) => m.playerId == p.id).take(4))
         ms.title,
@@ -687,17 +842,10 @@ YearRetrospective buildYearRetrospective({
     if (p.longestStreak >= 3) {
       pMilestones.add('Sequência de ${p.longestStreak} vitórias seguidas');
     }
-    if (pMilestones.isEmpty && p.matches > 0) {
-      pMilestones.add('${p.matches} jogo${p.matches == 1 ? '' : 's'} em $targetYear');
-      if (p.goals > 0) {
-        pMilestones.add('${p.goals} gol${p.goals == 1 ? '' : 's'} marcado${p.goals == 1 ? '' : 's'}');
-      }
-      if (p.assists > 0) {
-        pMilestones.add(
-          '${p.assists} assistência${p.assists == 1 ? '' : 's'}',
-        );
-      }
-    }
+
+    final avgRating = p.matchRatings.isNotEmpty
+        ? calculateFinalRating(ratings: p.matchRatings, useEMA: false)
+        : null;
 
     playerRetros.add(
       PlayerYearRetrospective(
@@ -714,6 +862,12 @@ YearRetrospective buildYearRetrospective({
         ownGoals: p.ownGoals,
         hatTricks: p.hatTricks,
         longestWinStreak: p.longestStreak,
+        goalsRank: goalsRankById[p.id],
+        assistsRank: assistsRankById[p.id],
+        gaRank: gaRankById[p.id],
+        averageRating: avgRating,
+        gkGames: p.gkGames,
+        gkCleanSheets: p.gkCleanSheets,
         bestDuo: bestDuo,
         biggestRival: biggestRival,
         bestSession: bestSession,
@@ -736,6 +890,9 @@ YearRetrospective buildYearRetrospective({
     totalHatTricks: totalHatTricks,
     topScorer: topScorer,
     topAssist: topAssist,
+    topScorers: topScorers,
+    topAssists: topAssists,
+    topGA: topGA,
     longestWinStreak: longestWinStreak,
     biggestWin: biggestWin,
     bestDuo: groupBestDuo,
@@ -772,6 +929,9 @@ class _PlayerAcc {
   int hatTricks = 0;
   int currentStreak = 0;
   int longestStreak = 0;
+  int gkGames = 0;
+  int gkCleanSheets = 0;
+  final List<double> matchRatings = [];
 
   _PlayerAcc({required this.id, required this.name, this.avatarUrl});
 }

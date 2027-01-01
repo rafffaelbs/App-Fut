@@ -1,3 +1,5 @@
+import 'dart:ui' show FontFeature;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -8,11 +10,24 @@ import '../models/match_model.dart';
 import '../models/player_model.dart';
 import '../models/session_model.dart';
 import '../theme/app_theme_tokens.dart';
-import '../utils/share_helper.dart';
+import '../utils/retrospective_share_helper.dart';
 import '../utils/year_retrospective_builder.dart';
+import '../widgets/shared/app_sheet_drag_handle.dart';
 import '../widgets/shared/app_state_views.dart';
+import '../widgets/shared/player_image.dart';
 
 enum RetrospectiveScope { group, player }
+
+typedef RetrospectiveShareCallback = Future<void> Function(
+  List<Uint8List> images, {
+  required String filePrefix,
+  required String text,
+});
+
+typedef RetrospectiveCaptureCallback = Future<Uint8List> Function(
+  Widget exportWidget,
+  BuildContext context,
+);
 
 class YearRetrospectiveScreen extends StatefulWidget {
   final String groupId;
@@ -23,6 +38,13 @@ class YearRetrospectiveScreen extends StatefulWidget {
   final List<PlayerModel>? initialPlayers;
   final List<SessionModel>? initialSessions;
 
+  /// Relógio opcional para testar a regra de janeiro vs outros meses.
+  final DateTime Function()? clock;
+
+  /// Callbacks opcionais para testes de compartilhamento (sem canal nativo).
+  final RetrospectiveShareCallback? onShareImages;
+  final RetrospectiveCaptureCallback? onCaptureSlide;
+
   const YearRetrospectiveScreen({
     super.key,
     required this.groupId,
@@ -32,6 +54,9 @@ class YearRetrospectiveScreen extends StatefulWidget {
     this.initialMatches,
     this.initialPlayers,
     this.initialSessions,
+    this.clock,
+    this.onShareImages,
+    this.onCaptureSlide,
   });
 
   @override
@@ -47,6 +72,10 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
   bool _isSharing = false;
   int _currentPage = 0;
 
+  bool _canViewPlayerTab = false;
+  bool _canChooseAnyPlayer = false;
+  Set<String> _allowedPlayerIds = const {};
+
   List<MatchModel> _matches = const [];
   List<PlayerModel> _players = const [];
   List<SessionModel> _sessions = const [];
@@ -57,13 +86,14 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
   String? _selectedPlayerId;
   YearRetrospective? _retrospective;
 
+  DateTime get _now => widget.clock?.call() ?? DateTime.now();
+
   @override
   void initState() {
     super.initState();
-    _selectedYear = widget.initialYear ?? DateTime.now().year;
-    _scope = widget.initialPlayerId != null
-        ? RetrospectiveScope.player
-        : RetrospectiveScope.group;
+    _selectedYear = widget.initialYear ??
+        resolveDefaultRetrospectiveYear(const [], now: _now);
+    _scope = RetrospectiveScope.group;
     _selectedPlayerId = widget.initialPlayerId;
     _initData();
   }
@@ -75,57 +105,136 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
   }
 
   Future<void> _initData() async {
-    if (widget.initialMatches != null && widget.initialPlayers != null) {
-      _matches = widget.initialMatches!;
-      _players = widget.initialPlayers!;
-      _sessions = widget.initialSessions ?? const [];
-      _rebuildRetrospective(useInitialYear: widget.initialYear != null);
-      if (mounted) setState(() => _isLoading = false);
-      return;
-    }
+    final services = AppServices.instance;
+    final features = services.features;
 
-    try {
-      final services = AppServices.instance;
-      final results = await Future.wait([
-        services.matches.getMatchesByGroup(widget.groupId),
-        services.players.getPlayersByGroup(widget.groupId),
-        services.sessions.getSessionsByGroup(widget.groupId),
-      ]);
-      _matches = results[0] as List<MatchModel>;
-      _players = results[1] as List<PlayerModel>;
-      _sessions = results[2] as List<SessionModel>;
-    } catch (_) {
+    final matchesFuture = widget.initialMatches != null
+        ? Future.value(widget.initialMatches!)
+        : _loadMatches(services);
+    final playersFuture = widget.initialPlayers != null
+        ? Future.value(widget.initialPlayers!)
+        : _loadPlayers(services);
+    final sessionsFuture = widget.initialSessions != null
+        ? Future.value(widget.initialSessions!)
+        : _loadSessions(services);
+
+    final isAdminFuture = () async {
+      if (features.isReadOnly) return false;
+      if (!features.hasAuth) return true; // Peladex
       try {
-        final services = AppServices.instance;
-        _matches =
-            await services.matches.getCachedMatchesByGroup(widget.groupId) ??
-                const [];
-        _players =
-            await services.players.getCachedPlayersByGroup(widget.groupId) ??
-                const [];
-        _sessions =
-            await services.sessions.getCachedSessionsByGroup(widget.groupId) ??
-                const [];
+        return await services.permissions.isAdmin(widget.groupId);
       } catch (_) {
-        // Mantém listas vazias caso não haja cache.
+        return false;
       }
+    }();
+
+    final results = await Future.wait([
+      matchesFuture,
+      playersFuture,
+      sessionsFuture,
+      isAdminFuture,
+    ]);
+
+    _matches = results[0] as List<MatchModel>;
+    _players = results[1] as List<PlayerModel>;
+    _sessions = results[2] as List<SessionModel>;
+    final isAdmin = results[3] as bool;
+
+    // Resolve permissões de visualização de jogador.
+    if (features.isReadOnly) {
+      _canChooseAnyPlayer = false;
+      _canViewPlayerTab = false;
+      _allowedPlayerIds = const {};
+    } else if (!features.hasAuth) {
+      // Peladex: dono vê tudo.
+      _canChooseAnyPlayer = true;
+      _canViewPlayerTab = true;
+      _allowedPlayerIds = const {};
+    } else if (features.canAdminister(isAdmin)) {
+      // Admin do app pessoal: vê grupo e qualquer jogador.
+      _canChooseAnyPlayer = true;
+      _canViewPlayerTab = true;
+      _allowedPlayerIds = const {};
+    } else {
+      // Membro comum do app pessoal: só o(s) próprio(s) jogador(es) vinculado(s).
+      _canChooseAnyPlayer = false;
+      Set<String> myIds = const {};
+      try {
+        final mine = await services.playerAccounts.getMyPlayers();
+        myIds = {for (final p in mine) p.id};
+      } catch (_) {
+        myIds = const {};
+      }
+      final groupPlayerIds = {for (final p in _players) p.id};
+      _allowedPlayerIds = groupPlayerIds.isNotEmpty
+          ? myIds.intersection(groupPlayerIds)
+          : myIds;
+      _canViewPlayerTab = _allowedPlayerIds.isNotEmpty;
     }
 
     if (!mounted) return;
-    _rebuildRetrospective(useInitialYear: widget.initialYear != null);
+    _rebuildRetrospective(useInitialYear: true, applyInitialScope: true);
     setState(() => _isLoading = false);
   }
 
-  void _rebuildRetrospective({bool useInitialYear = false}) {
+  Future<List<MatchModel>> _loadMatches(AppServices services) async {
+    try {
+      return await services.matches.getMatchesByGroup(widget.groupId);
+    } catch (_) {
+      try {
+        return await services.matches.getCachedMatchesByGroup(widget.groupId) ??
+            const [];
+      } catch (_) {
+        return const [];
+      }
+    }
+  }
+
+  Future<List<PlayerModel>> _loadPlayers(AppServices services) async {
+    try {
+      return await services.players.getPlayersByGroup(widget.groupId);
+    } catch (_) {
+      try {
+        return await services.players.getCachedPlayersByGroup(widget.groupId) ??
+            const [];
+      } catch (_) {
+        return const [];
+      }
+    }
+  }
+
+  Future<List<SessionModel>> _loadSessions(AppServices services) async {
+    try {
+      return await services.sessions.getSessionsByGroup(widget.groupId);
+    } catch (_) {
+      try {
+        return await services.sessions
+                .getCachedSessionsByGroup(widget.groupId) ??
+            const [];
+      } catch (_) {
+        return const [];
+      }
+    }
+  }
+
+  void _rebuildRetrospective({
+    bool useInitialYear = false,
+    bool applyInitialScope = false,
+  }) {
     _availableYears = extractAvailableYears(_matches, sessions: _sessions);
     if (_availableYears.isNotEmpty) {
-      if (useInitialYear &&
-          widget.initialYear != null &&
-          _availableYears.contains(widget.initialYear)) {
-        _selectedYear = widget.initialYear!;
+      if (useInitialYear && widget.initialYear != null) {
+        _selectedYear = _availableYears.contains(widget.initialYear)
+            ? widget.initialYear!
+            : _availableYears.first;
+      } else if (useInitialYear && widget.initialYear == null) {
+        _selectedYear =
+            resolveDefaultRetrospectiveYear(_availableYears, now: _now);
       } else if (!_availableYears.contains(_selectedYear)) {
         _selectedYear = _availableYears.first;
       }
+    } else if (useInitialYear && widget.initialYear == null) {
+      _selectedYear = resolveDefaultRetrospectiveYear(const [], now: _now);
     }
 
     _retrospective = buildYearRetrospective(
@@ -133,17 +242,42 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
       players: _players,
       sessions: _sessions,
       year: _selectedYear,
+      now: _now,
     );
 
-    if (_selectedPlayerId == null && _retrospective!.players.isNotEmpty) {
-      _selectedPlayerId = _retrospective!.players.first.playerId;
-    } else if (_selectedPlayerId != null &&
-        _retrospective!.playerById(_selectedPlayerId!) == null &&
-        _players.isNotEmpty &&
-        !_players.any((p) => p.id == _selectedPlayerId)) {
-      _selectedPlayerId = _retrospective!.players.isNotEmpty
-          ? _retrospective!.players.first.playerId
-          : null;
+    if (!_canViewPlayerTab) {
+      _scope = RetrospectiveScope.group;
+      _selectedPlayerId = null;
+    } else if (!_canChooseAnyPlayer) {
+      // Membro comum: fixa no próprio jogador vinculado.
+      if (widget.initialPlayerId != null &&
+          _allowedPlayerIds.contains(widget.initialPlayerId)) {
+        _selectedPlayerId = widget.initialPlayerId;
+        if (applyInitialScope) _scope = RetrospectiveScope.player;
+      } else {
+        _selectedPlayerId =
+            _allowedPlayerIds.isNotEmpty ? _allowedPlayerIds.first : null;
+        if (applyInitialScope) _scope = RetrospectiveScope.group;
+      }
+      if (_selectedPlayerId == null) {
+        _scope = RetrospectiveScope.group;
+      }
+    } else {
+      // Admin pessoal ou Peladex.
+      if (applyInitialScope && widget.initialPlayerId != null) {
+        _scope = RetrospectiveScope.player;
+        _selectedPlayerId = widget.initialPlayerId;
+      }
+      if (_selectedPlayerId == null && _retrospective!.players.isNotEmpty) {
+        _selectedPlayerId = _retrospective!.players.first.playerId;
+      } else if (_selectedPlayerId != null &&
+          _retrospective!.playerById(_selectedPlayerId!) == null &&
+          _players.isNotEmpty &&
+          !_players.any((p) => p.id == _selectedPlayerId)) {
+        _selectedPlayerId = _retrospective!.players.isNotEmpty
+            ? _retrospective!.players.first.playerId
+            : null;
+      }
     }
 
     _currentPage = 0;
@@ -161,6 +295,7 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
   }
 
   void _onSelectScope(RetrospectiveScope scope) {
+    if (!_canViewPlayerTab && scope == RetrospectiveScope.player) return;
     if (scope == _scope) return;
     setState(() {
       _scope = scope;
@@ -171,9 +306,12 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
     });
   }
 
-  Future<void> _shareCurrentSlide() async {
-    if (_isSharing) return;
-    if (kIsWeb) {
+  Future<void> _openShareOptions(
+    List<_StorySlideData> slides,
+    int currentIndex,
+  ) async {
+    if (_isSharing || slides.isEmpty) return;
+    if (kIsWeb && widget.onShareImages == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
@@ -184,13 +322,138 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
       return;
     }
 
+    final tokens = context.appTokens;
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: tokens.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Center(child: AppSheetDragHandle()),
+                const SizedBox(height: 12),
+                Text(
+                  'Compartilhar retrospectiva',
+                  style: TextStyle(
+                    color: tokens.textPrimary,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'As imagens são geradas em formato story (9:16), sem botões da tela.',
+                  style: TextStyle(
+                    color: tokens.textMuted,
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                ListTile(
+                  key: const Key('retro_share_current_option'),
+                  leading: Icon(Icons.image_outlined, color: tokens.accent),
+                  title: const Text('Este slide'),
+                  subtitle: Text('Slide ${currentIndex + 1} de ${slides.length}'),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(color: tokens.border),
+                  ),
+                  onTap: () => Navigator.pop(sheetContext, 'current'),
+                ),
+                const SizedBox(height: 10),
+                ListTile(
+                  key: const Key('retro_share_all_option'),
+                  leading: Icon(Icons.collections_outlined, color: tokens.accent),
+                  title: const Text('Retrospectiva completa'),
+                  subtitle: Text(
+                    'Compartilha os ${slides.length} slides de uma vez',
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(color: tokens.border),
+                  ),
+                  onTap: () => Navigator.pop(sheetContext, 'all'),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (choice == null || !mounted) return;
+    if (choice == 'current') {
+      await _shareSlides(slides, [currentIndex]);
+    } else if (choice == 'all') {
+      await _shareSlides(
+        slides,
+        List<int>.generate(slides.length, (i) => i),
+      );
+    }
+  }
+
+  Future<void> _shareSlides(
+    List<_StorySlideData> slides,
+    List<int> indices,
+  ) async {
+    if (_isSharing || indices.isEmpty) return;
     setState(() => _isSharing = true);
     try {
-      final bytes = await _screenshotController.capture(pixelRatio: 2.5);
-      if (bytes == null) {
-        throw Exception('Não foi possível gerar a imagem do card.');
+      final tokens = context.appTokens;
+      final theme = Theme.of(context);
+      final images = <Uint8List>[];
+
+      for (final idx in indices) {
+        final exportWidget = RetrospectiveExportCard(
+          data: slides[idx],
+          pageNumber: idx + 1,
+          totalPages: slides.length,
+          year: _selectedYear,
+          tokens: tokens,
+          theme: theme,
+        );
+        final bytes = widget.onCaptureSlide != null
+            ? await widget.onCaptureSlide!(exportWidget, context)
+            : await _screenshotController.captureFromLongWidget(
+                exportWidget,
+                context: context,
+                pixelRatio: 3.0,
+                delay: const Duration(milliseconds: 40),
+                constraints: const BoxConstraints(
+                  minWidth: 360,
+                  maxWidth: 360,
+                  minHeight: 640,
+                ),
+              );
+        images.add(bytes);
       }
-      await shareRankingImage(bytes);
+
+      final scopeSlug = _scope == RetrospectiveScope.player ? 'jogador' : 'grupo';
+      final filePrefix = 'retrospectiva_${_selectedYear}_$scopeSlug';
+      final shareText = _scope == RetrospectiveScope.player
+          ? 'Minha retrospectiva $_selectedYear no App do Fut'
+          : 'Retrospectiva $_selectedYear do grupo no App do Fut';
+
+      if (widget.onShareImages != null) {
+        await widget.onShareImages!(
+          images,
+          filePrefix: filePrefix,
+          text: shareText,
+        );
+      } else {
+        await shareRetrospectiveImages(
+          images,
+          filePrefix: filePrefix,
+          text: shareText,
+        );
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -204,20 +467,18 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
 
   PlayerYearRetrospective? _activePlayerRetro() {
     final retro = _retrospective;
-    if (retro == null) return null;
+    if (retro == null || !_canViewPlayerTab) return null;
     if (_selectedPlayerId != null) {
       final found = retro.playerById(_selectedPlayerId!);
       if (found != null) return found;
-      final pName = _players
-              .where((p) => p.id == _selectedPlayerId)
-              .map((p) => p.name)
-              .firstOrNull ??
-          widget.initialPlayerName ??
-          'Jogador';
+      final player = _players
+          .where((p) => p.id == _selectedPlayerId)
+          .firstOrNull;
       return PlayerYearRetrospective(
         year: _selectedYear,
         playerId: _selectedPlayerId!,
-        playerName: pName,
+        playerName: player?.name ?? widget.initialPlayerName ?? 'Jogador',
+        avatarUrl: player?.avatarUrl,
         matches: 0,
         wins: 0,
         draws: 0,
@@ -226,121 +487,182 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
         assists: 0,
       );
     }
-    return retro.players.isNotEmpty ? retro.players.first : null;
+    return _canChooseAnyPlayer && retro.players.isNotEmpty
+        ? retro.players.first
+        : null;
   }
 
   List<_StorySlideData> _buildSlides(AppThemeTokens tokens) {
     final retro = _retrospective;
     if (retro == null) return const [];
 
-    if (_scope == RetrospectiveScope.group) {
+    if (_scope == RetrospectiveScope.group || !_canViewPlayerTab) {
       final g = retro.group;
       if (g.isEmpty) {
         return [
           _StorySlideData(
-            tag: 'RETROSPECTIVA $_selectedYear',
             title: 'Sem partidas em $_selectedYear',
             subtitle: 'Escolha outro ano para ver os destaques do grupo.',
-            metrics: const [],
             accentColor: tokens.accent,
             icon: Icons.calendar_today_outlined,
           ),
         ];
       }
 
-      return [
+      final slides = <_StorySlideData>[
         _StorySlideData(
-          tag: 'RETROSPECTIVA DO GRUPO',
           title: 'Temporada ${g.year}',
           subtitle:
               '${g.totalSessions} pelada${g.totalSessions == 1 ? '' : 's'} e ${g.totalMatches} partida${g.totalMatches == 1 ? '' : 's'} disputadas.',
-          heroValue: '${g.totalGoals}',
-          heroLabel: 'GOLS MARCADOS NO ANO',
+          heroValue: g.totalGoals > 0 ? '${g.totalGoals}' : '${g.totalMatches}',
+          heroLabel: g.totalGoals > 0
+              ? 'GOLS MARCADOS NO ANO'
+              : 'PARTIDAS DISPUTADAS',
           metrics: [
             _MetricChip('Partidas', '${g.totalMatches}'),
             _MetricChip('Peladas', '${g.totalSessions}'),
-            _MetricChip(
-              'Média/jogo',
-              g.avgGoalsPerMatch.toStringAsFixed(1),
-            ),
+            if (g.totalGoals > 0)
+              _MetricChip('Média/jogo', g.avgGoalsPerMatch.toStringAsFixed(1)),
           ],
           accentColor: tokens.accent,
-          icon: Icons.auto_awesome,
-        ),
-        _StorySlideData(
-          tag: 'ATAQUE E CRIAÇÃO',
-          title: 'Os Donos do Ano',
-          subtitle: 'Quem mais balançou as redes e serviu os companheiros.',
-          metrics: [
-            if (g.topScorer != null)
-              _MetricChip(
-                'Artilheiro',
-                '${g.topScorer!.playerName} (${g.topScorer!.value} gols)',
-              ),
-            if (g.topAssist != null)
-              _MetricChip(
-                'Garçom',
-                '${g.topAssist!.playerName} (${g.topAssist!.value} assist.)',
-              ),
-            if (g.longestWinStreak != null)
-              _MetricChip(
-                'Maior sequência',
-                '${g.longestWinStreak!.playerName} (${g.longestWinStreak!.streak}V)',
-              ),
-          ],
-          accentColor: tokens.warning,
-          icon: Icons.sports_soccer,
-        ),
-        _StorySlideData(
-          tag: 'CONEXÕES EM QUADRA',
-          title: 'Dupla & Rivalidade',
-          subtitle: 'As parcerias vencedoras e os duelos mais quentes.',
-          metrics: [
-            if (g.bestDuo != null)
-              _MetricChip(
-                'Melhor dupla',
-                '${g.bestDuo!.playerAName} & ${g.bestDuo!.playerBName}\n${g.bestDuo!.wins} vitórias em ${g.bestDuo!.games} jogos',
-              ),
-            if (g.biggestRivalry != null)
-              _MetricChip(
-                'Maior rivalidade',
-                '${g.biggestRivalry!.playerAName} x ${g.biggestRivalry!.playerBName}\n${g.biggestRivalry!.games} confrontos',
-              ),
-          ],
-          accentColor: tokens.success,
-          icon: Icons.handshake_outlined,
-        ),
-        _StorySlideData(
-          tag: 'MOMENTOS MARCANTES',
-          title: 'Melhor Pelada',
-          subtitle: g.bestSession != null
-              ? '${g.bestSession!.title} (${DateFormat('dd/MM/yyyy').format(g.bestSession!.date)})'
-              : 'Sem destaque de pelada registrado.',
-          heroValue: g.bestSession != null ? '${g.bestSession!.goals}' : '-',
-          heroLabel: 'GOLS NESSA PELADA',
-          metrics: [
-            if (g.bestSession != null)
-              _MetricChip('Partidas na pelada', '${g.bestSession!.matches}'),
-            if (g.biggestWin != null)
-              _MetricChip(
-                'Maior goleada',
-                '${g.biggestWin!.scoreRed} x ${g.biggestWin!.scoreWhite} (${DateFormat('dd/MM').format(g.biggestWin!.date)})',
-              ),
-          ],
-          accentColor: tokens.accent,
-          icon: Icons.emoji_events_outlined,
-        ),
-        _StorySlideData(
-          tag: 'MARCAS DE ${g.year}',
-          title: 'Conquistas do Grupo',
-          subtitle: 'Destaques históricos registrados ao longo do ano.',
-          bulletItems: g.milestones.isNotEmpty
-              ? g.milestones
-              : ['Nenhuma marca especial registrada ainda em ${g.year}.'],
-          accentColor: tokens.warning,
-          icon: Icons.military_tech_outlined,
+          icon: Icons.stadium_outlined,
         ),
       ];
+
+      final rankings = <_RankingSection>[
+        if (g.topScorers.isNotEmpty)
+          _RankingSection(
+            title: 'Artilharia (gols)',
+            items: g.topScorers
+                .map(
+                  (p) => _RankingRowData(
+                    name: p.playerName,
+                    avatarUrl: p.avatarUrl,
+                    value: '${p.value} ${p.value == 1 ? 'gol' : 'gols'}',
+                  ),
+                )
+                .toList(),
+          ),
+        if (g.topAssists.isNotEmpty)
+          _RankingSection(
+            title: 'Assistências',
+            items: g.topAssists
+                .map(
+                  (p) => _RankingRowData(
+                    name: p.playerName,
+                    avatarUrl: p.avatarUrl,
+                    value: '${p.value} assist.',
+                  ),
+                )
+                .toList(),
+          ),
+        if (g.topGA.isNotEmpty)
+          _RankingSection(
+            title: 'Participações (G+A)',
+            items: g.topGA
+                .map(
+                  (p) => _RankingRowData(
+                    name: p.playerName,
+                    avatarUrl: p.avatarUrl,
+                    value: '${p.value} G+A',
+                  ),
+                )
+                .toList(),
+          ),
+      ];
+
+      if (rankings.isNotEmpty || g.longestWinStreak != null) {
+        slides.add(
+          _StorySlideData(
+            title: 'Top 3 do Ano',
+            subtitle: 'Os maiores destaques individuais em ${g.year}.',
+            rankingSections: rankings,
+            metrics: [
+              if (g.longestWinStreak != null)
+                _MetricChip(
+                  'Maior sequência',
+                  '${g.longestWinStreak!.playerName} (${g.longestWinStreak!.streak}V)',
+                  avatarUrls: [g.longestWinStreak!.avatarUrl],
+                ),
+            ],
+            accentColor: tokens.warning,
+            icon: Icons.emoji_events_outlined,
+          ),
+        );
+      }
+
+      if (g.bestDuo != null || g.biggestRivalry != null) {
+        slides.add(
+          _StorySlideData(
+            title: 'Dupla & Rivalidade',
+            subtitle: 'As parcerias vencedoras e os duelos mais frequentes.',
+            metrics: [
+              if (g.bestDuo != null)
+                _MetricChip(
+                  'Melhor dupla',
+                  '${g.bestDuo!.playerAName} & ${g.bestDuo!.playerBName}\n${g.bestDuo!.wins} vitória${g.bestDuo!.wins == 1 ? '' : 's'} em ${g.bestDuo!.games} jogos',
+                  avatarUrls: [
+                    g.bestDuo!.playerAAvatarUrl,
+                    g.bestDuo!.playerBAvatarUrl,
+                  ],
+                ),
+              if (g.biggestRivalry != null)
+                _MetricChip(
+                  'Maior rivalidade',
+                  '${g.biggestRivalry!.playerAName} x ${g.biggestRivalry!.playerBName}\n${g.biggestRivalry!.games} confronto${g.biggestRivalry!.games == 1 ? '' : 's'}',
+                  avatarUrls: [
+                    g.biggestRivalry!.playerAAvatarUrl,
+                    g.biggestRivalry!.playerBAvatarUrl,
+                  ],
+                ),
+            ],
+            accentColor: tokens.success,
+            icon: Icons.handshake_outlined,
+          ),
+        );
+      }
+
+      if (g.bestSession != null || g.biggestWin != null) {
+        slides.add(
+          _StorySlideData(
+            title: g.bestSession?.title ?? 'Maior Goleada',
+            subtitle: g.bestSession != null
+                ? DateFormat('dd/MM/yyyy').format(g.bestSession!.date)
+                : DateFormat('dd/MM/yyyy').format(g.biggestWin!.date),
+            heroValue: g.bestSession != null && g.bestSession!.goals > 0
+                ? '${g.bestSession!.goals}'
+                : null,
+            heroLabel: g.bestSession != null && g.bestSession!.goals > 0
+                ? 'GOLS NA MELHOR PELADA'
+                : null,
+            metrics: [
+              if (g.bestSession != null)
+                _MetricChip('Partidas na pelada', '${g.bestSession!.matches}'),
+              if (g.biggestWin != null)
+                _MetricChip(
+                  'Maior goleada',
+                  '${g.biggestWin!.scoreRed} x ${g.biggestWin!.scoreWhite} (${DateFormat('dd/MM').format(g.biggestWin!.date)})',
+                ),
+            ],
+            accentColor: tokens.accent,
+            icon: Icons.local_fire_department_outlined,
+          ),
+        );
+      }
+
+      if (g.milestones.isNotEmpty) {
+        slides.add(
+          _StorySlideData(
+            title: 'Conquistas de ${g.year}',
+            subtitle: 'Marcas registradas pelo grupo ao longo da temporada.',
+            bulletItems: g.milestones,
+            accentColor: tokens.warning,
+            icon: Icons.military_tech_outlined,
+          ),
+        );
+      }
+
+      return slides;
     }
 
     // Visão do jogador
@@ -349,80 +671,109 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
       final name = p?.playerName ?? widget.initialPlayerName ?? 'Jogador';
       return [
         _StorySlideData(
-          tag: 'RETROSPECTIVA $_selectedYear',
           title: name,
-          subtitle: 'Sem partidas registradas para este jogador em $_selectedYear.',
-          metrics: const [],
+          subtitle:
+              'Sem partidas registradas para este jogador em $_selectedYear.',
+          heroAvatarUrl: p?.avatarUrl,
           accentColor: tokens.accent,
           icon: Icons.person_outline,
         ),
       ];
     }
 
-    return [
+    final rankBadges = <_RankBadge>[
+      if (p.goalsRank != null) _RankBadge('#${p.goalsRank}', 'Gols'),
+      if (p.assistsRank != null) _RankBadge('#${p.assistsRank}', 'Assist.'),
+      if (p.gaRank != null) _RankBadge('#${p.gaRank}', 'G+A'),
+    ];
+
+    final playerMetrics = <_MetricChip>[
+      if (p.goals > 0) _MetricChip('Gols', '${p.goals}'),
+      if (p.assists > 0) _MetricChip('Assistências', '${p.assists}'),
+      if (p.matches > 0)
+        _MetricChip('V / E / D', '${p.wins}/${p.draws}/${p.losses}'),
+      if (p.averageRating != null)
+        _MetricChip('Nota média', p.averageRating!.toStringAsFixed(1)),
+      if (p.gkGames > 0) _MetricChip('Jogos no gol', '${p.gkGames}'),
+      if (p.gkGames > 0) _MetricChip('Clean sheets', '${p.gkCleanSheets}'),
+    ];
+
+    final slides = <_StorySlideData>[
       _StorySlideData(
-        tag: 'SEU ANO EM ${p.year}',
         title: p.playerName,
         subtitle:
-            '${p.matches} jogo${p.matches == 1 ? '' : 's'} e ${p.wins} vitória${p.wins == 1 ? '' : 's'} (${p.winRate.toStringAsFixed(0)}%)',
-        heroValue: '${p.ga}',
-        heroLabel: 'GOLS + ASSISTÊNCIAS',
-        metrics: [
-          _MetricChip('Gols', '${p.goals}'),
-          _MetricChip('Assistências', '${p.assists}'),
-          _MetricChip('V / E / D', '${p.wins}/${p.draws}/${p.losses}'),
-        ],
+            '${p.matches} jogo${p.matches == 1 ? '' : 's'} em ${p.year} • ${p.wins} vitória${p.wins == 1 ? '' : 's'} (${p.winRate.toStringAsFixed(0)}%)',
+        heroAvatarUrl: p.avatarUrl,
+        heroValue: p.ga > 0 ? '${p.ga}' : '${p.matches}',
+        heroLabel: p.ga > 0 ? 'GOLS + ASSISTÊNCIAS' : 'PARTIDAS NO ANO',
+        rankBadges: rankBadges,
+        metrics: playerMetrics,
         accentColor: tokens.accent,
         icon: Icons.person,
       ),
-      _StorySlideData(
-        tag: 'PARCEIRO & RIVAL',
-        title: 'Em Quadra em ${p.year}',
-        subtitle: 'Com quem você mais venceu e quem mais te desafiou.',
-        metrics: [
-          if (p.bestDuo != null)
-            _MetricChip(
-              'Melhor dupla',
-              '${p.bestDuo!.playerBName}\n${p.bestDuo!.wins} vitórias em ${p.bestDuo!.games} jogos juntos',
-            ),
-          if (p.biggestRival != null)
-            _MetricChip(
-              'Maior rival',
-              '${p.biggestRival!.playerBName}\n${p.biggestRival!.losses} derrotas em ${p.biggestRival!.games} duelos',
-            ),
-        ],
-        accentColor: tokens.success,
-        icon: Icons.groups_outlined,
-      ),
-      _StorySlideData(
-        tag: 'MELHOR PELADA',
-        title: p.bestSession?.title ?? 'Sem destaque',
-        subtitle: p.bestSession != null
-            ? DateFormat('dd/MM/yyyy').format(p.bestSession!.date)
-            : 'Nenhuma pelada encontrada em ${p.year}.',
-        heroValue: p.bestSession != null ? '${p.bestSession!.playerGA}' : '-',
-        heroLabel: 'G+A NESSA PELADA',
-        metrics: [
-          if (p.bestSession != null) ...[
-            _MetricChip('Gols', '${p.bestSession!.playerGoals}'),
-            _MetricChip('Assistências', '${p.bestSession!.playerAssists}'),
-            _MetricChip('Vitórias', '${p.bestSession!.wins}'),
-          ],
-        ],
-        accentColor: tokens.warning,
-        icon: Icons.local_fire_department_outlined,
-      ),
-      _StorySlideData(
-        tag: 'MARCAS DE ${p.year}',
-        title: 'Suas Conquistas',
-        subtitle: 'Resumo das marcas alcançadas por ${p.playerName}.',
-        bulletItems: p.milestones.isNotEmpty
-            ? p.milestones
-            : ['${p.matches} jogos disputados em ${p.year}.'],
-        accentColor: tokens.accent,
-        icon: Icons.workspace_premium_outlined,
-      ),
     ];
+
+    if (p.bestDuo != null || p.biggestRival != null) {
+      slides.add(
+        _StorySlideData(
+          title: 'Em Quadra em ${p.year}',
+          subtitle: 'Parceiro de destaque e rival mais frequente.',
+          metrics: [
+            if (p.bestDuo != null)
+              _MetricChip(
+                'Melhor dupla',
+                '${p.bestDuo!.playerBName}\n${p.bestDuo!.wins} vitória${p.bestDuo!.wins == 1 ? '' : 's'} em ${p.bestDuo!.games} jogos juntos',
+                avatarUrls: [p.bestDuo!.playerBAvatarUrl],
+              ),
+            if (p.biggestRival != null)
+              _MetricChip(
+                'Maior rival',
+                '${p.biggestRival!.playerBName}\n${p.biggestRival!.losses} derrota${p.biggestRival!.losses == 1 ? '' : 's'} em ${p.biggestRival!.games} duelos',
+                avatarUrls: [p.biggestRival!.playerBAvatarUrl],
+              ),
+          ],
+          accentColor: tokens.success,
+          icon: Icons.groups_outlined,
+        ),
+      );
+    }
+
+    if (p.bestSession != null) {
+      final bs = p.bestSession!;
+      slides.add(
+        _StorySlideData(
+          title: bs.title,
+          subtitle: 'Melhor pelada em ${DateFormat('dd/MM/yyyy').format(bs.date)}',
+          heroAvatarUrl: p.avatarUrl,
+          heroValue: bs.playerGA > 0 ? '${bs.playerGA}' : null,
+          heroLabel: bs.playerGA > 0 ? 'G+A NESSA PELADA' : null,
+          metrics: [
+            if (bs.playerGoals > 0) _MetricChip('Gols', '${bs.playerGoals}'),
+            if (bs.playerAssists > 0)
+              _MetricChip('Assistências', '${bs.playerAssists}'),
+            if (bs.wins > 0) _MetricChip('Vitórias', '${bs.wins}'),
+            _MetricChip('Partidas', '${bs.matches}'),
+          ],
+          accentColor: tokens.warning,
+          icon: Icons.local_fire_department_outlined,
+        ),
+      );
+    }
+
+    if (p.milestones.isNotEmpty) {
+      slides.add(
+        _StorySlideData(
+          title: 'Suas Conquistas',
+          subtitle: 'Marcas alcançadas por ${p.playerName} em ${p.year}.',
+          heroAvatarUrl: p.avatarUrl,
+          bulletItems: p.milestones,
+          accentColor: tokens.accent,
+          icon: Icons.workspace_premium_outlined,
+        ),
+      );
+    }
+
+    return slides;
   }
 
   void _goToPage(int index, int count) {
@@ -440,6 +791,8 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
     final slides = _buildSlides(tokens);
     final safePage =
         slides.isEmpty ? 0 : _currentPage.clamp(0, slides.length - 1);
+    final showShareAction =
+        !_isLoading && slides.isNotEmpty && (!kIsWeb || widget.onShareImages != null);
 
     return Scaffold(
       backgroundColor: tokens.bg,
@@ -454,8 +807,9 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
           ),
         ),
         actions: [
-          if (!kIsWeb && !_isLoading && slides.isNotEmpty)
+          if (showShareAction)
             IconButton(
+              key: const Key('retro_appbar_share_button'),
               icon: _isSharing
                   ? SizedBox(
                       width: 18,
@@ -467,7 +821,9 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
                     )
                   : const Icon(Icons.share_outlined),
               tooltip: 'Compartilhar story',
-              onPressed: _isSharing ? null : _shareCurrentSlide,
+              onPressed: _isSharing
+                  ? null
+                  : () => _openShareOptions(slides, safePage),
             ),
         ],
       ),
@@ -476,14 +832,13 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
           : SafeArea(
               child: Column(
                 children: [
-                  // Controles: seletor de ano + alternância Grupo/Jogador
+                  // Controles: seletor de ano + alternância Grupo/Jogador (conforme permissão)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
                     child: Column(
                       children: [
                         Row(
                           children: [
-                            // Seletor de ano
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 12,
@@ -527,32 +882,36 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: SegmentedButton<RetrospectiveScope>(
-                                segments: const [
-                                  ButtonSegment(
-                                    value: RetrospectiveScope.group,
-                                    label: Text('Grupo'),
-                                    icon: Icon(Icons.groups, size: 16),
-                                  ),
-                                  ButtonSegment(
-                                    value: RetrospectiveScope.player,
-                                    label: Text('Jogador'),
-                                    icon: Icon(Icons.person, size: 16),
-                                  ),
-                                ],
-                                selected: {_scope},
-                                onSelectionChanged: (sel) {
-                                  if (sel.isNotEmpty) {
-                                    _onSelectScope(sel.first);
-                                  }
-                                },
+                            if (_canViewPlayerTab) ...[
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: SegmentedButton<RetrospectiveScope>(
+                                  key: const Key('retro_scope_segmented'),
+                                  segments: const [
+                                    ButtonSegment(
+                                      value: RetrospectiveScope.group,
+                                      label: Text('Grupo'),
+                                      icon: Icon(Icons.groups, size: 16),
+                                    ),
+                                    ButtonSegment(
+                                      value: RetrospectiveScope.player,
+                                      label: Text('Jogador'),
+                                      icon: Icon(Icons.person, size: 16),
+                                    ),
+                                  ],
+                                  selected: {_scope},
+                                  onSelectionChanged: (sel) {
+                                    if (sel.isNotEmpty) {
+                                      _onSelectScope(sel.first);
+                                    }
+                                  },
+                                ),
                               ),
-                            ),
+                            ],
                           ],
                         ),
                         if (_scope == RetrospectiveScope.player &&
+                            _canChooseAnyPlayer &&
                             (_retrospective?.players.isNotEmpty ?? false)) ...[
                           const SizedBox(height: 8),
                           Align(
@@ -609,14 +968,14 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
                           final active = i == safePage;
                           return Expanded(
                             child: Container(
-                              height: 4,
+                              height: 3.5,
                               margin: EdgeInsets.only(
                                 right: i < slides.length - 1 ? 6 : 0,
                               ),
                               decoration: BoxDecoration(
                                 color: active
                                     ? tokens.accent
-                                    : tokens.border.withValues(alpha: 0.5),
+                                    : tokens.border.withValues(alpha: 0.45),
                                 borderRadius: BorderRadius.circular(999),
                               ),
                             ),
@@ -625,31 +984,28 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
                       ),
                     ),
 
-                  // Área dos stories (PageView + captura de screenshot)
+                  // Área dos stories
                   Expanded(
-                    child: Screenshot(
-                      controller: _screenshotController,
-                      child: PageView.builder(
-                        key: const Key('retro_story_pageview'),
-                        controller: _pageController,
-                        itemCount: slides.length,
-                        onPageChanged: (i) => setState(() => _currentPage = i),
-                        itemBuilder: (context, index) {
-                          return Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                            child: _StoryCard(
-                              data: slides[index],
-                              pageNumber: index + 1,
-                              totalPages: slides.length,
-                              year: _selectedYear,
-                            ),
-                          );
-                        },
-                      ),
+                    child: PageView.builder(
+                      key: const Key('retro_story_pageview'),
+                      controller: _pageController,
+                      itemCount: slides.length,
+                      onPageChanged: (i) => setState(() => _currentPage = i),
+                      itemBuilder: (context, index) {
+                        return Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                          child: _StoryCard(
+                            data: slides[index],
+                            pageNumber: index + 1,
+                            totalPages: slides.length,
+                            year: _selectedYear,
+                          ),
+                        );
+                      },
                     ),
                   ),
 
-                  // Controles inferiores: Anterior / Compartilhar / Próximo
+                  // Controles inferiores
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
                     child: Row(
@@ -663,7 +1019,10 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
                           icon: const Icon(Icons.chevron_left),
                         ),
                         ElevatedButton.icon(
-                          onPressed: _isSharing ? null : _shareCurrentSlide,
+                          key: const Key('retro_share_button'),
+                          onPressed: _isSharing
+                              ? null
+                              : () => _openShareOptions(slides, safePage),
                           icon: const Icon(Icons.share, size: 18),
                           label: Text(
                             _isSharing ? 'Gerando...' : 'Compartilhar',
@@ -694,30 +1053,104 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
   }
 }
 
+/// Widget dedicado de exportação 9:16 (sem botões, sem controles de navegação).
+class RetrospectiveExportCard extends StatelessWidget {
+  final _StorySlideData data;
+  final int pageNumber;
+  final int totalPages;
+  final int year;
+  final AppThemeTokens tokens;
+  final ThemeData theme;
+
+  const RetrospectiveExportCard({
+    super.key,
+    required this.data,
+    required this.pageNumber,
+    required this.totalPages,
+    required this.year,
+    required this.tokens,
+    required this.theme,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return MediaQuery(
+      data: const MediaQueryData(size: Size(360, 640)),
+      child: Theme(
+        data: theme,
+        child: Material(
+          color: tokens.bg,
+          child: Container(
+            width: 360,
+            constraints: const BoxConstraints(minHeight: 640),
+            padding: const EdgeInsets.all(20),
+            color: tokens.bg,
+            child: _StoryCard(
+              data: data,
+              pageNumber: pageNumber,
+              totalPages: totalPages,
+              year: year,
+              forExport: true,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RankBadge {
+  final String rank;
+  final String label;
+  const _RankBadge(this.rank, this.label);
+}
+
 class _MetricChip {
   final String label;
   final String value;
-  const _MetricChip(this.label, this.value);
+  final List<String?> avatarUrls;
+  const _MetricChip(this.label, this.value, {this.avatarUrls = const []});
+}
+
+class _RankingRowData {
+  final String name;
+  final String? avatarUrl;
+  final String value;
+  const _RankingRowData({
+    required this.name,
+    this.avatarUrl,
+    required this.value,
+  });
+}
+
+class _RankingSection {
+  final String title;
+  final List<_RankingRowData> items;
+  const _RankingSection({required this.title, required this.items});
 }
 
 class _StorySlideData {
-  final String tag;
   final String title;
   final String subtitle;
+  final String? heroAvatarUrl;
   final String? heroValue;
   final String? heroLabel;
+  final List<_RankBadge> rankBadges;
   final List<_MetricChip> metrics;
+  final List<_RankingSection> rankingSections;
   final List<String> bulletItems;
   final Color accentColor;
   final IconData icon;
 
   const _StorySlideData({
-    required this.tag,
     required this.title,
     required this.subtitle,
+    this.heroAvatarUrl,
     this.heroValue,
     this.heroLabel,
+    this.rankBadges = const [],
     this.metrics = const [],
+    this.rankingSections = const [],
     this.bulletItems = const [],
     required this.accentColor,
     required this.icon,
@@ -729,17 +1162,348 @@ class _StoryCard extends StatelessWidget {
   final int pageNumber;
   final int totalPages;
   final int year;
+  final bool forExport;
 
   const _StoryCard({
     required this.data,
     required this.pageNumber,
     required this.totalPages,
     required this.year,
+    this.forExport = false,
   });
+
+  Color _medalColor(AppThemeTokens tokens, int position) {
+    if (position == 1) {
+      return tokens.isDark ? const Color(0xFFFFD700) : const Color(0xFFB45309);
+    }
+    if (position == 2) {
+      return tokens.isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
+    }
+    return tokens.isDark ? const Color(0xFFD97706) : const Color(0xFF9A3412);
+  }
+
+  Widget _buildAvatar(String? url, double size, Color borderColor) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: borderColor, width: 1.5),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: PlayerImage(
+        icon: url,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.appTokens;
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: forExport ? MainAxisSize.min : MainAxisSize.max,
+      children: [
+        // Header editorial: avatar/ícone + paginação
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            if (data.heroAvatarUrl != null && data.heroAvatarUrl!.isNotEmpty)
+              _buildAvatar(data.heroAvatarUrl, 48, data.accentColor)
+            else
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: data.accentColor.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: data.accentColor.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Icon(data.icon, size: 22, color: data.accentColor),
+              ),
+            const Spacer(),
+            Text(
+              '$pageNumber / $totalPages',
+              style: TextStyle(
+                color: tokens.textMuted,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        Text(
+          data.title,
+          style: tokens.displayStyle(
+            fontSize: forExport ? 28 : 30,
+            color: tokens.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          data.subtitle,
+          style: TextStyle(
+            fontFamily: tokens.bodyFontFamily,
+            color: tokens.textMuted,
+            fontSize: 14,
+            height: 1.35,
+          ),
+        ),
+        if (data.heroValue != null) ...[
+          const SizedBox(height: 20),
+          Text(
+            data.heroValue!,
+            style: tokens.displayStyle(
+              fontSize: 54,
+              color: data.accentColor,
+            ),
+          ),
+          if (data.heroLabel != null)
+            Text(
+              data.heroLabel!,
+              style: TextStyle(
+                color: tokens.textMuted,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.1,
+              ),
+            ),
+        ],
+        if (data.rankBadges.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: data.rankBadges
+                .map(
+                  (b) => Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: data.accentColor.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: data.accentColor.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    child: RichText(
+                      text: TextSpan(
+                        children: [
+                          TextSpan(
+                            text: '${b.rank} ',
+                            style: TextStyle(
+                              fontFamily: tokens.bodyFontFamily,
+                              color: data.accentColor,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 13,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                          TextSpan(
+                            text: b.label,
+                            style: TextStyle(
+                              fontFamily: tokens.bodyFontFamily,
+                              color: tokens.textPrimary,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                )
+                .toList(),
+          ),
+        ],
+        if (data.rankingSections.isNotEmpty) ...[
+          const SizedBox(height: 18),
+          for (final section in data.rankingSections) ...[
+            Text(
+              section.title.toUpperCase(),
+              style: TextStyle(
+                color: tokens.textMuted,
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.0,
+              ),
+            ),
+            const SizedBox(height: 6),
+            for (var i = 0; i < section.items.length; i++) ...[
+              Builder(
+                builder: (context) {
+                  final row = section.items[i];
+                  final medal = _medalColor(tokens, i + 1);
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: tokens.bg.withValues(alpha: 0.55),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: i == 0
+                            ? medal.withValues(alpha: 0.55)
+                            : tokens.border.withValues(alpha: 0.5),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 24,
+                          child: Text(
+                            '#${i + 1}',
+                            style: TextStyle(
+                              color: medal,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 12,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                        _buildAvatar(row.avatarUrl, 28, medal.withValues(alpha: 0.6)),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            row.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: tokens.textPrimary,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          row.value,
+                          style: TextStyle(
+                            color: tokens.textPrimary,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ],
+            const SizedBox(height: 8),
+          ],
+        ],
+        if (data.metrics.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          for (final m in data.metrics)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: tokens.bg.withValues(alpha: 0.5),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: tokens.border.withValues(alpha: 0.5),
+                ),
+              ),
+              child: Row(
+                children: [
+                  if (m.avatarUrls.isNotEmpty) ...[
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = 0; i < m.avatarUrls.length; i++)
+                          Padding(
+                            padding: EdgeInsets.only(left: i == 0 ? 0 : 4),
+                            child: _buildAvatar(
+                              m.avatarUrls[i],
+                              32,
+                              data.accentColor.withValues(alpha: 0.5),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          m.label.toUpperCase(),
+                          style: TextStyle(
+                            color: tokens.textMuted,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          m.value,
+                          style: TextStyle(
+                            color: tokens.textPrimary,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+        if (data.bulletItems.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          for (final item in data.bulletItems)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.workspace_premium_outlined,
+                    size: 18,
+                    color: data.accentColor,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      item,
+                      style: TextStyle(
+                        color: tokens.textPrimary,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        height: 1.3,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ],
+    );
+
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -748,184 +1512,55 @@ class _StoryCard extends StatelessWidget {
           end: Alignment.bottomRight,
           colors: [
             tokens.surface,
-            Color.lerp(tokens.bg, data.accentColor, 0.22) ?? tokens.bg,
+            Color.lerp(tokens.bg, data.accentColor, 0.16) ?? tokens.bg,
           ],
         ),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: data.accentColor.withValues(alpha: 0.45),
+          color: data.accentColor.withValues(alpha: 0.42),
           width: 1.5,
         ),
       ),
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: data.accentColor.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  data.tag,
-                  style: TextStyle(
-                    color: tokens.textPrimary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.8,
-                  ),
-                ),
-              ),
-              const Spacer(),
-              Text(
-                '$pageNumber/$totalPages',
-                style: TextStyle(
-                  color: tokens.textMuted,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          Expanded(
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(data.icon, size: 40, color: data.accentColor),
-                  const SizedBox(height: 12),
-                  Text(
-                    data.title,
-                    style: tokens.displayStyle(
-                      fontSize: 30,
-                      color: tokens.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    data.subtitle,
-                    style: TextStyle(
-                      fontFamily: tokens.bodyFontFamily,
-                      color: tokens.textMuted,
-                      fontSize: 15,
-                    ),
-                  ),
-                  if (data.heroValue != null) ...[
-                    const SizedBox(height: 24),
-                    Text(
-                      data.heroValue!,
-                      style: tokens.displayStyle(
-                        fontSize: 56,
-                        color: data.accentColor,
-                      ),
-                    ),
-                    if (data.heroLabel != null)
-                      Text(
-                        data.heroLabel!,
-                        style: TextStyle(
-                          color: tokens.textMuted,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.0,
-                        ),
-                      ),
-                  ],
-                  if (data.metrics.isNotEmpty) ...[
-                    const SizedBox(height: 22),
-                    for (final m in data.metrics)
-                      Container(
-                        width: double.infinity,
-                        margin: const EdgeInsets.only(bottom: 10),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 12,
-                        ),
-                        decoration: BoxDecoration(
-                          color: tokens.bg.withValues(alpha: 0.45),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: tokens.border.withValues(alpha: 0.5),
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              m.label.toUpperCase(),
-                              style: TextStyle(
-                                color: tokens.textMuted,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.8,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              m.value,
-                              style: TextStyle(
-                                color: tokens.textPrimary,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                  if (data.bulletItems.isNotEmpty) ...[
-                    const SizedBox(height: 18),
-                    for (final item in data.bulletItems)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(
-                              Icons.star_rounded,
-                              size: 18,
-                              color: data.accentColor,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                item,
-                                style: TextStyle(
-                                  color: tokens.textPrimary,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ],
-              ),
+      padding: const EdgeInsets.all(22),
+      child: forExport
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                content,
+                const SizedBox(height: 20),
+                _buildFooter(tokens),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: SingleChildScrollView(child: content)),
+                const SizedBox(height: 10),
+                _buildFooter(tokens),
+              ],
+            ),
+    );
+  }
+
+  Widget _buildFooter(AppThemeTokens tokens) {
+    return Row(
+      children: [
+        Icon(Icons.sports_soccer, size: 14, color: tokens.textMuted),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            'App do Fut • Retrospectiva $year',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: tokens.textMuted,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
             ),
           ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Icon(Icons.sports_soccer, size: 14, color: tokens.textMuted),
-              const SizedBox(width: 6),
-              Text(
-                'App do Fut • Retrospectiva $year',
-                style: TextStyle(
-                  color: tokens.textMuted,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

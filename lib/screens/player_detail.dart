@@ -156,7 +156,17 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
 
   bool _showRadarChart = true;
   bool _isAdmin = false;
+  Set<String> _myPlayerIds = const {};
+  bool _hasLoadedMyPlayers = false;
   int _loadGeneration = 0;
+
+  bool get _canShowPlayerRetrospective {
+    final features = AppServices.instance.features;
+    if (features.isReadOnly) return false;
+    if (!features.hasAuth) return true; // Peladex
+    if (features.canAdminister(_isAdmin)) return true; // Admin pessoal
+    return _hasLoadedMyPlayers && _myPlayerIds.contains(widget.playerId);
+  }
 
   /// Atributos da comunidade (RIT/FIN/PAS/DRI/DEF/FIS + override).
   CommunityAttributes _community = CommunityAttributes.empty;
@@ -170,13 +180,34 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
   }
 
   Future<void> _checkAdminStatus() async {
+    final features = AppServices.instance.features;
     bool isAdmin = false;
     try {
       isAdmin = await AppServices.instance.permissions.isAdmin(widget.groupId);
     } catch (_) {
       isAdmin = false; // fail-safe: sem internet e sem valor guardado
     }
-    if (mounted) setState(() => _isAdmin = isAdmin);
+
+    Set<String> myPlayerIds = const {};
+    bool hasLoadedMyPlayers = false;
+    if (features.hasAuth && !features.isReadOnly) {
+      try {
+        final mine = await AppServices.instance.playerAccounts.getMyPlayers();
+        myPlayerIds = {for (final p in mine) p.id};
+        hasLoadedMyPlayers = true;
+      } catch (_) {
+        myPlayerIds = const {};
+        hasLoadedMyPlayers = true;
+      }
+    }
+
+    if (mounted) {
+      setState(() {
+        _isAdmin = isAdmin;
+        _myPlayerIds = myPlayerIds;
+        _hasLoadedMyPlayers = hasLoadedMyPlayers;
+      });
+    }
   }
 
   Future<void> _loadPreferences() async {
@@ -2194,33 +2225,34 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
                                           ),
                                         ),
                                       ),
-                                      OutlinedButton.icon(
-                                        key: const Key(
-                                          'open_player_retrospective_button',
-                                        ),
-                                        onPressed: _openPlayerRetrospective,
-                                        icon: const Icon(
-                                          Icons.auto_awesome,
-                                          size: 16,
-                                        ),
-                                        label: const Text('Retrospectiva'),
-                                        style: OutlinedButton.styleFrom(
-                                          foregroundColor: tokens.textPrimary,
-                                          side: BorderSide(
-                                            color: tokens.border,
+                                      if (_canShowPlayerRetrospective)
+                                        OutlinedButton.icon(
+                                          key: const Key(
+                                            'open_player_retrospective_button',
                                           ),
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 14,
-                                            vertical: 10,
+                                          onPressed: _openPlayerRetrospective,
+                                          icon: const Icon(
+                                            Icons.auto_awesome,
+                                            size: 16,
                                           ),
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(
-                                              tokens.controlRadius,
+                                          label: const Text('Retrospectiva'),
+                                          style: OutlinedButton.styleFrom(
+                                            foregroundColor: tokens.textPrimary,
+                                            side: BorderSide(
+                                              color: tokens.border,
+                                            ),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 14,
+                                              vertical: 10,
+                                            ),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                tokens.controlRadius,
+                                              ),
                                             ),
                                           ),
                                         ),
-                                      ),
                                       if (_canEditProfile || _canAdminister)
                                         OutlinedButton.icon(
                                           onPressed: _showEditProfileSheet,
