@@ -30,3 +30,14 @@ Future<void> shareSessionText(String text) => impl.shareSessionText(text);
 /// Na web, lança [UnsupportedError] caso invocado indevidamente (o botão deve ser ocultado na interface).
 Future<void> exportHistoryJson(String jsonString) =>
     impl.exportHistoryJson(jsonString);
+
+/// Compartilha um arquivo CSV gerado em memória (ex.: planilha modelo Peladex).
+///
+/// No celular/desktop (IO), grava o arquivo em pasta temporária e abre o
+/// diálogo nativo via `share_plus`. Na web, lança [UnsupportedError].
+Future<void> shareCsvFile(
+  String csvContent, {
+  required String fileName,
+  String? text,
+}) =>
+    impl.shareCsvFile(csvContent, fileName: fileName, text: text);

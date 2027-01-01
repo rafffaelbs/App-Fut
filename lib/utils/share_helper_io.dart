@@ -31,3 +31,17 @@ Future<void> exportHistoryJson(String jsonString) async {
     XFile(file.path),
   ], text: 'Backup Completo das Partidas');
 }
+
+Future<void> shareCsvFile(
+  String csvContent, {
+  required String fileName,
+  String? text,
+}) async {
+  final directory = await getTemporaryDirectory();
+  final file = File('${directory.path}/$fileName');
+  await file.writeAsString(csvContent);
+
+  await Share.shareXFiles([
+    XFile(file.path, mimeType: 'text/csv'),
+  ], text: text);
+}

@@ -20,6 +20,7 @@ import '../widgets/shared/player_avatar_frame.dart';
 import '../widgets/shared/ranking_player_bits.dart';
 import '../services/group_bootstrap.dart';
 import '../services/whatsapp_alias_store.dart';
+import 'import_ratings_csv_screen.dart';
 import 'match/whatsapp_list_paste_widget.dart';
 import 'player_detail.dart';
 
@@ -44,8 +45,15 @@ const _sortLabels = {
 
 class PlayersScreen extends StatefulWidget {
   final String groupId;
+  final CsvFilesPicker? pickCsvFilesForImport;
+  final CsvTemplateSharer? shareTemplateCsvForImport;
 
-  const PlayersScreen({super.key, required this.groupId});
+  const PlayersScreen({
+    super.key,
+    required this.groupId,
+    this.pickCsvFilesForImport,
+    this.shareTemplateCsvForImport,
+  });
 
   @override
   State<PlayersScreen> createState() => _PlayersScreenState();
@@ -353,6 +361,22 @@ class _PlayersScreenState extends State<PlayersScreen> {
     }
   }
 
+  Future<void> _openImportCsvScreen() async {
+    final imported = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ImportRatingsCsvScreen(
+          groupId: widget.groupId,
+          pickCsvFiles: widget.pickCsvFilesForImport,
+          shareTemplateCsv: widget.shareTemplateCsvForImport,
+        ),
+      ),
+    );
+    if (imported == true && mounted) {
+      await _loadPlayers();
+    }
+  }
+
   Widget _buildGroupingToggle() {
     return AppSegmentedTabs<String>(
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
@@ -487,6 +511,41 @@ class _PlayersScreenState extends State<PlayersScreen> {
                 color: tokens.textMuted),
             onPressed: () => setState(() => _grid = !_grid),
           ),
+          if (_canAdminister)
+            PopupMenuButton<String>(
+              key: const Key('players_more_actions_button'),
+              tooltip: 'Mais ações do elenco',
+              color: tokens.surface,
+              icon: Icon(Icons.more_vert_rounded, color: tokens.textMuted),
+              onSelected: (value) {
+                if (value == 'import_csv') {
+                  _openImportCsvScreen();
+                }
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  key: const Key('players_import_csv_menu_item'),
+                  value: 'import_csv',
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.upload_file_rounded,
+                        size: 18,
+                        color: tokens.textPrimary,
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          'Importar notas (.csv)',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: tokens.textPrimary),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
         ],
       ),
     );
