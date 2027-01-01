@@ -56,10 +56,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // Segurança do administrador
   String _adminGateMode = AdminGatePrefs.modeDevice;
   bool _hasAdminPassword = false;
+  int _pendingConflictsCount = 0;
 
   @override
   void initState() {
     super.initState();
+    _loadPendingConflicts();
     _loadPreferences();
   }
 
@@ -814,6 +816,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Future<void> _loadPendingConflicts() async {
+    final repo = AppServices.instance.conflicts;
+    if (repo == null) return;
+    try {
+      final count = await repo.countPending(widget.groupId);
+      if (mounted) setState(() => _pendingConflictsCount = count);
+    } catch (_) {}
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = context.appTokens;
@@ -1070,17 +1081,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     _buildNavigationTile(
                       icon: Icons.merge_type,
                       iconColor: tokens.accentText,
-                      title: 'Revisar conflitos',
+                      title: _pendingConflictsCount > 0
+                          ? 'Revisar conflitos ($_pendingConflictsCount pendente${_pendingConflictsCount > 1 ? 's' : ''})'
+                          : 'Revisar conflitos',
                       subtitle:
                           'Partidas repetidas aguardando decisão e possíveis cadastros duplicados.',
-                      onTap: () {
-                        Navigator.push(
+                      onTap: () async {
+                        await Navigator.push(
                           context,
                           MaterialPageRoute(
                             builder: (context) =>
                                 ConflictsScreen(groupId: widget.groupId),
                           ),
                         );
+                        _loadPendingConflicts();
                       },
                     ),
 

@@ -1649,6 +1649,38 @@ class _MatchScreenState extends State<MatchScreen>
                 ),
               ),
             ),
+          ValueListenableBuilder<String?>(
+            valueListenable: AppServices.instance.outbox.lastError,
+            builder: (context, err, _) {
+              if (err == null || !err.contains('esperando confirmação')) {
+                return const SizedBox.shrink();
+              }
+              return Material(
+                color: tokens.accentSoft,
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  child: Row(
+                    children: [
+                      Icon(Icons.info_outline,
+                          size: 18, color: tokens.accentText),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '1 partida ficou esperando confirmação',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: tokens.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
           MatchScoreboard(
             scoreRed: scoreRed,
             scoreWhite: scoreWhite,

@@ -284,6 +284,54 @@ class _ConflictsScreenState extends State<ConflictsScreen> {
         ? '${existing.teamAScore} x ${existing.teamBScore}'
         : 'Não encontrada';
 
+    final existingTime = existing?.startTime != null
+        ? ActionLogFormatter.formatDateTime(existing!.startTime!.toLocal())
+        : 'Sem horário';
+    final existingRed = existing != null
+        ? existing.lineups
+            .where((l) => l.isTeamA)
+            .map((l) => _playerNames[l.playerId] ?? 'Jogador')
+            .join(', ')
+        : '-';
+    final existingWhite = existing != null
+        ? existing.lineups
+            .where((l) => !l.isTeamA)
+            .map((l) => _playerNames[l.playerId] ?? 'Jogador')
+            .join(', ')
+        : '-';
+    final existingEventsText = existing != null && existing.events.isNotEmpty
+        ? existing.events
+            .map((e) => '${_eventLabel(e.eventType)}: ${_playerNames[e.playerId] ?? 'Jogador'}')
+            .join(' • ')
+        : 'Sem lances';
+
+    final newPlayedAt = newMatchMap['played_at'] != null
+        ? DateTime.tryParse(newMatchMap['played_at'].toString())?.toLocal()
+        : null;
+    final newTime = newPlayedAt != null
+        ? ActionLogFormatter.formatDateTime(newPlayedAt)
+        : 'Sem horário';
+    final rawNewLineups = conflict.payload['lineups'] is List
+        ? (conflict.payload['lineups'] as List).whereType<Map>().toList()
+        : const <Map>[];
+    final newRed = rawNewLineups
+        .where((l) => (l['team'] ?? '').toString().toLowerCase() == 'red')
+        .map((l) => _playerNames[l['player_id']?.toString() ?? ''] ?? 'Jogador')
+        .join(', ');
+    final newWhite = rawNewLineups
+        .where((l) => (l['team'] ?? '').toString().toLowerCase() != 'red')
+        .map((l) => _playerNames[l['player_id']?.toString() ?? ''] ?? 'Jogador')
+        .join(', ');
+    final rawNewEvents = conflict.payload['events'] is List
+        ? (conflict.payload['events'] as List).whereType<Map>().toList()
+        : const <Map>[];
+    final newEventsText = rawNewEvents.isNotEmpty
+        ? rawNewEvents
+            .map((e) =>
+                '${_eventLabel(e['event_type']?.toString() ?? '')}: ${_playerNames[e['player_id']?.toString() ?? ''] ?? 'Jogador'}')
+            .join(' • ')
+        : 'Sem lances';
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -301,15 +349,18 @@ class _ConflictsScreenState extends State<ConflictsScreen> {
           ),
           const SizedBox(height: 10),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: _versionBox(
                   tokens,
                   title: 'Primeira (no servidor)',
                   score: existingScore,
-                  details: existing != null
-                      ? '${existing.lineups.length} jogadores • ${existing.events.length} lances'
-                      : 'Pode ter sido excluída',
+                  details:
+                      'Horário: $existingTime\n'
+                      'Time A: ${existingRed.isEmpty ? '-' : existingRed}\n'
+                      'Time B: ${existingWhite.isEmpty ? '-' : existingWhite}\n'
+                      'Lances: $existingEventsText',
                 ),
               ),
               const SizedBox(width: 8),
@@ -318,7 +369,11 @@ class _ConflictsScreenState extends State<ConflictsScreen> {
                   tokens,
                   title: 'Nova (esperando)',
                   score: newScore,
-                  details: '$newLineupsCount jogadores • $newEventsCount lances',
+                  details:
+                      'Horário: $newTime\n'
+                      'Time A: ${newRed.isEmpty ? '-' : newRed}\n'
+                      'Time B: ${newWhite.isEmpty ? '-' : newWhite}\n'
+                      'Lances: $newEventsText ($newLineupsCount jog., $newEventsCount lances)',
                 ),
               ),
             ],
@@ -487,6 +542,21 @@ class _ConflictsScreenState extends State<ConflictsScreen> {
         ],
       ],
     );
+  }
+
+  String _eventLabel(String type) {
+    switch (type) {
+      case 'goal':
+        return 'Gol';
+      case 'own_goal':
+        return 'Gol contra';
+      case 'yellow_card':
+        return 'Amarelo';
+      case 'red_card':
+        return 'Vermelho';
+      default:
+        return type;
+    }
   }
 
   String _statusLabel(String status) {
