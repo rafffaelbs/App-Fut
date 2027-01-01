@@ -3016,20 +3016,22 @@ class _MatchScreenState extends State<MatchScreen>
     final prevGkWhite = activeGkWhite;
     final prevFirstGkRed = firstGkRed;
     final prevFirstGkWhite = firstGkWhite;
-    final bool started = _matchHasStarted;
 
     final outId = _pid(outgoing);
     final inId = _pid(incoming);
 
     setState(() {
       // Atualiza lado de quem sai (time A).
+      // O jogo conta para o time em que a pessoa terminou, então
+      // firstGkRed/firstGkWhite também acompanham a troca mesmo com a
+      // partida em andamento.
       if (outgoingIsGk) {
         if (outgoingIsRed) {
           activeGkRed = incoming;
-          if (!started) firstGkRed = incoming;
+          firstGkRed = incoming;
         } else {
           activeGkWhite = incoming;
-          if (!started) firstGkWhite = incoming;
+          firstGkWhite = incoming;
         }
       } else {
         final outTeam = outgoingIsRed ? teamRed : teamWhite;
@@ -3042,10 +3044,10 @@ class _MatchScreenState extends State<MatchScreen>
       if (incomingIsGk) {
         if (incomingIsRed) {
           activeGkRed = outgoing;
-          if (!started) firstGkRed = outgoing;
+          firstGkRed = outgoing;
         } else {
           activeGkWhite = outgoing;
-          if (!started) firstGkWhite = outgoing;
+          firstGkWhite = outgoing;
         }
       } else {
         final inTeam = incomingIsRed ? teamRed : teamWhite;
