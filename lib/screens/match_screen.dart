@@ -22,6 +22,7 @@ import '../domain/repositories/action_logs_repository.dart';
 import 'live_queue_screen.dart';
 import '../services/device_id_store.dart';
 import '../services/match_state_store.dart';
+import '../services/screen_wakelock_service.dart';
 import '../utils/match_conflict_detector.dart';
 import '../services/substitution_store.dart';
 import '../services/team_style_manager.dart';
@@ -47,6 +48,7 @@ import 'match/draw_options_dialog.dart';
 import 'match/goalkeeper_selection_dialog.dart';
 import 'match/in_game_options_sheet.dart';
 import 'match/match_summary_and_exit_dialogs.dart';
+import 'match/scoreboard_mode_screen.dart';
 
 class MatchScreen extends StatefulWidget {
   final String tournamentName;
@@ -131,7 +133,12 @@ class _MatchScreenState extends State<MatchScreen>
   bool _pitchUseChips = false;
   // Jogador destacado no campo ao tocar num evento da timeline.
   final ValueNotifier<String?> _highlightedPlayer = ValueNotifier(null);
+  final ValueNotifier<int> _scoreboardRevision = ValueNotifier(0);
   bool _requireGk = kDefaultRequireGk;
+
+  void _bumpScoreboard() {
+    _scoreboardRevision.value++;
+  }
 
   int get totalSecondsElapsed {
     if (!isMatchRunning || _lastStartTime == null)
@@ -145,6 +152,7 @@ class _MatchScreenState extends State<MatchScreen>
   @override
   void initState() {
     super.initState();
+    ScreenWakelockService.instance.acquire();
     _tabController = TabController(length: 3, vsync: this);
     _tabController.addListener(() {
       setState(() {});
@@ -173,8 +181,10 @@ class _MatchScreenState extends State<MatchScreen>
     _editorHeartbeatTimer?.cancel();
     _tabController.dispose();
     _highlightedPlayer.dispose();
+    _scoreboardRevision.dispose();
     _audioPlayer.dispose();
     _goalSoundPlayer.dispose();
+    ScreenWakelockService.instance.release();
     super.dispose();
   }
 
@@ -793,6 +803,7 @@ class _MatchScreenState extends State<MatchScreen>
               } catch (e) {}
             }
           });
+          _bumpScoreboard();
         });
       }
     });
@@ -893,6 +904,7 @@ class _MatchScreenState extends State<MatchScreen>
       await _audioPlayer.play(AssetSource('audio/end.mp3'));
     } catch (e) {}
     _saveMatchState();
+    _bumpScoreboard();
     _matchTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       setState(() {
         if (totalSecondsElapsed >= matchDurationSeconds && !isOvertime) {
@@ -902,6 +914,7 @@ class _MatchScreenState extends State<MatchScreen>
           } catch (e) {}
         }
       });
+      _bumpScoreboard();
     });
   }
 
@@ -983,6 +996,7 @@ class _MatchScreenState extends State<MatchScreen>
       }
     });
     _saveMatchState();
+    _bumpScoreboard();
   }
 
   void _requestStopMatch() {
@@ -1612,6 +1626,12 @@ class _MatchScreenState extends State<MatchScreen>
             },
           ),
           IconButton(
+            key: const Key('open_scoreboard_mode_button'),
+            tooltip: 'Modo placar',
+            icon: const Icon(Icons.scoreboard_outlined),
+            onPressed: _openScoreboardMode,
+          ),
+          IconButton(
             icon: const Icon(Icons.settings),
             onPressed: _showSettingsDialog,
           ),
@@ -2149,6 +2169,11 @@ class _MatchScreenState extends State<MatchScreen>
         isRedTeam: isRedTeam,
         isGk: isGk,
       ),
+      onSwapWithOtherTeam: () => _showSwapTeamSheet(
+        outgoing,
+        isRedTeam: isRedTeam,
+        isGk: isGk,
+      ),
       onRemoveOnly: () {
         if (isGk) {
           final started = _matchHasStarted;
@@ -2673,6 +2698,7 @@ class _MatchScreenState extends State<MatchScreen>
       });
     });
     _saveMatchState();
+    _bumpScoreboard();
     if (mounted)
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -2680,6 +2706,284 @@ class _MatchScreenState extends State<MatchScreen>
           duration: Duration(seconds: 1),
         ),
       );
+  }
+
+  bool _undoLastMatchEvent() {
+    if (matchEvents.isEmpty) return false;
+    setState(() {
+      final removed = matchEvents.removeLast();
+      final type = removed['type']?.toString();
+      final isRed = removed['team']?.toString() == 'Vermelho';
+      if (type == 'goal') {
+        if (isRed && scoreRed > 0) {
+          scoreRed--;
+        } else if (!isRed && scoreWhite > 0) {
+          scoreWhite--;
+        }
+      } else if (type == 'own_goal') {
+        if (isRed && scoreWhite > 0) {
+          scoreWhite--;
+        } else if (!isRed && scoreRed > 0) {
+          scoreRed--;
+        }
+      }
+    });
+    _saveMatchState();
+    _bumpScoreboard();
+    return true;
+  }
+
+  ScoreboardSnapshot _buildScoreboardSnapshot() {
+    final mgr = TeamStyleManager.instance;
+    final leftStyle = mgr.left;
+    final rightStyle = mgr.right;
+
+    final redList = <Map<String, dynamic>>[...teamRed];
+    if (activeGkRed != null &&
+        !redList.any((p) => _pid(p) == _pid(activeGkRed!))) {
+      redList.add(activeGkRed!);
+    }
+    final whiteList = <Map<String, dynamic>>[...teamWhite];
+    if (activeGkWhite != null &&
+        !whiteList.any((p) => _pid(p) == _pid(activeGkWhite!))) {
+      whiteList.add(activeGkWhite!);
+    }
+
+    return ScoreboardSnapshot(
+      scoreRed: scoreRed,
+      scoreWhite: scoreWhite,
+      timeString: _formatTime(totalSecondsElapsed),
+      isRunning: isMatchRunning,
+      isOvertime: isOvertime,
+      isReadyToStart: _isReadyToStart,
+      leftLabel: leftStyle.shortLabel,
+      rightLabel: rightStyle.shortLabel,
+      leftColor: leftStyle.accent,
+      rightColor: rightStyle.accent,
+      redPlayers: redList,
+      whitePlayers: whiteList,
+      matchEvents: List<Map<String, dynamic>>.from(matchEvents),
+    );
+  }
+
+  void _openScoreboardMode() {
+    _bumpScoreboard();
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ScoreboardModeScreen(
+          revision: _scoreboardRevision,
+          readState: _buildScoreboardSnapshot,
+          onToggleTimer: () {
+            if (isMatchRunning) {
+              _pauseMatch();
+            } else {
+              _startMatch();
+            }
+          },
+          onRegisterGoal: (scorer, isRedTeam, {assist, assistId}) {
+            _registerEvent(
+              'goal',
+              scorer,
+              isRedTeam,
+              assist: assist,
+              assistId: assistId,
+            );
+          },
+          onRegisterOwnGoal: (player, offendingTeamIsRed) {
+            _registerEvent('own_goal', player, offendingTeamIsRed);
+          },
+          onUndoLastEvent: _undoLastMatchEvent,
+        ),
+      ),
+    );
+  }
+
+  bool _swapRespectsCoringaLimit({
+    required Map<String, dynamic> outgoing,
+    required bool outgoingIsRed,
+    required bool outgoingIsGk,
+    required Map<String, dynamic> incoming,
+    required bool incomingIsGk,
+  }) {
+    if (!_coringaEnabled) return true;
+    final simRed = List<Map<String, dynamic>>.from(teamRed);
+    final simWhite = List<Map<String, dynamic>>.from(teamWhite);
+    final outId = _pid(outgoing);
+    final inId = _pid(incoming);
+
+    if (!outgoingIsGk) {
+      final outTeam = outgoingIsRed ? simRed : simWhite;
+      final outIdx = outTeam.indexWhere((p) => _pid(p) == outId);
+      if (outIdx != -1) outTeam[outIdx] = incoming;
+    }
+    if (!incomingIsGk) {
+      final inTeam = outgoingIsRed ? simWhite : simRed;
+      final inIdx = inTeam.indexWhere((p) => _pid(p) == inId);
+      if (inIdx != -1) {
+        inTeam[inIdx] = outgoing;
+      }
+    }
+    return CoringaCalculator.coringaPlayers(simRed, coringaEnabled: true)
+                .length <=
+            _coringaMaxPerTeam &&
+        CoringaCalculator.coringaPlayers(simWhite, coringaEnabled: true)
+                .length <=
+            _coringaMaxPerTeam;
+  }
+
+  void _showSwapTeamSheet(
+    Map<String, dynamic> outgoing, {
+    required bool isRedTeam,
+    required bool isGk,
+  }) {
+    final otherTeam = isRedTeam ? teamWhite : teamRed;
+    final otherGk = isRedTeam ? activeGkWhite : activeGkRed;
+    final otherLabel = isRedTeam
+        ? TeamStyleManager.instance.right.shortLabel
+        : TeamStyleManager.instance.left.shortLabel;
+
+    final candidates = <SwapTeamCandidate>[
+      for (final p in otherTeam)
+        SwapTeamCandidate(
+          player: p,
+          isGk: false,
+          isCoringa:
+              CoringaCalculator.isCoringa(p, coringaEnabled: _coringaEnabled),
+          blockedByCoringaLimit: !_swapRespectsCoringaLimit(
+            outgoing: outgoing,
+            outgoingIsRed: isRedTeam,
+            outgoingIsGk: isGk,
+            incoming: p,
+            incomingIsGk: false,
+          ),
+        ),
+      if (otherGk != null)
+        SwapTeamCandidate(
+          player: otherGk,
+          isGk: true,
+          isCoringa: CoringaCalculator.isCoringa(
+            otherGk,
+            coringaEnabled: _coringaEnabled,
+          ),
+          blockedByCoringaLimit: !_swapRespectsCoringaLimit(
+            outgoing: outgoing,
+            outgoingIsRed: isRedTeam,
+            outgoingIsGk: isGk,
+            incoming: otherGk,
+            incomingIsGk: true,
+          ),
+        ),
+    ];
+
+    showSwapTeamPlayerSheet(
+      context: context,
+      outgoing: outgoing,
+      otherTeamLabel: otherLabel,
+      candidates: candidates,
+      onSelectCandidate: (candidate) => _performSwapWithOtherTeam(
+        outgoing: outgoing,
+        outgoingIsRed: isRedTeam,
+        outgoingIsGk: isGk,
+        incoming: candidate.player,
+        incomingIsGk: candidate.isGk,
+      ),
+    );
+  }
+
+  void _performSwapWithOtherTeam({
+    required Map<String, dynamic> outgoing,
+    required bool outgoingIsRed,
+    required bool outgoingIsGk,
+    required Map<String, dynamic> incoming,
+    required bool incomingIsGk,
+  }) {
+    if (!_swapRespectsCoringaLimit(
+      outgoing: outgoing,
+      outgoingIsRed: outgoingIsRed,
+      outgoingIsGk: outgoingIsGk,
+      incoming: incoming,
+      incomingIsGk: incomingIsGk,
+    )) {
+      return;
+    }
+
+    final int swapGeneration = _matchGeneration;
+    final prevRed = List<Map<String, dynamic>>.from(teamRed);
+    final prevWhite = List<Map<String, dynamic>>.from(teamWhite);
+    final prevGkRed = activeGkRed;
+    final prevGkWhite = activeGkWhite;
+    final prevFirstGkRed = firstGkRed;
+    final prevFirstGkWhite = firstGkWhite;
+    final bool started = _matchHasStarted;
+
+    final outId = _pid(outgoing);
+    final inId = _pid(incoming);
+
+    setState(() {
+      // Atualiza lado de quem sai (time A).
+      if (outgoingIsGk) {
+        if (outgoingIsRed) {
+          activeGkRed = incoming;
+          if (!started) firstGkRed = incoming;
+        } else {
+          activeGkWhite = incoming;
+          if (!started) firstGkWhite = incoming;
+        }
+      } else {
+        final outTeam = outgoingIsRed ? teamRed : teamWhite;
+        final idx = outTeam.indexWhere((p) => _pid(p) == outId);
+        if (idx != -1) outTeam[idx] = incoming;
+      }
+
+      // Atualiza lado de quem vem do outro time (time B).
+      final incomingIsRed = !outgoingIsRed;
+      if (incomingIsGk) {
+        if (incomingIsRed) {
+          activeGkRed = outgoing;
+          if (!started) firstGkRed = outgoing;
+        } else {
+          activeGkWhite = outgoing;
+          if (!started) firstGkWhite = outgoing;
+        }
+      } else {
+        final inTeam = incomingIsRed ? teamRed : teamWhite;
+        final idx = inTeam.indexWhere((p) => _pid(p) == inId);
+        if (idx != -1) inTeam[idx] = outgoing;
+      }
+      // presentPlayers (fila de chegada), scoreRed/scoreWhite e matchEvents não mudam.
+    });
+    _saveMatchState();
+    _bumpScoreboard();
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        persist: false,
+        duration: const Duration(seconds: 5),
+        content: Text(
+          '${outgoing['name']} ↔ ${incoming['name']} (trocaram de time)',
+        ),
+        action: SnackBarAction(
+          label: 'Desfazer',
+          textColor: const Color(0xFFF59E0B),
+          onPressed: () {
+            if (!mounted || _matchGeneration != swapGeneration) return;
+            setState(() {
+              teamRed = prevRed;
+              teamWhite = prevWhite;
+              activeGkRed = prevGkRed;
+              activeGkWhite = prevGkWhite;
+              firstGkRed = prevFirstGkRed;
+              firstGkWhite = prevFirstGkWhite;
+            });
+            _saveMatchState();
+            _bumpScoreboard();
+          },
+        ),
+      ),
+    );
   }
 
   void _showInGameOptions(
@@ -2797,6 +3101,11 @@ class _MatchScreenState extends State<MatchScreen>
         });
       },
       onSubstitute: () => _showSubstituteSheet(
+        player,
+        isRedTeam: isRedTeam,
+        isGk: isGk,
+      ),
+      onSwapWithOtherTeam: () => _showSwapTeamSheet(
         player,
         isRedTeam: isRedTeam,
         isGk: isGk,

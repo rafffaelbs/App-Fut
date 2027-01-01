@@ -214,3 +214,10 @@ const bool kDefaultQueueBalanceEnabled = false;
 /// seguinte). Desligada = a fila anda na ordem pura. Padrão: desligada.
 const String kPrefQueueBalanceEnabled = 'queue_balance_enabled';
 
+/// Chave do SharedPreferences para manter a tela ligada durante a partida
+/// e o modo placar. Padrão: ligada.
+const String kPrefKeepScreenOn = 'keep_screen_on';
+
+/// Valor padrão de "manter tela ligada na partida" quando ainda não gravada.
+const bool kDefaultKeepScreenOn = true;
+

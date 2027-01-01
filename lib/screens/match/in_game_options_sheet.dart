@@ -156,6 +156,7 @@ void showInGameOptionsSheet({
   required VoidCallback onRedCard,
   required VoidCallback onSwapGoalkeeper,
   required VoidCallback onSubstitute,
+  VoidCallback? onSwapWithOtherTeam,
   bool coringaEnabled = false,
   bool isCoringaPlayer = false,
   bool isCoringaPending = false,
@@ -202,6 +203,10 @@ void showInGameOptionsSheet({
         if (isLinePlayer || isGk)
           chip(tokens, Icons.sync_alt, tokens.textMuted, 'Substituir',
               onSubstitute,
+              ctx: ctx),
+        if ((isLinePlayer || isGk) && onSwapWithOtherTeam != null)
+          chip(tokens, Icons.swap_horiz, tokens.accentText,
+              'Trocar com o outro time', onSwapWithOtherTeam,
               ctx: ctx),
         if (coringaEnabled && isLinePlayer && !isCoringaPlayer)
           chip(
@@ -560,5 +565,150 @@ void showMatchSettingsSheet({
         );
       },
     ),
+  );
+}
+
+/// Candidato elegível (ou bloqueado por limite de coringa) para troca direta
+/// entre os dois times.
+class SwapTeamCandidate {
+  final Map<String, dynamic> player;
+  final bool isGk;
+  final bool isCoringa;
+  final bool blockedByCoringaLimit;
+
+  const SwapTeamCandidate({
+    required this.player,
+    this.isGk = false,
+    this.isCoringa = false,
+    this.blockedByCoringaLimit = false,
+  });
+}
+
+/// Bottom sheet do Item 9: escolher quem do outro time troca de lugar com
+/// [outgoing]. A fila de chegada não é alterada.
+void showSwapTeamPlayerSheet({
+  required BuildContext context,
+  required Map<String, dynamic> outgoing,
+  required String otherTeamLabel,
+  required List<SwapTeamCandidate> candidates,
+  required ValueChanged<SwapTeamCandidate> onSelectCandidate,
+}) {
+  final parentTokens = context.appTokens;
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: parentTokens.surface,
+    builder: (ctx) {
+      final tokens = ctx.appTokens;
+      return SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(ctx).size.height * 0.72,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const AppSheetDragHandle(),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 2),
+                child: Text(
+                  'Trocar ${outgoing['name']} com $otherTeamLabel',
+                  style: TextStyle(
+                    color: tokens.textPrimary,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                child: Text(
+                  'Toque em quem vem para o lugar dele. A fila de chegada não muda.',
+                  style: TextStyle(color: tokens.textMuted, fontSize: 12),
+                ),
+              ),
+              Divider(color: tokens.border, height: 1),
+              if (candidates.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Center(
+                    child: Text(
+                      'Nenhum jogador disponível no outro time.',
+                      style: TextStyle(color: tokens.textMuted),
+                    ),
+                  ),
+                )
+              else
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: candidates.length,
+                    separatorBuilder: (_, _) =>
+                        Divider(color: tokens.border, height: 1),
+                    itemBuilder: (_, index) {
+                      final candidate = candidates[index];
+                      final tags = <String>[
+                        if (candidate.isGk) 'Goleiro',
+                        if (candidate.isCoringa) 'Coringa',
+                        if (candidate.blockedByCoringaLimit)
+                          'Limite de coringas',
+                      ];
+                      final enabled = !candidate.blockedByCoringaLimit;
+                      return ListTile(
+                        enabled: enabled,
+                        leading: Icon(
+                          candidate.isGk
+                              ? Icons.sports_handball
+                              : (candidate.isCoringa
+                                  ? Icons.auto_awesome
+                                  : Icons.person_outline),
+                          color: !enabled
+                              ? tokens.textMuted
+                              : (candidate.isGk
+                                  ? const Color(0xFFEA580C)
+                                  : (candidate.isCoringa
+                                      ? const Color(0xFFD97706)
+                                      : tokens.accentText)),
+                        ),
+                        title: Text(
+                          '${candidate.player['name']}',
+                          style: TextStyle(
+                            color: enabled
+                                ? tokens.textPrimary
+                                : tokens.textMuted,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: tags.isEmpty
+                            ? null
+                            : Text(
+                                tags.join(' · '),
+                                style: TextStyle(
+                                  color: candidate.blockedByCoringaLimit
+                                      ? tokens.error
+                                      : tokens.textMuted,
+                                  fontSize: 12,
+                                ),
+                              ),
+                        trailing: enabled
+                            ? Icon(Icons.swap_horiz, color: tokens.accentText)
+                            : Icon(Icons.block, color: tokens.textMuted),
+                        onTap: !enabled
+                            ? null
+                            : () {
+                                Navigator.pop(ctx);
+                                onSelectCandidate(candidate);
+                              },
+                      );
+                    },
+                  ),
+                ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      );
+    },
   );
 }

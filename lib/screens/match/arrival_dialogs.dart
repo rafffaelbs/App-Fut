@@ -145,6 +145,7 @@ void showSubstitutePlayerSheet({
   required List<Map<String, dynamic>> candidates,
   required void Function(Map<String, dynamic> incoming) onSelectIncoming,
   required VoidCallback onRemoveOnly,
+  VoidCallback? onSwapWithOtherTeam,
   bool isCoringa = false,
 }) {
   final parentTokens = context.appTokens;
@@ -246,6 +247,23 @@ void showSubstitutePlayerSheet({
                   ),
                 ),
               Divider(color: tokens.border, height: 1),
+              if (onSwapWithOtherTeam != null) ...[
+                ListTile(
+                  leading: Icon(Icons.swap_horiz, color: tokens.accentText),
+                  title: Text(
+                    "Trocar com o outro time",
+                    style: TextStyle(
+                      color: tokens.textPrimary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    onSwapWithOtherTeam();
+                  },
+                ),
+                Divider(color: tokens.border, height: 1),
+              ],
               ListTile(
                 leading: Icon(
                   Icons.person_remove_outlined,
