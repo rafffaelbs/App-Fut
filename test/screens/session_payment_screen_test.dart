@@ -6,9 +6,11 @@ import 'package:app_do_fut/app/app_features.dart';
 import 'package:app_do_fut/data/prefs/prefs_session_payments_repository.dart';
 import 'package:app_do_fut/models/player_model.dart';
 import 'package:app_do_fut/models/session_model.dart';
+import 'package:app_do_fut/screens/session_payment_screen.dart';
 import 'package:app_do_fut/screens/sessions_screen.dart';
 import 'package:app_do_fut/services/session_confirmed_store.dart';
 import 'package:app_do_fut/theme/app_theme.dart';
+import 'package:app_do_fut/utils/pix_brcode_generator.dart';
 
 import '../helpers/test_app_services.dart';
 
@@ -157,5 +159,61 @@ void main() {
 
     expect(find.byIcon(Icons.more_vert), findsNothing);
     expect(find.text('Pagamento'), findsNothing);
+  });
+
+  testWidgets('permite escolher tipo explícito Telefone para chave de 11 dígitos ambígua',
+      (tester) async {
+    final paymentsRepo = PrefsSessionPaymentsRepository();
+    setupTestAppServices(
+      features: const AppFeatures.personal(),
+      permissions: StubPermissionService(adminResult: true),
+      sessions: StubSessionsRepository(sessions: [sampleSession]),
+      players: StubPlayersRepository(players: samplePlayers),
+      sessionPayments: paymentsRepo,
+    );
+
+    await tester.pumpWidget(
+      wrapWithTheme(
+        SessionPaymentScreen(groupId: 'grp-1', session: sampleSession),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 11987654374 é fictício, válido como CPF e com formato DDD + 9 dígitos
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), '12,50');
+    await tester.enterText(fields.at(1), '11987654374');
+    await tester.enterText(fields.at(2), 'Ana Silva');
+    await tester.enterText(fields.at(3), 'Recife');
+
+    // Seleciona explicitamente Telefone no dropdown
+    final typeDropdown = find.byType(DropdownButtonFormField<PixKeyType>);
+    await tester.ensureVisible(typeDropdown);
+    await tester.pumpAndSettle();
+    await tester.tap(typeDropdown);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Telefone').last);
+    await tester.pumpAndSettle();
+
+    final saveBtn = find.text('Salvar dados do Pix');
+    await tester.ensureVisible(saveBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(saveBtn);
+    await tester.pumpAndSettle();
+
+    final saved = await paymentsRepo.load('sess-1');
+    expect(saved, isNotNull);
+    expect(saved!.pixKeyType, PixKeyType.phone);
+
+    final sendDebtorsBtn = find.text('Enviar devedores');
+    await tester.ensureVisible(sendDebtorsBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(sendDebtorsBtn);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('26360014br.gov.bcb.pix0114+5511987654374'),
+      findsOneWidget,
+    );
   });
 }

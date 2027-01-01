@@ -1,3 +1,24 @@
+/// Tipo da chave Pix para normalização do BR Code.
+///
+/// Use [PixKeyType.auto] para detecção automática ou um tipo explícito para
+/// desambiguar números de 11 dígitos que são válidos tanto como CPF quanto
+/// como celular.
+enum PixKeyType {
+  auto,
+  cpf,
+  cnpj,
+  phone,
+  email,
+  random;
+
+  static PixKeyType fromName(String? raw) {
+    for (final value in PixKeyType.values) {
+      if (value.name == raw) return value;
+    }
+    return PixKeyType.auto;
+  }
+}
+
 /// Gerador offline de Pix Copia e Cola (BR Code EMV) em Dart puro, sem pacotes
 /// externos.
 ///
@@ -20,13 +41,117 @@ class PixBrCodeGenerator {
   static const int maxMerchantCityLength = 15;
   static const int maxTxIdLength = 25;
 
+  static final RegExp _whitespaceRegex = RegExp(r'\s+');
+  static final RegExp _nonDigitRegex = RegExp(r'\D');
+  static final RegExp _repeatedDigitsRegex = RegExp(r'^(\d)\1{10}$');
+  static final RegExp _uuidRegex = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
+  /// Valida os dois dígitos verificadores de um CPF (módulo 11).
+  static bool isValidCpfDigits(String digits) {
+    if (digits.length != 11) return false;
+    if (_repeatedDigitsRegex.hasMatch(digits)) return false;
+
+    int calcDigit(int length) {
+      var sum = 0;
+      for (var i = 0; i < length; i++) {
+        sum += int.parse(digits[i]) * (length + 1 - i);
+      }
+      final rem = (sum * 10) % 11;
+      return rem == 10 ? 0 : rem;
+    }
+
+    return calcDigit(9) == int.parse(digits[9]) &&
+        calcDigit(10) == int.parse(digits[10]);
+  }
+
+  /// Normaliza a chave Pix para o formato esperado pelo BR Code do BCB:
+  /// - Telefone → `+55DDDNUMERO` (ou `+<digits>` se já tiver DDI)
+  /// - CPF / CNPJ → apenas dígitos (11 ou 14)
+  /// - E-mail e chave aleatória (EVP/UUID) → sem espaços
+  ///
+  /// No modo [PixKeyType.auto], uma sequência de 11 dígitos é validada pelo
+  /// algoritmo de CPF (módulo 11): se for CPF válido, permanece como 11
+  /// dígitos; caso contrário, se tiver formato de celular (DDD + 9 dígitos) ou
+  /// formatação de telefone, vira `+55` + 11 dígitos.
+  static String normalizePixKey(
+    String raw, {
+    PixKeyType type = PixKeyType.auto,
+  }) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return '';
+
+    switch (type) {
+      case PixKeyType.email:
+      case PixKeyType.random:
+        return trimmed.replaceAll(_whitespaceRegex, '');
+      case PixKeyType.cpf:
+      case PixKeyType.cnpj:
+        return trimmed.replaceAll(_nonDigitRegex, '');
+      case PixKeyType.phone:
+        return _normalizePhone(trimmed);
+      case PixKeyType.auto:
+        final noSpaces = trimmed.replaceAll(_whitespaceRegex, '');
+        if (noSpaces.contains('@') || _uuidRegex.hasMatch(noSpaces)) {
+          return noSpaces;
+        }
+        if (RegExp(r'[A-Za-z]').hasMatch(trimmed)) {
+          return trimmed;
+        }
+
+        final digits = trimmed.replaceAll(_nonDigitRegex, '');
+        if (digits.isEmpty) return trimmed;
+
+        if (trimmed.startsWith('+')) {
+          return _normalizePhone(trimmed);
+        }
+        if (digits.length == 14) {
+          return digits;
+        }
+        if ((digits.length == 12 || digits.length == 13) &&
+            digits.startsWith('55')) {
+          return '+$digits';
+        }
+        if (digits.length == 10) {
+          return '+55$digits';
+        }
+        if (digits.length == 11) {
+          if (isValidCpfDigits(digits)) {
+            return digits;
+          }
+          if (digits[2] == '9' ||
+              trimmed.contains('(') ||
+              trimmed.contains(')')) {
+            return '+55$digits';
+          }
+          return digits;
+        }
+        return trimmed;
+    }
+  }
+
+  static String _normalizePhone(String raw) {
+    final digits = raw.replaceAll(_nonDigitRegex, '');
+    if (digits.isEmpty) return '';
+    if (digits.startsWith('55') &&
+        (digits.length == 12 || digits.length == 13)) {
+      return '+$digits';
+    }
+    if (digits.length == 10 || digits.length == 11) {
+      return '+55$digits';
+    }
+    return '+$digits';
+  }
+
   /// Verifica se os dados mínimos para gerar o Pix Copia e Cola estão presentes.
   static bool canGenerate({
     required String pixKey,
     required String receiverName,
     required String receiverCity,
+    PixKeyType pixKeyType = PixKeyType.auto,
   }) {
-    return pixKey.trim().isNotEmpty &&
+    return normalizePixKey(pixKey, type: pixKeyType).isNotEmpty &&
         sanitizeField(receiverName, maxMerchantNameLength).isNotEmpty &&
         sanitizeField(receiverCity, maxMerchantCityLength).isNotEmpty;
   }
@@ -39,11 +164,13 @@ class PixBrCodeGenerator {
     required String receiverCity,
     int? amountCents,
     String txId = '***',
+    PixKeyType pixKeyType = PixKeyType.auto,
   }) {
     if (!canGenerate(
       pixKey: pixKey,
       receiverName: receiverName,
       receiverCity: receiverCity,
+      pixKeyType: pixKeyType,
     )) {
       return null;
     }
@@ -53,6 +180,7 @@ class PixBrCodeGenerator {
       receiverCity: receiverCity,
       amountCents: amountCents,
       txId: txId,
+      pixKeyType: pixKeyType,
     );
   }
 
@@ -64,8 +192,9 @@ class PixBrCodeGenerator {
     required String receiverCity,
     int? amountCents,
     String txId = '***',
+    PixKeyType pixKeyType = PixKeyType.auto,
   }) {
-    final cleanKey = pixKey.trim();
+    final cleanKey = normalizePixKey(pixKey, type: pixKeyType);
     if (cleanKey.isEmpty) {
       throw ArgumentError.value(pixKey, 'pixKey', 'Chave Pix obrigatória');
     }
