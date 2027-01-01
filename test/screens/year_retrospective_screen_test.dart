@@ -248,7 +248,8 @@ void main() {
       expect(find.text('Ana'), findsWidgets);
       expect(find.text('NOTA MÉDIA'), findsOneWidget);
       expect(find.text('JOGOS NO GOL'), findsOneWidget);
-      expect(find.text('CLEAN SHEETS'), findsOneWidget);
+      expect(find.text('SEM SOFRER GOL'), findsOneWidget);
+      expect(find.text('CLEAN SHEETS'), findsNothing);
     },
   );
 
@@ -749,7 +750,7 @@ void main() {
     });
   });
 
-  testWidgets('omissao de dados vazios: jogador de linha sem gol nao mostra Clean sheets nem Gols',
+  testWidgets('omissao de dados vazios: jogador de linha sem gol nao mostra Sem sofrer gol nem Gols',
       (tester) async {
     final zeroGoalMatch = MatchModel(
       id: 'm_zero',
@@ -786,9 +787,224 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('JOGOS NO GOL'), findsNothing);
+    expect(find.text('SEM SOFRER GOL'), findsNothing);
     expect(find.text('CLEAN SHEETS'), findsNothing);
     expect(find.text('GOLS'), findsNothing);
     expect(find.text('ASSISTÊNCIAS'), findsNothing);
     expect(find.text('Suas Conquistas'), findsNothing);
+  });
+
+  group('Resumo final e exportacao 9:16', () {
+    testWidgets('ultimo slide do grupo e Resumo de 2026 com todos os campos',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: YearRetrospectiveScreen(
+            groupId: 'g1',
+            initialGroupName: 'Fut da Quarta',
+            initialYear: 2026,
+            initialMatches: matches,
+            initialPlayers: players,
+            initialSessions: sessions,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Avança até o último slide pelo botão "Próximo slide"
+      final nextBtn = find.widgetWithIcon(IconButton, Icons.chevron_right);
+      for (var i = 0; i < 10; i++) {
+        final button = tester.widget<IconButton>(nextBtn);
+        if (button.onPressed == null) break;
+        await tester.tap(nextBtn);
+        await tester.pumpAndSettle();
+      }
+
+      expect(find.text('Resumo de 2026'), findsOneWidget);
+      expect(find.text('Fut da Quarta'), findsOneWidget);
+      expect(find.text('PELADAS'), findsOneWidget);
+      expect(find.text('PARTIDAS'), findsOneWidget);
+      expect(find.text('GOLS'), findsOneWidget);
+      expect(find.text('MÉDIA/JOGO'), findsOneWidget);
+      expect(find.text('3,0/jogo'), findsOneWidget);
+      expect(find.text('ARTILHEIRO'), findsOneWidget);
+      expect(find.text('LÍDER DE ASSISTÊNCIAS'), findsOneWidget);
+      expect(find.text('LÍDER DE G+A'), findsOneWidget);
+      expect(find.text('MELHOR DUPLA'), findsOneWidget);
+      expect(find.text('MAIOR SEQUÊNCIA'), findsOneWidget);
+      expect(find.byType(PlayerImage), findsWidgets);
+    });
+
+    testWidgets(
+        'ultimo slide do jogador e Resumo de 2026 com foto, stats, ranking, dupla e goleiro',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: YearRetrospectiveScreen(
+            groupId: 'g1',
+            initialPlayerId: 'p1',
+            initialYear: 2026,
+            initialMatches: matches,
+            initialPlayers: players,
+            initialSessions: sessions,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final nextBtn = find.widgetWithIcon(IconButton, Icons.chevron_right);
+      for (var i = 0; i < 10; i++) {
+        final button = tester.widget<IconButton>(nextBtn);
+        if (button.onPressed == null) break;
+        await tester.tap(nextBtn);
+        await tester.pumpAndSettle();
+      }
+
+      expect(find.text('Resumo de 2026'), findsOneWidget);
+      expect(find.text('Ana'), findsWidgets);
+      expect(find.byType(PlayerImage), findsWidgets);
+      expect(find.text('JOGOS'), findsOneWidget);
+      expect(find.text('V / E / D'), findsOneWidget);
+      expect(find.text('1/0/0'), findsOneWidget);
+      expect(find.text('GOLS'), findsOneWidget);
+      expect(find.text('G+A'), findsOneWidget);
+      expect(find.text('NOTA MÉDIA'), findsOneWidget);
+      expect(find.text('MELHOR DUPLA'), findsOneWidget);
+      expect(find.text('JOGOS NO GOL'), findsOneWidget);
+      expect(find.text('SEM SOFRER GOL'), findsOneWidget);
+      expect(find.text('CLEAN SHEETS'), findsNothing);
+      expect(find.textContaining('Clean sheet'), findsNothing);
+    });
+
+    testWidgets(
+        'RetrospectiveExportCard com nomes muito compridos renderiza em exatamente 360x640 (1080x1920 em 3x) sem overflow',
+        (tester) async {
+      final longAna = PlayerModel(
+        id: 'p1',
+        name: 'Ana Carolina Fernandes de Albuquerque da Silva Santos',
+      );
+      final longBeto = PlayerModel(
+        id: 'p2',
+        name: 'Beto Henrique Vasconcelos Oliveira de Souza Junior',
+      );
+      final longCaio = PlayerModel(
+        id: 'p3',
+        name: 'Caio Eduardo Mendonca Ribeiro da Costa Pereira',
+      );
+      final longMatches = [
+        MatchModel(
+          id: 'm_long',
+          sessionId: 's26',
+          startTime: DateTime(2026, 6, 15, 20, 0),
+          teamAScore: 3,
+          teamBScore: 0,
+          lineups: [
+            MatchLineupModel(
+              matchId: 'm_long',
+              playerId: 'p1',
+              team: 'red',
+              isGoalkeeper: true,
+              player: longAna,
+            ),
+            MatchLineupModel(
+              matchId: 'm_long',
+              playerId: 'p2',
+              team: 'red',
+              player: longBeto,
+            ),
+            MatchLineupModel(
+              matchId: 'm_long',
+              playerId: 'p3',
+              team: 'white',
+              player: longCaio,
+            ),
+          ],
+          events: const [
+            MatchEventModel(
+              matchId: 'm_long',
+              playerId: 'p1',
+              assistPlayerId: 'p2',
+              eventType: 'goal',
+              team: 'red',
+            ),
+            MatchEventModel(
+              matchId: 'm_long',
+              playerId: 'p2',
+              assistPlayerId: 'p3',
+              eventType: 'goal',
+              team: 'red',
+            ),
+            MatchEventModel(
+              matchId: 'm_long',
+              playerId: 'p1',
+              eventType: 'goal',
+              team: 'red',
+            ),
+          ],
+        ),
+      ];
+
+      final capturedWidgets = <Widget>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: YearRetrospectiveScreen(
+            groupId: 'g1',
+            initialGroupName:
+                'Grupo Oficial dos Amigos do Futebol de Quarta a Noite',
+            initialYear: 2026,
+            initialMatches: longMatches,
+            initialPlayers: [longAna, longBeto, longCaio],
+            initialSessions: sessions,
+            onCaptureSlide: (widget, _) async {
+              capturedWidgets.add(widget);
+              return Uint8List.fromList([1, 2, 3]);
+            },
+            onShareImages: (images, {required filePrefix, required text}) async {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('retro_share_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('retro_share_all_option')));
+      await tester.pumpAndSettle();
+
+      expect(kRetrospectiveExportSize, const Size(360, 640));
+      expect(kRetrospectiveExportPixelRatio, 3.0);
+      expect(
+        Size(
+          kRetrospectiveExportSize.width * kRetrospectiveExportPixelRatio,
+          kRetrospectiveExportSize.height * kRetrospectiveExportPixelRatio,
+        ),
+        const Size(1080, 1920),
+      );
+      expect(capturedWidgets, isNotEmpty);
+
+      for (final card in capturedWidgets) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark(),
+            home: Scaffold(
+              body: Center(
+                child: OverflowBox(
+                  maxWidth: double.infinity,
+                  maxHeight: double.infinity,
+                  child: card,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final size = tester.getSize(find.byType(RetrospectiveExportCard));
+        expect(size, const Size(360, 640));
+        expect(tester.takeException(), isNull);
+      }
+    });
   });
 }

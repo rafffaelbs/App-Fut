@@ -20,6 +20,8 @@ import '../widgets/shared/player_image.dart';
 enum RetrospectiveScope { group, player }
 
 const String kRetrospectiveTutorialSeenKey = 'retrospective_tutorial_seen_v1';
+const Size kRetrospectiveExportSize = Size(360, 640);
+const double kRetrospectiveExportPixelRatio = 3.0;
 
 /// Normaliza texto para busca sem diferenciar acentos nem maiúsculas.
 String _normalizeForSearch(String input) {
@@ -48,6 +50,7 @@ typedef RetrospectiveCaptureCallback = Future<Uint8List> Function(
 
 class YearRetrospectiveScreen extends StatefulWidget {
   final String groupId;
+  final String? initialGroupName;
   final String? initialPlayerId;
   final String? initialPlayerName;
   final int? initialYear;
@@ -68,6 +71,7 @@ class YearRetrospectiveScreen extends StatefulWidget {
   const YearRetrospectiveScreen({
     super.key,
     required this.groupId,
+    this.initialGroupName,
     this.initialPlayerId,
     this.initialPlayerName,
     this.initialYear,
@@ -105,6 +109,7 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
   List<PlayerModel> _players = const [];
   List<SessionModel> _sessions = const [];
   List<int> _availableYears = const [];
+  String? _groupName;
 
   late int _selectedYear;
   late RetrospectiveScope _scope;
@@ -120,6 +125,9 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
         resolveDefaultRetrospectiveYear(const [], now: _now);
     _scope = RetrospectiveScope.group;
     _selectedPlayerId = widget.initialPlayerId;
+    _groupName = widget.initialGroupName?.trim().isNotEmpty == true
+        ? widget.initialGroupName!.trim()
+        : null;
     _initData();
   }
 
@@ -154,17 +162,31 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
       }
     }();
 
+    final groupNameFuture = () async {
+      if (_groupName != null && _groupName!.isNotEmpty) return _groupName;
+      try {
+        final groups = await services.groups.getMyGroups();
+        final match = groups.where((g) => g.id == widget.groupId).firstOrNull;
+        final name = match?.name.trim();
+        return (name != null && name.isNotEmpty) ? name : null;
+      } catch (_) {
+        return null;
+      }
+    }();
+
     final results = await Future.wait([
       matchesFuture,
       playersFuture,
       sessionsFuture,
       isAdminFuture,
+      groupNameFuture,
     ]);
 
     _matches = results[0] as List<MatchModel>;
     _players = results[1] as List<PlayerModel>;
     _sessions = results[2] as List<SessionModel>;
     final isAdmin = results[3] as bool;
+    _groupName = results[4] as String?;
 
     // Resolve permissões de visualização de jogador.
     _isReadOnlyMode = features.isReadOnly;
@@ -658,16 +680,12 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
         );
         final bytes = widget.onCaptureSlide != null
             ? await widget.onCaptureSlide!(exportWidget, context)
-            : await _screenshotController.captureFromLongWidget(
+            : await _screenshotController.captureFromWidget(
                 exportWidget,
                 context: context,
-                pixelRatio: 3.0,
+                pixelRatio: kRetrospectiveExportPixelRatio,
                 delay: const Duration(milliseconds: 40),
-                constraints: const BoxConstraints(
-                  minWidth: 360,
-                  maxWidth: 360,
-                  minHeight: 640,
-                ),
+                targetSize: kRetrospectiveExportSize,
               );
         images.add(bytes);
       }
@@ -899,6 +917,78 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
         );
       }
 
+      // Último slide: "Resumo de <ano>" pronto para compartilhar sozinho.
+      final avgFormatted = g.totalMatches > 0 && g.totalGoals > 0
+          ? '${g.avgGoalsPerMatch.toStringAsFixed(1).replaceAll('.', ',')}/jogo'
+          : null;
+      final topGA = g.topGA.isNotEmpty ? g.topGA.first : null;
+      slides.add(
+        _StorySlideData(
+          title: 'Resumo de ${g.year}',
+          subtitle: _groupName ?? '',
+          accentColor: tokens.accent,
+          icon: Icons.auto_awesome_rounded,
+          summary: _SummarySlideData(
+            stats: [
+              if (g.totalSessions > 0)
+                _SummaryStat('Peladas', '${g.totalSessions}'),
+              if (g.totalMatches > 0)
+                _SummaryStat('Partidas', '${g.totalMatches}'),
+              if (g.totalGoals > 0)
+                _SummaryStat('Gols', '${g.totalGoals}'),
+              if (avgFormatted != null)
+                _SummaryStat('Média/jogo', avgFormatted),
+            ],
+            highlights: [
+              if (g.topScorer != null)
+                _SummaryHighlight(
+                  label: 'Artilheiro',
+                  name: g.topScorer!.playerName,
+                  value:
+                      '${g.topScorer!.value} ${g.topScorer!.value == 1 ? 'gol' : 'gols'}',
+                  avatarUrls: [g.topScorer!.avatarUrl],
+                  icon: Icons.sports_soccer,
+                ),
+              if (g.topAssist != null)
+                _SummaryHighlight(
+                  label: 'Líder de assistências',
+                  name: g.topAssist!.playerName,
+                  value: '${g.topAssist!.value} assist.',
+                  avatarUrls: [g.topAssist!.avatarUrl],
+                  icon: Icons.assistant_direction,
+                ),
+              if (topGA != null)
+                _SummaryHighlight(
+                  label: 'Líder de G+A',
+                  name: topGA.playerName,
+                  value: '${topGA.value} G+A',
+                  avatarUrls: [topGA.avatarUrl],
+                  icon: Icons.bolt_rounded,
+                ),
+              if (g.bestDuo != null)
+                _SummaryHighlight(
+                  label: 'Melhor dupla',
+                  name: '${g.bestDuo!.playerAName} & ${g.bestDuo!.playerBName}',
+                  value: '${g.bestDuo!.wins}V / ${g.bestDuo!.games}J',
+                  avatarUrls: [
+                    g.bestDuo!.playerAAvatarUrl,
+                    g.bestDuo!.playerBAvatarUrl,
+                  ],
+                  icon: Icons.handshake_outlined,
+                ),
+              if (g.longestWinStreak != null)
+                _SummaryHighlight(
+                  label: 'Maior sequência',
+                  name: g.longestWinStreak!.playerName,
+                  value: '${g.longestWinStreak!.streak}V seguidas',
+                  avatarUrls: [g.longestWinStreak!.avatarUrl],
+                  icon: Icons.local_fire_department_outlined,
+                ),
+            ],
+          ),
+        ),
+      );
+
       return slides;
     }
 
@@ -932,7 +1022,7 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
       if (p.averageRating != null)
         _MetricChip('Nota média', p.averageRating!.toStringAsFixed(1)),
       if (p.gkGames > 0) _MetricChip('Jogos no gol', '${p.gkGames}'),
-      if (p.gkGames > 0) _MetricChip('Clean sheets', '${p.gkCleanSheets}'),
+      if (p.gkGames > 0) _MetricChip('Sem sofrer gol', '${p.gkCleanSheets}'),
     ];
 
     final slides = <_StorySlideData>[
@@ -1009,6 +1099,50 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
         ),
       );
     }
+
+    // Último slide: "Resumo de <ano>" do jogador, pronto para compartilhar sozinho.
+    slides.add(
+      _StorySlideData(
+        title: 'Resumo de ${p.year}',
+        subtitle: p.playerName,
+        heroAvatarUrl: p.avatarUrl,
+        rankBadges: rankBadges,
+        accentColor: tokens.accent,
+        icon: Icons.person,
+        summary: _SummarySlideData(
+          isPlayer: true,
+          stats: [
+            if (p.matches > 0) _SummaryStat('Jogos', '${p.matches}'),
+            if (p.matches > 0)
+              _SummaryStat('V / E / D', '${p.wins}/${p.draws}/${p.losses}'),
+            if (p.goals > 0) _SummaryStat('Gols', '${p.goals}'),
+            if (p.assists > 0) _SummaryStat('Assistências', '${p.assists}'),
+            if (p.ga > 0) _SummaryStat('G+A', '${p.ga}'),
+            if (p.averageRating != null)
+              _SummaryStat(
+                'Nota média',
+                p.averageRating!.toStringAsFixed(1).replaceAll('.', ','),
+              ),
+          ],
+          goalkeeperStats: [
+            if (p.gkGames > 0) _SummaryStat('Jogos no gol', '${p.gkGames}'),
+            if (p.gkGames > 0)
+              _SummaryStat('Sem sofrer gol', '${p.gkCleanSheets}'),
+          ],
+          highlights: [
+            if (p.bestDuo != null)
+              _SummaryHighlight(
+                label: 'Melhor dupla',
+                name: p.bestDuo!.playerBName,
+                value:
+                    '${p.bestDuo!.wins}V / ${p.bestDuo!.games}J juntos',
+                avatarUrls: [p.bestDuo!.playerBAvatarUrl],
+                icon: Icons.handshake_outlined,
+              ),
+          ],
+        ),
+      ),
+    );
 
     return slides;
   }
@@ -1613,28 +1747,65 @@ class RetrospectiveExportCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MediaQuery(
-      data: const MediaQueryData(size: Size(360, 640)),
+      data: MediaQueryData(size: kRetrospectiveExportSize),
       child: Theme(
         data: theme,
         child: Material(
           color: tokens.bg,
-          child: Container(
-            width: 360,
-            constraints: const BoxConstraints(minHeight: 640),
-            padding: const EdgeInsets.all(20),
-            color: tokens.bg,
-            child: _StoryCard(
-              data: data,
-              pageNumber: pageNumber,
-              totalPages: totalPages,
-              year: year,
-              forExport: true,
+          child: SizedBox(
+            width: kRetrospectiveExportSize.width,
+            height: kRetrospectiveExportSize.height,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: _StoryCard(
+                data: data,
+                pageNumber: pageNumber,
+                totalPages: totalPages,
+                year: year,
+                forExport: true,
+              ),
             ),
           ),
         ),
       ),
     );
   }
+}
+
+class _SummaryStat {
+  final String label;
+  final String value;
+  const _SummaryStat(this.label, this.value);
+}
+
+class _SummaryHighlight {
+  final String label;
+  final String name;
+  final String value;
+  final List<String?> avatarUrls;
+  final IconData icon;
+
+  const _SummaryHighlight({
+    required this.label,
+    required this.name,
+    required this.value,
+    this.avatarUrls = const [],
+    required this.icon,
+  });
+}
+
+class _SummarySlideData {
+  final bool isPlayer;
+  final List<_SummaryStat> stats;
+  final List<_SummaryStat> goalkeeperStats;
+  final List<_SummaryHighlight> highlights;
+
+  const _SummarySlideData({
+    this.isPlayer = false,
+    this.stats = const [],
+    this.goalkeeperStats = const [],
+    this.highlights = const [],
+  });
 }
 
 class _RankBadge {
@@ -1677,6 +1848,7 @@ class _StorySlideData {
   final List<_MetricChip> metrics;
   final List<_RankingSection> rankingSections;
   final List<String> bulletItems;
+  final _SummarySlideData? summary;
   final Color accentColor;
   final IconData icon;
 
@@ -1690,6 +1862,7 @@ class _StorySlideData {
     this.metrics = const [],
     this.rankingSections = const [],
     this.bulletItems = const [],
+    this.summary,
     required this.accentColor,
     required this.icon,
   });
@@ -1738,10 +1911,349 @@ class _StoryCard extends StatelessWidget {
     );
   }
 
+  Widget _buildStatTile(
+    AppThemeTokens tokens,
+    _SummaryStat stat, {
+    Color? accent,
+    bool compact = false,
+  }) {
+    final valueColor = accent ?? tokens.textPrimary;
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 10 : 12,
+        vertical: compact ? 8 : 10,
+      ),
+      decoration: BoxDecoration(
+        color: tokens.bg.withValues(alpha: 0.58),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: (accent ?? tokens.border).withValues(alpha: accent != null ? 0.35 : 0.45),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            stat.label.toUpperCase(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: tokens.textMuted,
+              fontSize: 9.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.7,
+            ),
+          ),
+          const SizedBox(height: 3),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              stat.value,
+              maxLines: 1,
+              style: tokens.displayStyle(
+                fontSize: compact ? 20 : 22,
+                color: valueColor,
+              ).copyWith(
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatGrid(
+    AppThemeTokens tokens,
+    List<_SummaryStat> stats, {
+    Color? accent,
+    bool compact = false,
+  }) {
+    final rows = <Widget>[];
+    for (var i = 0; i < stats.length; i += 2) {
+      if (i > 0) rows.add(const SizedBox(height: 8));
+      final first = stats[i];
+      final second = (i + 1 < stats.length) ? stats[i + 1] : null;
+      rows.add(
+        Row(
+          children: [
+            Expanded(
+              child: _buildStatTile(tokens, first, accent: accent, compact: compact),
+            ),
+            if (second != null) ...[
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildStatTile(tokens, second, accent: accent, compact: compact),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: rows,
+    );
+  }
+
+  Widget _buildSummaryHighlightRow(
+    AppThemeTokens tokens,
+    _SummaryHighlight item,
+    bool compact,
+  ) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 7),
+      padding: EdgeInsets.symmetric(
+        horizontal: 10,
+        vertical: compact ? 7 : 8,
+      ),
+      decoration: BoxDecoration(
+        color: tokens.bg.withValues(alpha: 0.56),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: tokens.border.withValues(alpha: 0.5),
+        ),
+      ),
+      child: Row(
+        children: [
+          if (item.avatarUrls.isNotEmpty)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < item.avatarUrls.length; i++)
+                  Padding(
+                    padding: EdgeInsets.only(left: i == 0 ? 0 : 3),
+                    child: _buildAvatar(
+                      item.avatarUrls[i],
+                      item.avatarUrls.length > 1 ? 26 : 30,
+                      data.accentColor.withValues(alpha: 0.55),
+                    ),
+                  ),
+              ],
+            )
+          else
+            Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: data.accentColor.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(item.icon, size: 16, color: data.accentColor),
+            ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  item.label.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: tokens.textMuted,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.7,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  item.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: tokens.textPrimary,
+                    fontSize: compact ? 12.5 : 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 96),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                item.value,
+                maxLines: 1,
+                style: TextStyle(
+                  color: data.accentColor,
+                  fontSize: compact ? 11.5 : 12.5,
+                  fontWeight: FontWeight.w800,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSummaryContent(AppThemeTokens tokens, _SummarySlideData summary) {
+    final hasSubtitle = data.subtitle.trim().isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Header do pôster de resumo
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            if (summary.isPlayer)
+              _buildAvatar(data.heroAvatarUrl, forExport ? 46 : 52, data.accentColor)
+            else
+              Container(
+                width: forExport ? 40 : 44,
+                height: forExport ? 40 : 44,
+                decoration: BoxDecoration(
+                  color: data.accentColor.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(
+                    color: data.accentColor.withValues(alpha: 0.42),
+                  ),
+                ),
+                child: Icon(data.icon, size: 22, color: data.accentColor),
+              ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      data.title,
+                      maxLines: 1,
+                      style: tokens.displayStyle(
+                        fontSize: forExport ? 24 : 27,
+                        color: tokens.textPrimary,
+                      ),
+                    ),
+                  ),
+                  if (hasSubtitle) ...[
+                    const SizedBox(height: 1),
+                    Text(
+                      data.subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: tokens.bodyFontFamily,
+                        color: summary.isPlayer ? tokens.textPrimary : tokens.textMuted,
+                        fontSize: summary.isPlayer ? 15 : 13.5,
+                        fontWeight: summary.isPlayer ? FontWeight.w700 : FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '$pageNumber / $totalPages',
+              style: TextStyle(
+                color: tokens.textMuted,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
+        if (data.rankBadges.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: data.rankBadges
+                .map(
+                  (b) => Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: data.accentColor.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: data.accentColor.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    child: RichText(
+                      text: TextSpan(
+                        children: [
+                          TextSpan(
+                            text: '${b.rank} ',
+                            style: TextStyle(
+                              fontFamily: tokens.bodyFontFamily,
+                              color: data.accentColor,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 12,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                          TextSpan(
+                            text: b.label,
+                            style: TextStyle(
+                              fontFamily: tokens.bodyFontFamily,
+                              color: tokens.textPrimary,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                )
+                .toList(),
+          ),
+        ],
+        if (summary.stats.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          _buildStatGrid(
+            tokens,
+            summary.stats,
+            accent: summary.isPlayer ? null : data.accentColor,
+            compact: forExport,
+          ),
+        ],
+        if (summary.goalkeeperStats.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          _buildStatGrid(
+            tokens,
+            summary.goalkeeperStats,
+            accent: tokens.success,
+            compact: true,
+          ),
+        ],
+        if (summary.highlights.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          for (final h in summary.highlights)
+            _buildSummaryHighlightRow(tokens, h, forExport),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = context.appTokens;
-    final content = Column(
+    final content = data.summary != null
+        ? _buildSummaryContent(tokens, data.summary!)
+        : Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: forExport ? MainAxisSize.min : MainAxisSize.max,
       children: [
@@ -1777,11 +2289,17 @@ class _StoryCard extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 18),
-        Text(
-          data.title,
-          style: tokens.displayStyle(
-            fontSize: forExport ? 28 : 30,
-            color: tokens.textPrimary,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            data.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: tokens.displayStyle(
+              fontSize: forExport ? 26 : 30,
+              color: tokens.textPrimary,
+            ),
           ),
         ),
         const SizedBox(height: 6),
@@ -2059,14 +2577,26 @@ class _StoryCard extends StatelessWidget {
           width: 1.5,
         ),
       ),
-      padding: const EdgeInsets.all(22),
+      padding: EdgeInsets.all(forExport ? 18 : 22),
       child: forExport
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
               children: [
-                content,
-                const SizedBox(height: 20),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      return FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.topCenter,
+                        child: SizedBox(
+                          width: constraints.maxWidth,
+                          child: content,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 10),
                 _buildFooter(tokens),
               ],
             )
