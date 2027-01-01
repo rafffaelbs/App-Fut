@@ -2,10 +2,12 @@ import 'package:collection/collection.dart';
 import 'dart:convert';
 import 'package:app_do_fut/screens/player_detail.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:screenshot/screenshot.dart';
 import '../utils/share_helper.dart';
+import '../utils/session_summary_formatter.dart';
 import '../utils/player_identity.dart';
 import '../utils/rating_calculator.dart';
 import '../theme/app_theme_tokens.dart';
@@ -16,6 +18,7 @@ import '../widgets/shared/app_sort_dropdown.dart';
 import '../widgets/shared/app_state_views.dart';
 import '../widgets/shared/player_image.dart';
 import '../widgets/shared/ranking_player_bits.dart';
+import '../widgets/shared/session_share_widgets.dart';
 import '../widgets/shared/stars_badge.dart';
 import 'package:app_do_fut/app/app_services.dart';
 import '../models/match_model.dart';
@@ -26,11 +29,13 @@ import '../utils/tactical_formation.dart';
 class RankingScreen extends StatefulWidget {
   final String groupId;
   final String tournamentId;
+  final String? sessionTitle;
 
   const RankingScreen({
     super.key,
     required this.groupId,
     required this.tournamentId,
+    this.sessionTitle,
   });
 
   @override
@@ -40,6 +45,9 @@ class RankingScreen extends StatefulWidget {
 class _RankingScreenState extends State<RankingScreen> {
   List<Map<String, dynamic>> leaderboard = [];
   List<Map<String, dynamic>> gkLeaderboard = [];
+  List<Map<String, dynamic>> _matchHistory = [];
+  String _sessionTitle = '';
+  DateTime? _sessionDate;
   int _selectedTab = 0; // 0: Linha, 1: Goleiros, 2: Melhor Time
   TeamStats? _bestTeam;
   Map<String, String> _playerNames = {};
@@ -80,7 +88,34 @@ class _RankingScreenState extends State<RankingScreen> {
   @override
   void initState() {
     super.initState();
+    _sessionTitle = widget.sessionTitle ?? '';
+    _loadSessionMetadata();
     _calculateRankings();
+  }
+
+  Future<void> _loadSessionMetadata() async {
+    try {
+      final cached = await AppServices.instance.sessions
+          .getCachedSession(widget.tournamentId);
+      if (cached != null && mounted) {
+        setState(() {
+          if (_sessionTitle.isEmpty && cached.title.isNotEmpty) {
+            _sessionTitle = cached.title;
+          }
+          _sessionDate ??= cached.sessionDate;
+        });
+      }
+      final remote = await AppServices.instance.sessions
+          .getSessionById(widget.tournamentId);
+      if (remote != null && mounted) {
+        setState(() {
+          if (remote.title.isNotEmpty) {
+            _sessionTitle = remote.title;
+          }
+          _sessionDate = remote.sessionDate;
+        });
+      }
+    } catch (_) {}
   }
 
   // ─────────────────────────────────────────────────────────────
@@ -372,6 +407,7 @@ class _RankingScreenState extends State<RankingScreen> {
         setState(() {
           leaderboard = [];
           gkLeaderboard = [];
+          _matchHistory = [];
           isLoading = false;
           _errorMessage = null;
           _showingCachedData = showingCachedData;
@@ -379,6 +415,10 @@ class _RankingScreenState extends State<RankingScreen> {
       }
       return;
     }
+    final normalizedHistory = history
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
     final Map<String, Map<String, dynamic>> stats = {};
     final Map<String, Map<String, dynamic>> gkStats = {};
 
@@ -699,6 +739,8 @@ class _RankingScreenState extends State<RankingScreen> {
       setState(() {
         leaderboard = sortedList;
         gkLeaderboard = sortedGkList;
+        _matchHistory = normalizedHistory;
+        _sessionDate ??= inferSessionDateFromMatches(normalizedHistory);
         isLoading = false;
         _errorMessage = null;
         _showingCachedData = showingCachedData;
@@ -842,28 +884,155 @@ class _RankingScreenState extends State<RankingScreen> {
   // SCREENSHOT / SHARE
   // ─────────────────────────────────────────────────────────────
 
+  String _buildWhatsAppText() {
+    return buildSessionWhatsAppSummary(
+      sessionName: _sessionTitle.isNotEmpty ? _sessionTitle : 'Pelada',
+      sessionDate: _sessionDate,
+      matches: _matchHistory,
+      leaderboard: leaderboard,
+      gkLeaderboard: gkLeaderboard,
+    );
+  }
+
   Future<void> _shareRanking() async {
     if (kIsWeb) return;
+    final tokens = context.appTokens;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: tokens.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius:
+            BorderRadius.vertical(top: Radius.circular(tokens.cardRadius)),
+      ),
+      builder: (_) => SessionShareOptionsSheet(
+        onSelected: (option) {
+          switch (option) {
+            case SessionShareOption.whatsappText:
+              _shareWhatsAppSummary();
+            case SessionShareOption.copyText:
+              _copyWhatsAppSummary();
+            case SessionShareOption.fullImage:
+              _shareFullRankingImage();
+            case SessionShareOption.storiesCard:
+              _shareStoriesCard();
+          }
+        },
+      ),
+    );
+  }
+
+  Future<void> _shareWhatsAppSummary() async {
+    try {
+      await shareSessionText(_buildWhatsAppText());
+    } catch (e) {
+      _showShareError(e);
+    }
+  }
+
+  Future<void> _copyWhatsAppSummary() async {
+    await Clipboard.setData(ClipboardData(text: _buildWhatsAppText()));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Resumo copiado para a área de transferência!'),
+      ),
+    );
+  }
+
+  Future<void> _shareFullRankingImage() async {
+    if (kIsWeb) return;
+    final tokens = context.appTokens;
+    final theme = Theme.of(context);
     setState(() => _isSharingScreenshot = true);
-    await Future.delayed(const Duration(milliseconds: 80));
 
     try {
-      final image = await _screenshotController.capture(pixelRatio: 2.5);
-      if (image == null) return;
-
-      await shareRankingImage(image);
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Erro ao compartilhar: $e'),
-            backgroundColor: Colors.redAccent,
+      final widgetToCapture = Theme(
+        data: theme,
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: Material(
+            color: tokens.bg,
+            child: SessionFullRankingShareImage(
+              sessionName: _sessionTitle.isNotEmpty ? _sessionTitle : 'Pelada',
+              sessionDate: _sessionDate,
+              matchCount: _matchHistory.length,
+              leaderboard: leaderboard,
+              gkLeaderboard: gkLeaderboard,
+              tokens: tokens,
+            ),
           ),
-        );
-      }
+        ),
+      );
+
+      final image = await _screenshotController.captureFromLongWidget(
+        widgetToCapture,
+        pixelRatio: 2.5,
+        context: context,
+        constraints: const BoxConstraints(maxWidth: 480),
+      );
+      await shareRankingImage(
+        image,
+        fileName: 'ranking_completo_pelada.png',
+        text: 'Ranking Completo da Pelada 🏆⚽',
+      );
+    } catch (e) {
+      _showShareError(e);
     } finally {
       if (mounted) setState(() => _isSharingScreenshot = false);
     }
+  }
+
+  Future<void> _shareStoriesCard() async {
+    if (kIsWeb) return;
+    final tokens = context.appTokens;
+    final theme = Theme.of(context);
+    setState(() => _isSharingScreenshot = true);
+
+    try {
+      final widgetToCapture = Theme(
+        data: theme,
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: Material(
+            color: tokens.bg,
+            child: SessionStoriesShareCard(
+              sessionName: _sessionTitle.isNotEmpty ? _sessionTitle : 'Pelada',
+              sessionDate: _sessionDate,
+              matchCount: _matchHistory.length,
+              leaderboard: leaderboard,
+              tokens: tokens,
+            ),
+          ),
+        ),
+      );
+
+      final image = await _screenshotController.captureFromWidget(
+        widgetToCapture,
+        pixelRatio: 3.0,
+        context: context,
+        targetSize: const Size(360, 640),
+      );
+      await shareRankingImage(
+        image,
+        fileName: 'stories_pelada.png',
+        text: 'Resumo da Pelada 🏆⚽',
+      );
+    } catch (e) {
+      _showShareError(e);
+    } finally {
+      if (mounted) setState(() => _isSharingScreenshot = false);
+    }
+  }
+
+  void _showShareError(Object e) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Erro ao compartilhar: $e'),
+        backgroundColor: Colors.redAccent,
+      ),
+    );
   }
 
   // ─────────────────────────────────────────────────────────────

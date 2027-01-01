@@ -7,8 +7,22 @@ import 'share_helper_stub.dart'
 ///
 /// No celular/desktop (IO), grava em arquivo temporário e abre o diálogo nativo do sistema via `share_plus`.
 /// Na web, lança [UnsupportedError] caso invocado indevidamente (o botão deve ser ocultado na interface).
-Future<void> shareRankingImage(Uint8List imageBytes) =>
-    impl.shareRankingImage(imageBytes);
+Future<void> shareRankingImage(
+  Uint8List imageBytes, {
+  String fileName = 'ranking_pelada.png',
+  String text = 'Ranking da Pelada 🏆⚽',
+}) =>
+    impl.shareRankingImage(
+      imageBytes,
+      fileName: fileName,
+      text: text,
+    );
+
+/// Compartilha um resumo em texto (ex.: resumo da pelada para o WhatsApp).
+///
+/// No celular/desktop (IO), abre o diálogo nativo do sistema via `share_plus`.
+/// Na web, lança [UnsupportedError] caso invocado indevidamente.
+Future<void> shareSessionText(String text) => impl.shareSessionText(text);
 
 /// Exporta o histórico completo de partidas em formato JSON indentado.
 ///
