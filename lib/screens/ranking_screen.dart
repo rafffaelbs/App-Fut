@@ -14,6 +14,7 @@ import '../widgets/shared/app_page_header.dart';
 import '../widgets/shared/app_segmented_tabs.dart';
 import '../widgets/shared/app_sort_dropdown.dart';
 import '../widgets/shared/app_state_views.dart';
+import '../widgets/shared/player_image.dart';
 import '../widgets/shared/ranking_player_bits.dart';
 import '../widgets/shared/stars_badge.dart';
 import 'package:app_do_fut/app/app_services.dart';
@@ -2718,23 +2719,13 @@ class _RankingScreenState extends State<RankingScreen> {
         : '?';
 
     if (icon != null && icon.isNotEmpty) {
-      if (icon.startsWith('http://') || icon.startsWith('https://')) {
-        return Image.network(
-          icon,
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => _buildFallbackInitial(initial),
-        );
-      } else {
-        return Image.asset(
-          icon,
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => _buildFallbackInitial(initial),
-        );
-      }
+      return PlayerImage(
+        icon: icon,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        fallback: _buildFallbackInitial(initial),
+      );
     }
     return _buildFallbackInitial(initial);
   }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/match_model.dart';
 import '../../models/player_model.dart';
 import '../../theme/app_theme_tokens.dart';
+import '../shared/player_image.dart';
 import '../../utils/team_stats_calculator.dart';
 import '../shared/app_card.dart';
 import '../shared/app_period_filter.dart';
@@ -510,19 +511,11 @@ class _TeamStatsViewState extends State<TeamStatsView> {
       imageContent = fallback();
     } else {
       final path = iconPath.trim();
-      if (path.startsWith('http://') || path.startsWith('https://')) {
-        imageContent = Image.network(
-          path,
-          fit: BoxFit.contain,
-          errorBuilder: (_, _, _) => fallback(),
-        );
-      } else {
-        imageContent = Image.asset(
-          path,
-          fit: BoxFit.contain,
-          errorBuilder: (_, _, _) => fallback(),
-        );
-      }
+      imageContent = PlayerImage(
+        icon: path,
+        fit: BoxFit.contain,
+        fallback: fallback(),
+      );
     }
 
     return Container(

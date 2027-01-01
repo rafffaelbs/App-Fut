@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../screens/player_comparison_screen.dart';
 import '../../theme/app_theme_tokens.dart';
+import '../shared/player_image.dart';
 
 /// Modal para selecionar outro jogador do grupo e iniciar a comparação (X1).
 void showPlayerCompareModal({
@@ -114,8 +115,8 @@ void showPlayerCompareModal({
                               ? ClipOval(
                                   child: Padding(
                                     padding: const EdgeInsets.all(2),
-                                    child: Image.asset(
-                                      rivalIcon,
+                                    child: PlayerImage(
+                                      icon: rivalIcon,
                                       fit: BoxFit.contain,
                                     ),
                                   ),

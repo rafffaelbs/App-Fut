@@ -11,6 +11,7 @@ import '../widgets/shared/app_scroll_edge_fade.dart';
 import '../widgets/shared/app_segmented_tabs.dart';
 import '../widgets/shared/app_state_views.dart';
 import '../widgets/shared/icon_picker_modal.dart';
+import '../widgets/shared/player_image.dart';
 import '../utils/overall_calculator.dart';
 import '../widgets/player/fifa_card.dart';
 import '../theme/app_theme_tokens.dart';
@@ -650,10 +651,10 @@ class _PlayersScreenState extends State<PlayersScreen> {
                                   ? ClipOval(
                                       child: Padding(
                                         padding: const EdgeInsets.all(8),
-                                        child: Image.asset(
-                                          selectedIcon!,
+                                        child: PlayerImage(
+                                          icon: selectedIcon,
                                           fit: BoxFit.contain,
-                                          errorBuilder: (_, _, _) => Icon(
+                                          fallback: Icon(
                                             Icons.person_outline,
                                             color: tokens.textMuted,
                                             size: 32,
