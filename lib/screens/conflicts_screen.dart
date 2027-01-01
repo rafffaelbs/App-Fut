@@ -102,9 +102,9 @@ class _ConflictsScreenState extends State<ConflictsScreen> {
     final repo = AppServices.instance.conflicts;
     if (repo == null) return;
 
-    final confirmed = await AdminActionGate.confirm(
+    final confirmed = await confirmAdminAction(
       context,
-      actionDescription: '$label no conflito de partida',
+      motivo: '$label no conflito de partida',
     );
     if (!confirmed || !mounted) return;
 
@@ -380,7 +380,7 @@ class _ConflictsScreenState extends State<ConflictsScreen> {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: tokens.background,
+        color: tokens.bg,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: tokens.border),
       ),
@@ -438,8 +438,10 @@ class _ConflictsScreenState extends State<ConflictsScreen> {
                         context,
                         MaterialPageRoute(
                           builder: (_) => PlayerDetailScreen(
-                            player: p,
                             groupId: widget.groupId,
+                            playerId: p.id,
+                            initialPlayerName: p.name,
+                            playerIcon: p.icon,
                           ),
                         ),
                       ),
@@ -474,8 +476,7 @@ class _ConflictsScreenState extends State<ConflictsScreen> {
                         MaterialPageRoute(
                           builder: (_) => RankingScreen(
                             groupId: widget.groupId,
-                            sessionId: s.id,
-                            sessionTitle: s.title,
+                            tournamentId: s.id,
                           ),
                         ),
                       ),

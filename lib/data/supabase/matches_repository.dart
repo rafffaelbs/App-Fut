@@ -710,14 +710,16 @@ class SupabaseMatchesRepository implements MatchesRepository {
 
   Future<void> _deleteMatchImpl(String matchId) async {
     Map<String, dynamic>? existing;
-    try {
-      final row = await _client
-          .from("matches")
-          .select("group_id, session_id, score_red, score_white, played_at")
-          .eq("id", matchId)
-          .maybeSingle();
-      if (row != null) existing = Map<String, dynamic>.from(row);
-    } catch (_) {}
+    if (_logs != null) {
+      try {
+        final row = await _client
+            .from("matches")
+            .select("group_id, session_id, score_red, score_white, played_at")
+            .eq("id", matchId)
+            .maybeSingle();
+        if (row != null) existing = Map<String, dynamic>.from(row);
+      } catch (_) {}
+    }
 
     await _client.from("match_events").delete().eq("match_id", matchId);
     await _client.from("match_lineups").delete().eq("match_id", matchId);

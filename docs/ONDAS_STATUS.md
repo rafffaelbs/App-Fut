@@ -39,8 +39,18 @@ Versão: `1.2.0+15` (inalterada).
 - Novidades (`lib/constants/news_data.dart`) e `CHANGELOG.md` atualizados sem alterar a versão (`1.2.0+15`).
 - 5 testes de boas-vindas, animações e acessibilidade (`meetsGuideline`) em `test/accessibility/bloco4_a11y_test.dart`.
 
-## Em andamento
-- Onda 6 — Revisão final (`security-audit`), validação completa e APKs split
+### Onda 6 — Revisão final, segurança, validação e APKs
+- **Revisão de segurança (`git diff main...HEAD`):**
+  - 0 tokens gravados em `group_action_logs` (`share_link_rotate` / `share_link_revoke`).
+  - 0 e-mails ou `user_id` gravados em `sessions.live_extras.editor` (apenas `device_id`, `name` e `at`).
+  - 0 permissões novas no Android, 0 pacotes novos no `pubspec.yaml`, 0 chaves antigas de `SharedPreferences` alteradas, 0 SQL executado.
+- **Isolamento do Supabase:** limpo (saída vazia).
+- **`flutter analyze`:** 0 erros.
+- **`flutter test`:** 811/811 passando (0 falhas).
+- **APKs split (`--split-per-abi`):** gerados para `personal` e `public` em `build/app/outputs/flutter-apk/` e copiados para `apks/bloco-4/`.
+
+## Próximo passo
+- Revisão do código pelo Enzo, execução dos scripts SQL (`004_conflitos.sql`, `005_opcional_brechas.sql`, `006_fotos.sql`) no Supabase e teste único nos celulares.
 
 ## Próximas ondas
 - Onda 3 — T-B5b: Apagar partida pela metade ao descartar

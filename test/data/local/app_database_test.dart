@@ -34,15 +34,15 @@ void main() {
         );
   }
 
-  test('abre com PRAGMA user_version == 2 e PRAGMA foreign_keys == 1', () async {
+  test('abre com PRAGMA user_version == 3 e PRAGMA foreign_keys == 1', () async {
     final userVersionRow = await db.customSelect('PRAGMA user_version').getSingle();
     final foreignKeysRow = await db.customSelect('PRAGMA foreign_keys').getSingle();
 
-    expect(userVersionRow.read<int>('user_version'), 2);
+    expect(userVersionRow.read<int>('user_version'), 3);
     expect(foreignKeysRow.read<int>('foreign_keys'), 1);
   });
 
-  test('cria exatamente as 10 tabelas esperadas (sem rating_history nem group_action_logs)', () async {
+  test('cria exatamente as 11 tabelas esperadas (sem rating_history nem group_action_logs)', () async {
     final rows = await db.customSelect(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
     ).get();
@@ -61,6 +61,7 @@ void main() {
         'match_lineups',
         'match_events',
         'custom_badges',
+        'player_photos',
       }),
     );
     expect(tableNames.contains('rating_history'), isFalse);
