@@ -7,7 +7,11 @@ import 'package:app_do_fut/screens/login_screen.dart';
 import 'package:app_do_fut/screens/complete_profile_screen.dart';
 import 'package:app_do_fut/screens/join_group_screen.dart';
 import 'package:app_do_fut/screens/welcome_theme_screen.dart';
+import 'package:app_do_fut/services/last_group_store.dart';
 import 'package:app_do_fut/services/welcome_store.dart';
+import 'package:app_do_fut/widgets/shared/app_confirm_dialog.dart';
+import 'package:app_do_fut/widgets/shared/group_form_sheet.dart';
+import 'package:app_do_fut/widgets/shared/outbox_status_action.dart';
 import 'package:flutter/material.dart';
 import 'package:app_do_fut/app/app_services.dart';
 import 'package:app_do_fut/bootstrap_personal.dart';
@@ -214,8 +218,13 @@ class _ProfileCheckState extends State<_ProfileCheck> {
 
 class HomePage extends StatefulWidget {
   final String? suggestedName;
+  final bool autoOpenGroup;
 
-  const HomePage({super.key, this.suggestedName});
+  const HomePage({
+    super.key,
+    this.suggestedName,
+    this.autoOpenGroup = true,
+  });
 
   @override
   State createState() => _HomePageState();
@@ -225,12 +234,51 @@ class _HomePageState extends State<HomePage> {
   List<GroupModel> groups = [];
   bool isLoading = true;
   bool _hasConnectionError = false;
+  bool _autoOpened = false;
   Map<String, bool> _groupAdminStatus = {};
 
   @override
   void initState() {
     super.initState();
-    _loadGroups().then((_) => _maybeShowWelcome());
+    _loadGroups().then((_) {
+      if (!_autoOpened) {
+        _maybeShowWelcome();
+      }
+    });
+  }
+
+  void _openGroup(GroupModel group, {bool replace = false}) {
+    final suggestedName = widget.suggestedName;
+    final fromCache = AppServices.instance.groups.lastLoadFromCache;
+    unawaited(
+      LastGroupStore.save(
+        AppServices.instance.auth.currentUserId,
+        group.id,
+      ),
+    );
+    final route = MaterialPageRoute(
+      builder: (_) => GroupDashboardScreen(
+        groupId: group.id,
+        groupName: group.name,
+        fromCache: fromCache,
+        suggestedName: suggestedName,
+        onSwitchGroup: (navContext) {
+          Navigator.of(navContext).pushReplacement(
+            MaterialPageRoute(
+              builder: (_) => HomePage(
+                suggestedName: suggestedName,
+                autoOpenGroup: false,
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    if (replace) {
+      Navigator.of(context).pushReplacement(route);
+    } else {
+      Navigator.of(context).push(route);
+    }
   }
 
   Future<void> _maybeShowWelcome() async {
@@ -285,15 +333,46 @@ class _HomePageState extends State<HomePage> {
       } catch (_) {
         adminMap = {};
       }
+      if (!mounted) return;
       setState(() {
         groups = fetchedGroups;
         _groupAdminStatus = adminMap;
       });
+
+      if (widget.autoOpenGroup && !_autoOpened && fetchedGroups.isNotEmpty) {
+        GroupModel? target;
+        if (fetchedGroups.length == 1) {
+          target = fetchedGroups.first;
+        } else {
+          final lastId = await LastGroupStore.read(
+            AppServices.instance.auth.currentUserId,
+          );
+          if (lastId != null) {
+            for (final g in fetchedGroups) {
+              if (g.id == lastId) {
+                target = g;
+                break;
+              }
+            }
+          }
+        }
+        if (target != null && mounted) {
+          _autoOpened = true;
+          final chosen = target;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              _openGroup(chosen, replace: true);
+            }
+          });
+        }
+      }
     } catch (e) {
       debugPrint("Error loading groups: $e");
-      setState(() {
-        _hasConnectionError = true;
-      });
+      if (mounted) {
+        setState(() {
+          _hasConnectionError = true;
+        });
+      }
     } finally {
       if (mounted) {
         setState(() => isLoading = false);
@@ -302,182 +381,76 @@ class _HomePageState extends State<HomePage> {
   }
 
   // --- UNIFIED DIALOG: CREATE OR EDIT ---
-  void _showGroupDialog({int? index}) {
+  Future<void> _showGroupDialog({int? index}) async {
     if (AppServices.instance.features.isReadOnly) return;
     final bool isEditing = index != null;
     final group = isEditing ? groups[index] : null;
 
-    final TextEditingController nameController = TextEditingController(
-      text: isEditing ? group!.name : '',
+    final name = await showGroupFormSheet(
+      context,
+      initialName: isEditing ? group!.name : null,
     );
+    if (name == null || !mounted) return;
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.headerBlue,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (BuildContext ctx) {
-        return Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(ctx).viewInsets.bottom,
-            left: 24,
-            right: 24,
-            top: 24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                isEditing ? "Editar Grupo" : "Novo Grupo de Futebol",
-                style: const TextStyle(
-                  color: AppColors.textWhite,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 20),
-              TextField(
-                controller: nameController,
-                autofocus: true,
-                style: const TextStyle(color: Colors.white),
-                decoration: const InputDecoration(
-                  labelText: "Nome do Grupo",
-                  hintText: "Ex: Futebol de Quinta",
-                  hintStyle: TextStyle(color: Colors.white24),
-                  labelStyle: TextStyle(color: Colors.white54),
-                  enabledBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: Colors.white24),
-                  ),
-                  focusedBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: AppColors.accentBlue),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 32),
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.accentBlue,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  onPressed: () async {
-                    if (nameController.text.trim().isEmpty) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            "O nome do grupo não pode estar vazio!",
-                          ),
-                        ),
-                      );
-                      return;
-                    }
-
-                    Navigator.pop(ctx);
-                    setState(() => isLoading = true);
-
-                    try {
-                      if (isEditing) {
-                        final updatedGroup = group!.copyWith(
-                          name: nameController.text.trim(),
-                        );
-                        await AppServices.instance.groups.updateGroup(
-                          updatedGroup,
-                        );
-                      } else {
-                        await AppServices.instance.groups.createGroup(
-                          name: nameController.text.trim(),
-                          adminPlayerName: widget.suggestedName,
-                        );
-                      }
-                      await _loadGroups();
-                    } catch (e) {
-                      debugPrint('Error saving group: $e');
-                      if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Erro: ${e.toString()}')),
-                        );
-                      }
-                    } finally {
-                      if (mounted) {
-                        setState(() => isLoading = false);
-                      }
-                    }
-                  },
-                  child: Text(
-                    isEditing ? "SALVAR ALTERAÇÕES" : "CRIAR GRUPO",
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-            ],
-          ),
+    setState(() => isLoading = true);
+    try {
+      if (isEditing) {
+        final updatedGroup = group!.copyWith(name: name);
+        await AppServices.instance.groups.updateGroup(updatedGroup);
+      } else {
+        await AppServices.instance.groups.createGroup(
+          name: name,
+          adminPlayerName: widget.suggestedName,
         );
-      },
-    );
+      }
+      await _loadGroups();
+    } catch (e) {
+      debugPrint('Error saving group: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erro: ${e.toString()}')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => isLoading = false);
+      }
+    }
   }
 
-  void _deleteGroup(int index) {
+  Future<void> _deleteGroup(int index) async {
     if (AppServices.instance.features.isReadOnly) return;
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.headerBlue,
-        title: const Text(
-          "Excluir Grupo?",
-          style: TextStyle(color: AppColors.textWhite),
-        ),
-        content: const Text(
-          "Tem certeza? Isso removerá o grupo e todos os dados associados.",
-          style: TextStyle(color: Colors.white70),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text(
-              "Cancelar",
-              style: TextStyle(color: Colors.white54),
-            ),
-          ),
-          TextButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              setState(() => isLoading = true);
-              try {
-                await AppServices.instance.groups.deleteGroup(groups[index].id);
-                await _loadGroups();
-              } catch (e) {
-                debugPrint('Error deleting group: $e');
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Erro: ${e.toString()}')),
-                  );
-                }
-              } finally {
-                if (mounted) {
-                  setState(() => isLoading = false);
-                }
-              }
-            },
-            child: const Text(
-              "Excluir",
-              style: TextStyle(color: Colors.redAccent),
-            ),
-          ),
-        ],
-      ),
+    final sure = await showAppConfirmDialog(
+      context,
+      title: 'Excluir Grupo?',
+      message: 'Tem certeza? Isso removerá o grupo e todos os dados associados.',
+      confirmLabel: 'Excluir',
+      destructive: true,
     );
+    if (!sure || !mounted) return;
+
+    setState(() => isLoading = true);
+    try {
+      final deletedId = groups[index].id;
+      await AppServices.instance.groups.deleteGroup(deletedId);
+      final userId = AppServices.instance.auth.currentUserId;
+      final saved = await LastGroupStore.read(userId);
+      if (saved == deletedId) {
+        await LastGroupStore.clear(userId);
+      }
+      await _loadGroups();
+    } catch (e) {
+      debugPrint('Error deleting group: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erro: ${e.toString()}')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => isLoading = false);
+      }
+    }
   }
 
   // --- DRAWER HELPERS ---
@@ -488,118 +461,72 @@ class _HomePageState extends State<HomePage> {
     required String subtitle,
     required VoidCallback onTap,
   }) {
+    final tokens = context.appTokens;
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 4),
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(tokens.controlRadius),
+      ),
       child: ListTile(
         onTap: onTap,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(tokens.controlRadius),
+        ),
         leading: Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: AppColors.headerBlue.withOpacity(0.5),
-            borderRadius: BorderRadius.circular(8),
+            color: tokens.accent.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(tokens.controlRadius),
           ),
-          child: Icon(icon, color: AppColors.accentBlue, size: 22),
+          child: Icon(icon, color: tokens.accentText, size: 22),
         ),
         title: Text(
           title,
-          style: const TextStyle(
-            color: Colors.white,
+          style: TextStyle(
+            color: tokens.textPrimary,
             fontSize: 15,
             fontWeight: FontWeight.w600,
           ),
         ),
         subtitle: Text(
           subtitle,
-          style: TextStyle(color: Colors.white.withOpacity(0.4), fontSize: 12),
+          style: TextStyle(color: tokens.textMuted, fontSize: 12),
         ),
-        trailing: const Icon(
+        trailing: Icon(
           Icons.chevron_right_rounded,
-          color: Colors.white12,
+          color: tokens.textMuted.withValues(alpha: 0.5),
           size: 20,
         ),
       ),
     );
   }
 
-  void _showOutboxStatusDialog(
-    BuildContext context,
-    int pendingCount,
-    int failedCount,
-  ) {
-    showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          backgroundColor: AppColors.headerBlue,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Text(
-            'Envio de partidas',
-            style: TextStyle(color: AppColors.textWhite, fontWeight: FontWeight.bold),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (pendingCount > 0)
-                Text(
-                  '$pendingCount item(ns) aguardando envio (peladas, jogadores ou partidas)',
-                  style: const TextStyle(color: AppColors.textWhite, fontSize: 14),
-                ),
-              if (failedCount > 0)
-                Text(
-                  '$failedCount item(ns) com problema',
-                  style: const TextStyle(color: AppColors.danger, fontSize: 14),
-                ),
-              const SizedBox(height: 12),
-              const Text(
-                'Abra a pelada para ver os detalhes e tentar de novo',
-                style: TextStyle(color: Colors.white70, fontSize: 13),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('OK', style: TextStyle(color: AppColors.accentBlue)),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     return Scaffold(
-      backgroundColor: AppColors.deepBlue,
+      backgroundColor: tokens.bg,
 
       drawer: Drawer(
-        backgroundColor: AppColors.deepBlue,
+        backgroundColor: tokens.bg,
         width: MediaQuery.of(context).size.width * 0.8,
         child: Column(
           children: [
-            // Custom Premium Header
             Container(
-              padding: const EdgeInsets.only(
-                top: 60,
-                left: 24,
-                right: 24,
-                bottom: 30,
-              ),
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(24, 56, 24, 24),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    AppColors.accentBlue,
-                    AppColors.accentBlue.withOpacity(0.7),
-                    AppColors.headerBlue,
-                  ],
-                ),
-                borderRadius: const BorderRadius.only(
-                  bottomRight: Radius.circular(32),
+                color: tokens.headerGradient == null ? tokens.headerBg : null,
+                gradient: tokens.headerGradient,
+                border: Border(
+                  bottom: BorderSide(
+                    color: tokens.headerBorderWidth > 0
+                        ? tokens.headerBorderColor
+                        : tokens.border,
+                    width: tokens.headerBorderWidth > 0
+                        ? tokens.headerBorderWidth
+                        : tokens.borderWidth,
+                  ),
                 ),
               ),
               child: Column(
@@ -608,9 +535,12 @@ class _HomePageState extends State<HomePage> {
                   Container(
                     padding: const EdgeInsets.all(5),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.2),
+                      color: tokens.headerText.withValues(alpha: 0.15),
                       shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white30, width: 1),
+                      border: Border.all(
+                        color: tokens.headerText.withValues(alpha: 0.3),
+                        width: 1,
+                      ),
                     ),
                     child: Image.asset(
                       'assets/images/logo.png',
@@ -620,13 +550,11 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const Text(
-                    'Society™',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.2,
+                  Text(
+                    'App do Fut',
+                    style: tokens.displayStyle(
+                      fontSize: 22,
+                      color: tokens.headerText,
                     ),
                   ),
                 ],
@@ -640,16 +568,10 @@ class _HomePageState extends State<HomePage> {
                   vertical: 20,
                 ),
                 children: [
-                  _buildDrawerTile(
-                    icon: Icons.info_outline_rounded,
-                    title: 'Sobre',
-                    subtitle: 'Versão 1.2.0',
-                    onTap: () {},
-                  ),
                   if (AppServices.instance.features.hasMembershipManagement)
                     _buildDrawerTile(
                       icon: Icons.group_add_rounded,
-                      title: 'Entrar em um grupo',
+                      title: 'Entrar com código',
                       subtitle: 'Solicitar entrada com um código de convite',
                       onTap: () {
                         Navigator.pop(context);
@@ -668,140 +590,79 @@ class _HomePageState extends State<HomePage> {
                 ],
               ),
             ),
-
-            // Footer
-            Container(
-              padding: const EdgeInsets.all(24),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.copyright_rounded,
-                    size: 14,
-                    color: Colors.white24,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Society™ Team 2024',
-                    style: TextStyle(
-                      color: Colors.white.withOpacity(0.15),
-                      fontSize: 11,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ],
         ),
       ),
 
       appBar: AppBar(
-        backgroundColor: AppColors.headerBlue,
+        backgroundColor:
+            tokens.headerGradient == null ? tokens.headerBg : Colors.transparent,
+        flexibleSpace: tokens.headerGradient != null
+            ? Container(decoration: BoxDecoration(gradient: tokens.headerGradient))
+            : null,
+        iconTheme: IconThemeData(color: tokens.headerText),
         elevation: 0,
-        title: const Text(
-          'Meus Grupos',
-          style: TextStyle(
-            color: AppColors.textWhite,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1.0,
+        title: Text(
+          tokens.formatTitle('Meus Grupos'),
+          style: tokens.displayStyle(
+            fontSize: 20,
+            color: tokens.headerText,
           ),
         ),
         centerTitle: true,
         actions: [
-          ValueListenableBuilder<int>(
-            valueListenable: AppServices.instance.outbox.pending,
-            builder: (context, pendingCount, _) {
-              return ValueListenableBuilder<int>(
-                valueListenable: AppServices.instance.outbox.failed,
-                builder: (context, failedCount, _) {
-                  final total = pendingCount + failedCount;
-                  if (total == 0) return const SizedBox.shrink();
-
-                  if (failedCount > 0) {
-                    return IconButton(
-                      tooltip: 'Partidas com problema: $failedCount'
-                          '${pendingCount > 0 ? ' (aguardando envio: $pendingCount)' : ''}',
-                      icon: Badge(
-                        backgroundColor: AppColors.danger,
-                        textColor: AppColors.textWhite,
-                        label: Text('$total'),
-                        child: const Icon(
-                          Icons.cloud_off_outlined,
-                          color: AppColors.danger,
-                        ),
-                      ),
-                      onPressed: () => _showOutboxStatusDialog(
-                        context,
-                        pendingCount,
-                        failedCount,
-                      ),
-                    );
-                  }
-
-                  return IconButton(
-                    tooltip: 'Aguardando envio: $pendingCount',
-                    icon: Badge(
-                      label: Text('$pendingCount'),
-                      child: const Icon(Icons.cloud_upload_outlined),
-                    ),
-                    onPressed: () => _showOutboxStatusDialog(
-                      context,
-                      pendingCount,
-                      failedCount,
-                    ),
-                  );
-                },
-              );
-            },
-          ),
+          OutboxStatusAction(iconColor: tokens.headerText),
         ],
       ),
 
       body: isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppColors.accentBlue),
+          ? Center(
+              child: CircularProgressIndicator(color: tokens.accent),
             )
           : groups.isEmpty
           ? Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
+                  Text(
                     "Nenhum grupo ainda.",
-                    style: TextStyle(color: Colors.white54),
+                    style: TextStyle(color: tokens.textMuted),
                   ),
                   if (_hasConnectionError) ...[
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       "Sem conexão.",
-                      style: TextStyle(color: Colors.white54),
+                      style: TextStyle(color: tokens.textMuted),
                     ),
                   ] else if (AppServices.instance.groups.lastLoadFromCache) ...[
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       "Sem conexão. Mostrando dados salvos.",
-                      style: TextStyle(color: Colors.white54),
+                      style: TextStyle(color: tokens.textMuted),
                     ),
                   ],
                   const SizedBox(height: 20),
                   if (AppServices.instance.features.hasMembershipManagement)
                     ElevatedButton.icon(
                       onPressed: _openJoinGroupScreen,
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.group_add_rounded,
-                        color: Colors.white,
+                        color: tokens.onAccent,
                       ),
                       label: const Text('Entrar com código de convite'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.headerBlue,
-                        foregroundColor: Colors.white,
+                        backgroundColor: tokens.accent,
+                        foregroundColor: tokens.onAccent,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(tokens.controlRadius),
+                        ),
                       ),
                     ),
                   const SizedBox(height: 8),
                   Text(
                     "ou toque no + para criar seu próprio grupo",
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.3),
+                      color: tokens.textMuted.withValues(alpha: 0.7),
                       fontSize: 12,
                     ),
                   ),
@@ -811,11 +672,11 @@ class _HomePageState extends State<HomePage> {
           : Column(
               children: [
                 if (AppServices.instance.groups.lastLoadFromCache)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 12, bottom: 4),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12, bottom: 4),
                     child: Text(
                       "Sem conexão. Mostrando dados salvos.",
-                      style: TextStyle(color: Colors.white54),
+                      style: TextStyle(color: tokens.textMuted),
                     ),
                   ),
                 Expanded(
@@ -823,140 +684,114 @@ class _HomePageState extends State<HomePage> {
                     padding: const EdgeInsets.all(16),
                     itemCount: groups.length,
                     itemBuilder: (context, index) {
-                final group = groups[index];
+                      final group = groups[index];
 
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 16),
-                  child: Material(
-                    color: AppColors.headerBlue,
-                    borderRadius: BorderRadius.circular(16),
-                    elevation: 4,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(16),
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => GroupDashboardScreen(
-                              groupId: group.id,
-                              groupName: group.name,
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 16),
+                        child: Material(
+                          color: tokens.surface,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(tokens.cardRadius),
+                            side: BorderSide(
+                              color: tokens.border,
+                              width: tokens.borderWidth,
                             ),
                           ),
-                        );
-                      },
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 12,
-                        ),
-                        leading: const CircleAvatar(
-                          backgroundColor: AppColors.accentBlue,
-                          child: Icon(Icons.groups, color: Colors.white),
-                        ),
-                        title: Text(
-                          group.name,
-                          style: const TextStyle(
-                            color: AppColors.textWhite,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 18,
+                          elevation: 0,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(tokens.cardRadius),
+                            onTap: () => _openGroup(group),
+                            child: ListTile(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                                vertical: 12,
+                              ),
+                              leading: CircleAvatar(
+                                backgroundColor: tokens.accent,
+                                child: Icon(
+                                  Icons.groups,
+                                  color: tokens.onAccent,
+                                ),
+                              ),
+                              title: Text(
+                                group.name,
+                                style: TextStyle(
+                                  color: tokens.textPrimary,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 18,
+                                ),
+                              ),
+                              subtitle: Text(
+                                "Toque para ver elenco e jogos",
+                                style: TextStyle(
+                                  color: tokens.textMuted,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              trailing: !AppServices.instance.features.canAdminister(
+                                      _groupAdminStatus[group.id] ?? false)
+                                  ? null
+                                  : PopupMenuButton(
+                                      icon: Icon(
+                                        Icons.more_vert,
+                                        color: tokens.textMuted,
+                                      ),
+                                      color: tokens.surface,
+                                      onSelected: (value) async {
+                                        if (value == 'edit') {
+                                          final confirmed = await confirmAdminAction(
+                                            context,
+                                            motivo: 'editar grupo',
+                                          );
+                                          if (!confirmed || !context.mounted) return;
+                                          _showGroupDialog(index: index);
+                                        }
+                                        if (value == 'delete') {
+                                          final confirmed = await confirmAdminAction(
+                                            context,
+                                            motivo: 'excluir grupo',
+                                          );
+                                          if (!confirmed || !context.mounted) return;
+                                          _deleteGroup(index);
+                                        }
+                                      },
+                                      itemBuilder: (context) => [
+                                        PopupMenuItem(
+                                          value: 'edit',
+                                          child: Text(
+                                            'Editar',
+                                            style: TextStyle(color: tokens.textPrimary),
+                                          ),
+                                        ),
+                                        PopupMenuItem(
+                                          value: 'delete',
+                                          child: Text(
+                                            'Excluir',
+                                            style: TextStyle(color: tokens.error),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                            ),
                           ),
                         ),
-                        subtitle: const Text(
-                          "Toque para ver elenco e jogos",
-                          style: TextStyle(color: Colors.grey, fontSize: 13),
-                        ),
-                        trailing: !AppServices.instance.features.canAdminister(
-                                _groupAdminStatus[group.id] ?? false)
-                            ? null
-                            : PopupMenuButton(
-                                icon: const Icon(
-                                  Icons.more_vert,
-                                  color: Colors.white54,
-                                ),
-                                color: AppColors.headerBlue,
-                                onSelected: (value) async {
-                                  if (value == 'edit') {
-                                    final confirmed = await confirmAdminAction(
-                                      context,
-                                      motivo: 'editar grupo',
-                                    );
-                                    if (!confirmed || !context.mounted) return;
-                                    _showGroupDialog(index: index);
-                                  }
-                                  if (value == 'delete') {
-                                    final confirmed = await confirmAdminAction(
-                                      context,
-                                      motivo: 'excluir grupo',
-                                    );
-                                    if (!confirmed || !context.mounted) return;
-                                    _deleteGroup(index);
-                                  }
-                                },
-                                itemBuilder: (context) => [
-                                  const PopupMenuItem(
-                                    value: 'edit',
-                                    child: Text('Editar'),
-                                  ),
-                                  const PopupMenuItem(
-                                    value: 'delete',
-                                    child: Text(
-                                      'Excluir',
-                                      style: TextStyle(color: Colors.redAccent),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                      ),
-                    ),
+                      );
+                    },
                   ),
-                );
-              },
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
 
       floatingActionButton: AppServices.instance.features.isReadOnly
           ? null
           : FloatingActionButton(
-              backgroundColor: AppColors.accentBlue,
-              elevation: 10,
+              backgroundColor: tokens.accent,
+              foregroundColor: tokens.onAccent,
+              elevation: 4,
               shape: const CircleBorder(),
               onPressed: () => _showGroupDialog(),
-              child: const Icon(Icons.add, color: Colors.white, size: 30),
+              child: Icon(Icons.add, color: tokens.onAccent, size: 30),
             ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-
-      bottomNavigationBar: BottomAppBar(
-        color: AppColors.headerBlue,
-        shape: const CircularNotchedRectangle(),
-        notchMargin: 8.0,
-        child: SizedBox(
-          height: 60.0,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              IconButton(
-                icon: const Icon(Icons.home, color: Colors.white),
-                onPressed: () {},
-              ),
-              IconButton(
-                icon: const Icon(Icons.bar_chart, color: Colors.white54),
-                onPressed: () {},
-              ),
-              const SizedBox(width: 48), // Space for FAB
-              IconButton(
-                icon: const Icon(Icons.person, color: Colors.white54),
-                onPressed: () {},
-              ),
-              IconButton(
-                icon: const Icon(Icons.settings, color: Colors.white54),
-                onPressed: () {},
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
