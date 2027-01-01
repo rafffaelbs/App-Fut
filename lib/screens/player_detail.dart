@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' as ui;
 import 'package:collection/collection.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/season_model.dart';
@@ -22,6 +25,7 @@ import '../widgets/player/player_name_dialog.dart';
 import '../widgets/player/player_overall_section.dart';
 import '../widgets/player/player_radar_chart.dart';
 import '../utils/overall_calculator.dart';
+import '../utils/share_helper.dart';
 import '../utils/concurrent_edit_guard.dart';
 import '../utils/rating_calculator.dart';
 import '../utils/stats_calculator.dart';
@@ -66,6 +70,36 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
   String playerName = '';
   String? resolvedIcon;
   String? _pendingIcon;
+  final GlobalKey _cardShareKey = GlobalKey();
+  bool _sharingCard = false;
+
+  Future<void> _sharePlayerCard() async {
+    if (_sharingCard || kIsWeb) return;
+    setState(() => _sharingCard = true);
+    try {
+      await WidgetsBinding.instance.endOfFrame;
+      final boundary = _cardShareKey.currentContext?.findRenderObject()
+          as RenderRepaintBoundary?;
+      if (boundary == null) {
+        throw Exception('Carta ainda não está pronta para compartilhar.');
+      }
+      final image = await boundary.toImage(pixelRatio: 3.0);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      if (byteData == null) {
+        throw Exception('Não foi possível gerar a imagem da carta.');
+      }
+      await shareRankingImage(byteData.buffer.asUint8List());
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Não foi possível compartilhar a carta: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _sharingCard = false);
+    }
+  }
   bool _isSavingIcon = false;
   String? _creatorId;
   String? _goalSoundUrl;
@@ -2018,18 +2052,42 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
                               padding: const EdgeInsets.all(18),
                               child: Column(
                                 children: [
-                                  SizedBox(
-                                    width: 240,
-                                    child: FifaCard(
-                                      name: displayName,
-                                      iconPath: _pendingIcon ?? resolvedIcon,
-                                      overall: overall,
-                                      attributes: _community,
-                                      onIconTap: _canEditProfile
-                                          ? _openIconPicker
-                                          : null,
+                                  RepaintBoundary(
+                                    key: _cardShareKey,
+                                    child: SizedBox(
+                                      width: 240,
+                                      child: FifaCard(
+                                        name: displayName,
+                                        iconPath: _pendingIcon ?? resolvedIcon,
+                                        overall: overall,
+                                        attributes: _community,
+                                        onIconTap: _canEditProfile
+                                            ? _openIconPicker
+                                            : null,
+                                      ),
                                     ),
                                   ),
+                                  if (!kIsWeb) ...[
+                                    const SizedBox(height: 12),
+                                    OutlinedButton.icon(
+                                      onPressed: _sharingCard
+                                          ? null
+                                          : _sharePlayerCard,
+                                      icon: _sharingCard
+                                          ? const SizedBox(
+                                              width: 16,
+                                              height: 16,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                              ),
+                                            )
+                                          : const Icon(
+                                              Icons.share_outlined,
+                                              size: 18,
+                                            ),
+                                      label: const Text('Compartilhar carta'),
+                                    ),
+                                  ],
                                   if (_pendingIcon != null) ...[
                                     const SizedBox(height: 12),
                                     Row(
