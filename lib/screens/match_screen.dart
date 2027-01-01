@@ -12,6 +12,7 @@ import '../utils/queue_balancer.dart';
 import '../utils/player_identity.dart';
 import '../utils/rating_calculator.dart';
 import '../utils/overall_calculator.dart';
+import '../utils/repeat_pair_penalty.dart';
 import '../utils/team_balancer.dart';
 
 import '../utils/roster_utils.dart';
@@ -34,6 +35,7 @@ import 'package:app_do_fut/app/app_services.dart';
 import '../models/session_model.dart';
 import '../models/match_event_model.dart';
 import '../models/match_extras.dart';
+import '../models/match_model.dart';
 
 import '../widgets/match/match_scoreboard.dart';
 import '../widgets/match/match_finish_confirmation_dialog.dart';
@@ -108,6 +110,7 @@ class _MatchScreenState extends State<MatchScreen>
   // Guarda uma "chave" do último sorteio (times, sem levar a cor em conta)
   // pra garantir que o próximo sorteio nunca saia idêntico a ele.
   String? _lastDrawKey;
+  bool _avoidRepeatPairs = false;
 
   Map<String, dynamic>? activeGkRed;
   Map<String, dynamic>? activeGkWhite;
@@ -1147,6 +1150,10 @@ class _MatchScreenState extends State<MatchScreen>
       context: context,
       totalPlayersPerTeam: widget.totalPlayers,
       activePlayersCount: activePlayers(presentPlayers).length,
+      initialAvoidRepeatPairs: _avoidRepeatPairs,
+      onAvoidRepeatPairsChanged: (value) {
+        _avoidRepeatPairs = value;
+      },
       onDrawAll: () => _sortearTeams(useAllPlayers: true),
       onDrawFirst: () => _sortearTeams(useAllPlayers: false),
     );
@@ -1180,19 +1187,47 @@ class _MatchScreenState extends State<MatchScreen>
     _showSplitSuggestions(pool);
   }
 
+  Future<Map<String, int>> _loadRecentPairCounts() async {
+    if (widget.groupId.isEmpty) return const {};
+    try {
+      final repo = AppServices.instance.matches;
+      List<MatchModel>? groupMatches =
+          await repo.getCachedMatchesByGroup(widget.groupId);
+      if (groupMatches == null || groupMatches.isEmpty) {
+        groupMatches = await repo.getMatchesByGroup(widget.groupId);
+      }
+      return countRecentPairs(groupMatches);
+    } catch (_) {
+      return const {};
+    }
+  }
+
   /// O balanceador analisa TODAS as divisões possíveis do grupo (até 20
   /// jogadores) e o app oferece 3 sugestões quase igualmente equilibradas
   /// (nunca igual ao último sorteio). Quem decide é o organizador.
-  void _showSplitSuggestions(List<Map<String, dynamic>> pool) {
+  Future<void> _showSplitSuggestions(List<Map<String, dynamic>> pool) async {
     final byId = {for (final p in pool) _pid(p): p};
     final balancePool = pool.map(_balancePlayer).toList();
+    final excludeKeys = _lastDrawKey == null ? <String>{} : {_lastDrawKey!};
 
-    List<SplitResult> generate() => TeamBalancer.suggest(
-          balancePool,
-          count: 3,
-          tolerance: 1.0,
-          excludeKeys: _lastDrawKey == null ? <String>{} : {_lastDrawKey!},
-        );
+    final Map<String, int> pairCounts =
+        _avoidRepeatPairs ? await _loadRecentPairCounts() : const {};
+    if (!mounted) return;
+
+    List<SplitResult> generate() => _avoidRepeatPairs
+        ? selectSplitsAvoidingRepeatPairs(
+            balancePool,
+            pairCounts,
+            count: 3,
+            tolerance: 1.0,
+            excludeKeys: excludeKeys,
+          )
+        : TeamBalancer.suggest(
+            balancePool,
+            count: 3,
+            tolerance: 1.0,
+            excludeKeys: excludeKeys,
+          );
 
     final initial = generate();
     if (initial.isEmpty) return;
