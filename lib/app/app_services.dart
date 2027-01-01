@@ -14,6 +14,7 @@ import '../domain/repositories/session_arrivals_repository.dart';
 import '../domain/repositories/session_payments_repository.dart';
 import '../domain/repositories/sessions_repository.dart';
 import '../domain/repositories/share_link_repository.dart';
+import '../domain/repositories/voting_repository.dart';
 import '../domain/services/auth_service.dart';
 import '../domain/services/backup_service.dart';
 import '../domain/services/diagnostics_service.dart';
@@ -47,6 +48,7 @@ class AppServices {
     this.conflicts,
     this.playerPhotos,
     this.sessionPayments,
+    this.voting,
   });
 
   static AppServices? _instance;
@@ -87,4 +89,5 @@ class AppServices {
   final ConflictsRepository? conflicts;
   final PlayerPhotosRepository? playerPhotos;
   final SessionPaymentsRepository? sessionPayments;
+  final VotingRepository? voting;
 }

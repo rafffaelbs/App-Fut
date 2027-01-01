@@ -25,6 +25,7 @@ import 'data/supabase/supabase_share_link_repository.dart';
 import 'data/supabase/supabase_live_queue_service.dart';
 import 'data/supabase/supabase_conflicts_repository.dart';
 import 'data/supabase/supabase_player_photos_repository.dart';
+import 'data/supabase/supabase_voting_repository.dart';
 
 /// Inicializa o Supabase e monta o [AppServices] com as implementações Supabase*.
 Future<void> bootstrapPersonal() async {
@@ -111,5 +112,6 @@ Future<void> bootstrapPersonal() async {
     conflicts: conflicts,
     playerPhotos: SupabasePlayerPhotosRepository(client: client),
     sessionPayments: PrefsSessionPaymentsRepository(),
+    voting: SupabaseVotingRepository(client: client),
   );
 }

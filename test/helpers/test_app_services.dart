@@ -16,6 +16,7 @@ import 'package:app_do_fut/domain/repositories/session_arrivals_repository.dart'
 import 'package:app_do_fut/domain/repositories/session_payments_repository.dart';
 import 'package:app_do_fut/domain/repositories/sessions_repository.dart';
 import 'package:app_do_fut/domain/repositories/share_link_repository.dart';
+import 'package:app_do_fut/domain/repositories/voting_repository.dart';
 import 'package:app_do_fut/domain/services/auth_service.dart';
 import 'package:app_do_fut/domain/services/live_queue_service.dart';
 import 'package:app_do_fut/domain/services/match_outbox.dart';
@@ -508,12 +509,14 @@ AppServices setupTestAppServices({
   PlayerPhotosRepository? playerPhotos,
   SessionPaymentsRepository? sessionPayments,
   MatchHistoryStore? matchHistory,
+  SeasonsRepository? seasons,
+  VotingRepository? voting,
 }) {
   final services = AppServices(
     features: features ?? AppFeatures.personal(),
     groups: groups ?? StubGroupsRepository(),
     members: members ?? StubMembershipRepository(),
-    seasons: StubSeasonsRepository(),
+    seasons: seasons ?? StubSeasonsRepository(),
     players: players ?? StubPlayersRepository(),
     playerAccounts: playerAccounts ?? StubPlayerAccountRepository(),
     sessions: sessions ?? StubSessionsRepository(),
@@ -530,6 +533,7 @@ AppServices setupTestAppServices({
     conflicts: conflicts,
     playerPhotos: playerPhotos,
     sessionPayments: sessionPayments,
+    voting: voting,
   );
   AppServices.instance = services;
   return services;

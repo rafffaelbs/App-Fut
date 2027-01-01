@@ -15,6 +15,7 @@ import 'admin_debug_screen.dart';
 import 'backup_screen.dart';
 import 'manage_members_screen.dart';
 import 'manage_seasons_screen.dart';
+import 'manage_voting_screen.dart';
 import 'manage_join_requests_screen.dart';
 import 'manage_formations_screen.dart';
 import 'action_logs_screen.dart';
@@ -70,12 +71,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _hasAdminPassword = false;
   int _pendingConflictsCount = 0;
   bool _linkingGoogle = false;
+  bool _isVoteManager = false;
 
   @override
   void initState() {
     super.initState();
     _loadPendingConflicts();
+    _loadVoteManagerStatus();
     _loadPreferences();
+  }
+
+  Future<void> _loadVoteManagerStatus() async {
+    final voting = AppServices.instance.voting;
+    final features = AppServices.instance.features;
+    if (voting == null || features.isReadOnly || !features.hasAuth) return;
+    try {
+      final state = await voting.getVoteState(widget.groupId);
+      if (mounted) {
+        setState(() => _isVoteManager = state.isManager);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _isVoteManager = false);
+    }
   }
 
   Future<void> _loadPreferences() async {
@@ -1084,6 +1101,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 if (features.hasAuth && !features.isReadOnly) ...[
                   _buildSectionHeader('Conta'),
                   _buildGoogleAccountTile(),
+                  if (_isVoteManager && AppServices.instance.voting != null)
+                    _buildNavigationTile(
+                      icon: Icons.how_to_vote_rounded,
+                      iconColor: tokens.accentText,
+                      title: 'Gerenciar votação',
+                      subtitle:
+                          'Abrir, acompanhar, fechar e baixar votos de notas do grupo.',
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                ManageVotingScreen(groupId: widget.groupId),
+                          ),
+                        );
+                      },
+                    ),
                 ],
 
                 // ── 3. GRUPO (C1) ────────────────────────────────────────
