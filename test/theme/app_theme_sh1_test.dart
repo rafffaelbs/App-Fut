@@ -194,6 +194,7 @@ void main() {
         scrollable: scrollable,
       );
       await tester.ensureVisible(find.text('Claro'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Claro'));
       await tester.pumpAndSettle();
       expect(ThemeManager.instance.current.mode, ThemeMode.light);
@@ -204,6 +205,7 @@ void main() {
         scrollable: scrollable,
       );
       await tester.ensureVisible(find.byKey(const ValueKey('theme_color_verde')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('theme_color_verde')));
       await tester.pumpAndSettle();
       expect(ThemeManager.instance.current.color, AppThemeColor.verde);
@@ -214,6 +216,7 @@ void main() {
         scrollable: scrollable,
       );
       await tester.ensureVisible(find.byKey(const ValueKey('theme_style_estadio')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('theme_style_estadio')));
       await tester.pumpAndSettle();
       expect(ThemeManager.instance.current.style, AppStyle.estadio);
