@@ -1,9 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../../app/app_services.dart';
 import '../../models/team_style.dart';
+import '../../services/group_bootstrap.dart';
+import '../../services/whatsapp_alias_store.dart';
 import '../../theme/app_theme_tokens.dart';
+import '../../utils/rating_calculator.dart';
 import '../../widgets/shared/app_confirm_dialog.dart';
 import '../../widgets/shared/app_sheet_drag_handle.dart';
+import 'create_player_quick_dialog.dart';
+import 'whatsapp_list_paste_widget.dart';
 
 void showChegadaOptionsSheet({
   required BuildContext context,
@@ -372,47 +380,299 @@ void showMultiSelectPlayersDialog({
   required List<Map<String, dynamic>> presentPlayers,
   required String Function(Map<String, dynamic>) pidOf,
   required void Function(List<Map<String, dynamic>> selected) onConfirm,
+  String groupId = '',
+  List<Map<String, dynamic>> confirmedPlayers = const [],
+  void Function(List<Map<String, dynamic>> selected)? onConfirmAsConfirmed,
+  void Function(Map<String, dynamic> createdPlayer)? onPlayerCreated,
+  bool isAdmin = false,
+  int initialTabIndex = 0,
 }) {
-  final List<Map<String, dynamic>> tempSelected = [];
-  String searchQuery = '';
-
   showDialog(
     context: context,
-    builder: (c) => StatefulBuilder(
-      builder: (c, st) {
-        final available = allSavedPlayers
-            .where(
-              (p) =>
-                  !presentPlayers.any((present) => pidOf(present) == pidOf(p)),
-            )
-            .where(
-              (p) => p['name'].toString().toLowerCase().contains(
-                    searchQuery.toLowerCase(),
-                  ),
-            )
-            .toList();
-        available.sort(
-          (a, b) => (a['name'] as String).toLowerCase().compareTo(
-                (b['name'] as String).toLowerCase(),
-              ),
-        );
+    builder: (_) => _AddPlayersTabbedDialog(
+      allSavedPlayers: [...allSavedPlayers],
+      presentPlayers: presentPlayers,
+      confirmedPlayers: confirmedPlayers,
+      pidOf: pidOf,
+      onConfirm: onConfirm,
+      onConfirmAsConfirmed: onConfirmAsConfirmed,
+      onPlayerCreated: onPlayerCreated,
+      groupId: groupId,
+      isAdmin: isAdmin,
+      initialTabIndex: initialTabIndex,
+    ),
+  );
+}
 
-        final tokens = c.appTokens;
-        return AlertDialog(
-          backgroundColor: tokens.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(tokens.cardRadius),
-            side: BorderSide(color: tokens.border, width: tokens.borderWidth),
+class _AddPlayersTabbedDialog extends StatefulWidget {
+  final List<Map<String, dynamic>> allSavedPlayers;
+  final List<Map<String, dynamic>> presentPlayers;
+  final List<Map<String, dynamic>> confirmedPlayers;
+  final String Function(Map<String, dynamic>) pidOf;
+  final void Function(List<Map<String, dynamic>> selected) onConfirm;
+  final void Function(List<Map<String, dynamic>> selected)?
+      onConfirmAsConfirmed;
+  final void Function(Map<String, dynamic> createdPlayer)? onPlayerCreated;
+  final String groupId;
+  final bool isAdmin;
+  final int initialTabIndex;
+
+  const _AddPlayersTabbedDialog({
+    required this.allSavedPlayers,
+    required this.presentPlayers,
+    required this.confirmedPlayers,
+    required this.pidOf,
+    required this.onConfirm,
+    this.onConfirmAsConfirmed,
+    this.onPlayerCreated,
+    required this.groupId,
+    required this.isAdmin,
+    this.initialTabIndex = 0,
+  });
+
+  @override
+  State<_AddPlayersTabbedDialog> createState() =>
+      _AddPlayersTabbedDialogState();
+}
+
+class _AddPlayersTabbedDialogState extends State<_AddPlayersTabbedDialog>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
+  late final WhatsappPasteController _pasteController;
+  late final List<Map<String, dynamic>> _allPlayers;
+  final List<Map<String, dynamic>> _tempSelected = [];
+  String _searchQuery = '';
+  bool _submitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _allPlayers = [...widget.allSavedPlayers];
+    _tabController = TabController(
+      length: 2,
+      vsync: this,
+      initialIndex: widget.initialTabIndex.clamp(0, 1),
+    );
+    _tabController.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _pasteController = WhatsappPasteController(
+      groupId: widget.groupId,
+      existingPlayers: _allPlayers,
+      pidOf: widget.pidOf,
+      rosterMode: false,
+    );
+    _pasteController.addListener(() {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    _pasteController.dispose();
+    super.dispose();
+  }
+
+  void _handlePlayerCreated(Map<String, dynamic> created) {
+    final id = widget.pidOf(created);
+    if (!_allPlayers.any((p) => widget.pidOf(p) == id)) {
+      setState(() {
+        _allPlayers.add(created);
+      });
+    }
+    widget.onPlayerCreated?.call(created);
+  }
+
+  Future<void> _openQuickCreateAndAdd() async {
+    final created = await showCreatePlayerQuickDialog(
+      context: context,
+      groupId: widget.groupId,
+      existingPlayers: _allPlayers,
+      isAdmin: widget.isAdmin,
+    );
+    if (created == null || !mounted) return;
+    _handlePlayerCreated(created);
+    // Ao criar na hora, o jogador já entra na pelada imediatamente.
+    widget.onConfirm([created]);
+    Navigator.of(context).pop();
+  }
+
+  Future<List<Map<String, dynamic>>> _collectSelection() async {
+    if (_tabController.index == 1) {
+      return [..._tempSelected];
+    }
+
+    final outcome = _pasteController.buildOutcome();
+    final result = <Map<String, dynamic>>[...outcome.selectedExistingPlayers];
+    final seenIds = result.map(widget.pidOf).toSet();
+
+    // Se algum item ficou marcado como "Criar novo", cria somente agora após confirmar.
+    for (final name in outcome.namesToCreate) {
+      final created = await AppServices.instance.players.createGhostPlayer(
+        groupId: widget.groupId,
+        name: name,
+      );
+      final map = <String, dynamic>{
+        'id': created.id,
+        'player_id': created.id,
+        'name': created.name,
+        'icon': created.avatarUrl,
+        'avatar_url': created.avatarUrl,
+        'rating': kRatingBase,
+        'overall': 50,
+        'totalGames': 0,
+      };
+      _handlePlayerCreated(map);
+      if (seenIds.add(created.id)) {
+        result.add(map);
+      }
+    }
+
+    if (outcome.namesToCreate.isNotEmpty && widget.groupId.isNotEmpty) {
+      unawaited(
+        GroupBootstrap.refreshLocalSnapshot(widget.groupId)
+            .catchError((_) => false),
+      );
+    }
+
+    if (outcome.newAliases.isNotEmpty && widget.groupId.isNotEmpty) {
+      await WhatsappAliasStore.saveAliases(
+        widget.groupId,
+        outcome.newAliases,
+      );
+    }
+
+    return result;
+  }
+
+  Future<void> _submit({required bool asConfirmed}) async {
+    if (_submitting) return;
+    setState(() => _submitting = true);
+    try {
+      final selected = await _collectSelection();
+      if (!mounted) return;
+      if (asConfirmed && widget.onConfirmAsConfirmed != null) {
+        widget.onConfirmAsConfirmed!(selected);
+      } else {
+        widget.onConfirm(selected);
+      }
+      Navigator.of(context).pop();
+    } finally {
+      if (mounted) {
+        setState(() => _submitting = false);
+      }
+    }
+  }
+
+  bool get _canSubmit {
+    if (_submitting) return false;
+    if (_tabController.index == 0) {
+      return _pasteController.hasParsed;
+    }
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.appTokens;
+    final available = _allPlayers
+        .where(
+          (p) => !widget.presentPlayers
+              .any((present) => widget.pidOf(present) == widget.pidOf(p)),
+        )
+        .where(
+          (p) => p['name'].toString().toLowerCase().contains(
+                _searchQuery.toLowerCase(),
+              ),
+        )
+        .toList();
+    available.sort(
+      (a, b) => (a['name'] as String).toLowerCase().compareTo(
+            (b['name'] as String).toLowerCase(),
           ),
-          title: Text(
-            "Adicionar Jogadores",
-            style: TextStyle(color: tokens.textPrimary),
+    );
+
+    final confirmedIds = widget.confirmedPlayers.map(widget.pidOf).toSet();
+
+    return AlertDialog(
+      backgroundColor: tokens.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(tokens.cardRadius),
+        side: BorderSide(color: tokens.border, width: tokens.borderWidth),
+      ),
+      titlePadding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  "Adicionar Jogadores",
+                  style: TextStyle(color: tokens.textPrimary),
+                ),
+              ),
+              if (widget.groupId.isNotEmpty)
+                TextButton.icon(
+                  key: const Key('add_players_quick_create_button'),
+                  onPressed: _submitting ? null : _openQuickCreateAndAdd,
+                  icon: Icon(Icons.person_add_alt_1,
+                      size: 16, color: tokens.accentText),
+                  label: Text(
+                    'Criar jogador',
+                    style: TextStyle(
+                      color: tokens.accentText,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+            ],
           ),
-          contentPadding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          content: SizedBox(
-            width: double.maxFinite,
-            height: MediaQuery.of(context).size.height * 0.65,
-            child: Column(
+          const SizedBox(height: 8),
+          TabBar(
+            controller: _tabController,
+            labelColor: tokens.accentText,
+            unselectedLabelColor: tokens.textMuted,
+            indicatorColor: tokens.accent,
+            labelStyle: const TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 12,
+            ),
+            tabs: const [
+              Tab(
+                key: Key('add_players_tab_paste'),
+                text: 'Colar lista',
+              ),
+              Tab(
+                key: Key('add_players_tab_pick'),
+                text: 'Escolher do app',
+              ),
+            ],
+          ),
+        ],
+      ),
+      contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      content: SizedBox(
+        width: double.maxFinite,
+        height: MediaQuery.of(context).size.height * 0.62,
+        child: TabBarView(
+          controller: _tabController,
+          children: [
+            WhatsappListPasteWidget(
+              controller: _pasteController,
+              groupId: widget.groupId,
+              isAdmin: widget.isAdmin,
+              allowInstantCreate: widget.groupId.isNotEmpty,
+              onPlayerCreated: (created) {
+                _handlePlayerCreated(created);
+                // Ao criar na hora dentro da aba Colar lista, já adiciona na pelada.
+                widget.onConfirm([created]);
+              },
+            ),
+            Column(
               children: [
                 TextField(
                   style: TextStyle(color: tokens.textPrimary),
@@ -432,7 +692,7 @@ void showMultiSelectPlayersDialog({
                     ),
                   ),
                   onChanged: (val) {
-                    st(() => searchQuery = val);
+                    setState(() => _searchQuery = val);
                   },
                 ),
                 const SizedBox(height: 12),
@@ -446,52 +706,104 @@ void showMultiSelectPlayersDialog({
                         )
                       : ListView.builder(
                           itemCount: available.length,
-                          itemBuilder: (c, i) => CheckboxListTile(
-                            activeColor: tokens.accent,
-                            checkColor: tokens.onAccent,
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(
-                              available[i]['name'],
-                              style: TextStyle(
-                                color: tokens.textPrimary,
+                          itemBuilder: (c, i) {
+                            final p = available[i];
+                            final isConfirmed =
+                                confirmedIds.contains(widget.pidOf(p));
+                            return CheckboxListTile(
+                              activeColor: tokens.accent,
+                              checkColor: tokens.onAccent,
+                              contentPadding: EdgeInsets.zero,
+                              title: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      p['name'],
+                                      style: TextStyle(
+                                        color: tokens.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                  if (isConfirmed)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: tokens.accent
+                                            .withValues(alpha: 0.14),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        'Confirmado',
+                                        style: TextStyle(
+                                          color: tokens.accentText,
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                ],
                               ),
-                            ),
-                            value: tempSelected.contains(available[i]),
-                            onChanged: (v) => st(
-                              () => v!
-                                  ? tempSelected.add(available[i])
-                                  : tempSelected.remove(available[i]),
-                            ),
-                          ),
+                              value: _tempSelected.any(
+                                (s) => widget.pidOf(s) == widget.pidOf(p),
+                              ),
+                              onChanged: (v) => setState(() {
+                                if (v == true) {
+                                  if (!_tempSelected.any(
+                                    (s) => widget.pidOf(s) == widget.pidOf(p),
+                                  )) {
+                                    _tempSelected.add(p);
+                                  }
+                                } else {
+                                  _tempSelected.removeWhere(
+                                    (s) => widget.pidOf(s) == widget.pidOf(p),
+                                  );
+                                }
+                              }),
+                            );
+                          },
                         ),
                 ),
               ],
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(c),
-              child: Text(
-                "Cancelar",
-                style: TextStyle(color: tokens.error),
-              ),
-            ),
-            TextButton(
-              onPressed: () {
-                onConfirm(tempSelected);
-                Navigator.pop(c);
-              },
-              child: Text(
-                "OK",
-                style: TextStyle(
-                  color: tokens.accentText,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
           ],
-        );
-      },
-    ),
-  );
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _submitting ? null : () => Navigator.pop(context),
+          child: Text(
+            "Cancelar",
+            style: TextStyle(color: tokens.error),
+          ),
+        ),
+        if (widget.onConfirmAsConfirmed != null && _canSubmit)
+          TextButton(
+            key: const Key('add_players_save_confirmed_button'),
+            onPressed: () => _submit(asConfirmed: true),
+            child: Text(
+              "Confirmar",
+              style: TextStyle(
+                color: tokens.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        if (_canSubmit)
+          TextButton(
+            key: const Key('add_players_enter_queue_button'),
+            onPressed: () => _submit(asConfirmed: false),
+            child: Text(
+              widget.onConfirmAsConfirmed != null ? "Entrar na fila" : "OK",
+              style: TextStyle(
+                color: tokens.accentText,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }

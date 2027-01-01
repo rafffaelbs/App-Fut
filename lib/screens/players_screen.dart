@@ -19,6 +19,8 @@ import '../theme/app_theme_tokens.dart';
 import '../widgets/shared/player_avatar_frame.dart';
 import '../widgets/shared/ranking_player_bits.dart';
 import '../services/group_bootstrap.dart';
+import '../services/whatsapp_alias_store.dart';
+import 'match/whatsapp_list_paste_widget.dart';
 import 'player_detail.dart';
 
 enum _RosterFilter { all, legendary, platinum, gold, effects }
@@ -288,6 +290,69 @@ class _PlayersScreenState extends State<PlayersScreen> {
   // WIDGETS
   // ─────────────────────────────────────────────────────────────
 
+  Future<void> _showPasteListDialog() async {
+    final existingPlayers = [
+      for (final p in players) Map<String, dynamic>.from(p),
+    ];
+    final outcome = await showWhatsappListRosterDialog(
+      context: context,
+      groupId: widget.groupId,
+      existingPlayers: existingPlayers,
+      pidOf: (p) => (p['id'] ?? '').toString(),
+      isAdmin: _isAdmin,
+    );
+    if (outcome == null || !mounted) return;
+
+    if (outcome.newAliases.isNotEmpty) {
+      await WhatsappAliasStore.saveAliases(widget.groupId, outcome.newAliases);
+    }
+
+    if (outcome.namesToCreate.isEmpty) {
+      if (outcome.newAliases.isNotEmpty && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Apelidos salvos para a próxima lista.')),
+        );
+      }
+      return;
+    }
+
+    setState(() => isLoading = true);
+    int createdCount = 0;
+    try {
+      for (final name in outcome.namesToCreate) {
+        await AppServices.instance.players.createGhostPlayer(
+          groupId: widget.groupId,
+          name: name,
+        );
+        createdCount++;
+      }
+      await GroupBootstrap.refreshLocalSnapshot(widget.groupId);
+      await _loadPlayers();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              createdCount == 1
+                  ? '1 jogador adicionado ao elenco.'
+                  : '$createdCount jogadores adicionados ao elenco.',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(friendlyError(e, acao: 'adicionar os jogadores')),
+            duration: const Duration(seconds: 6),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => isLoading = false);
+    }
+  }
+
   Widget _buildGroupingToggle() {
     return AppSegmentedTabs<String>(
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
@@ -372,6 +437,28 @@ class _PlayersScreenState extends State<PlayersScreen> {
           Text('$count jogadores',
               style: TextStyle(color: tokens.textMuted, fontSize: 12)),
           const Spacer(),
+          if (_canAdminister)
+            TextButton.icon(
+              key: const Key('players_paste_list_button'),
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+              onPressed: _showPasteListDialog,
+              icon: Icon(
+                Icons.content_paste_rounded,
+                size: 16,
+                color: tokens.accentText,
+              ),
+              label: Text(
+                'Colar lista',
+                style: TextStyle(
+                  color: tokens.accentText,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
           PopupMenuButton<_RosterSort>(
             tooltip: 'Ordenar por',
             color: tokens.surface,
@@ -838,9 +925,17 @@ class _PlayersScreenState extends State<PlayersScreen> {
       body: isLoading
           ? const AppLoadingState()
           : players.isEmpty
-              ? const AppEmptyState(
+              ? AppEmptyState(
                   icon: Icons.groups_outlined,
                   title: 'Nenhum jogador no elenco.',
+                  action: _canAdminister
+                      ? ElevatedButton.icon(
+                          key: const Key('players_empty_paste_list_button'),
+                          onPressed: _showPasteListDialog,
+                          icon: const Icon(Icons.content_paste_rounded),
+                          label: const Text('Colar lista'),
+                        )
+                      : null,
                 )
               : Column(
                   children: [
