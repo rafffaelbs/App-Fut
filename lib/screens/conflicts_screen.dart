@@ -11,6 +11,7 @@ import '../theme/app_theme_tokens.dart';
 import '../utils/action_log_formatter.dart';
 import '../utils/duplicate_detector.dart';
 import '../widgets/shared/app_state_views.dart';
+import '../widgets/shared/subtle_entrance.dart';
 import 'player_detail.dart';
 import 'ranking_screen.dart';
 
@@ -254,10 +255,12 @@ class _ConflictsScreenState extends State<ConflictsScreen> {
       padding: const EdgeInsets.all(16),
       itemCount: items.length,
       separatorBuilder: (_, __) => const SizedBox(height: 12),
-      itemBuilder: (context, index) => _buildConflictCard(
-        items[index],
-        tokens,
-        isPending: isPending,
+      itemBuilder: (context, index) => SubtleEntrance(
+        child: _buildConflictCard(
+          items[index],
+          tokens,
+          isPending: isPending,
+        ),
       ),
     );
   }

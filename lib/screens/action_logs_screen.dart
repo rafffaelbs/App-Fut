@@ -5,6 +5,7 @@ import '../models/action_log_entry.dart';
 import '../theme/app_theme_tokens.dart';
 import '../utils/action_log_formatter.dart';
 import '../widgets/shared/app_state_views.dart';
+import '../widgets/shared/subtle_entrance.dart';
 
 /// Tela "Registro de ações" (SH7 — só admin, só app pessoal com `hasAuditLog`).
 ///
@@ -267,35 +268,37 @@ class _ActionLogsScreenState extends State<ActionLogsScreen> {
           );
           final when = ActionLogFormatter.formatDateTime(entry.createdAt);
 
-          return Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: tokens.surface,
-              borderRadius: BorderRadius.circular(tokens.cardRadius),
-              border: Border.all(color: tokens.border),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  message,
-                  style: TextStyle(
-                    fontFamily: tokens.bodyFontFamily,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: tokens.textPrimary,
+          return SubtleEntrance(
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: tokens.surface,
+                borderRadius: BorderRadius.circular(tokens.cardRadius),
+                border: Border.all(color: tokens.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    message,
+                    style: TextStyle(
+                      fontFamily: tokens.bodyFontFamily,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: tokens.textPrimary,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  when,
-                  style: TextStyle(
-                    fontFamily: tokens.bodyFontFamily,
-                    fontSize: 12,
-                    color: tokens.textMuted,
+                  const SizedBox(height: 4),
+                  Text(
+                    when,
+                    style: TextStyle(
+                      fontFamily: tokens.bodyFontFamily,
+                      fontSize: 12,
+                      color: tokens.textMuted,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           );
         },
