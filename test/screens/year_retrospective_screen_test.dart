@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:app_do_fut/app/app_features.dart';
+import 'package:app_do_fut/domain/repositories/player_account_repository.dart';
 import 'package:app_do_fut/models/match_event_model.dart';
 import 'package:app_do_fut/models/match_lineup_model.dart';
 import 'package:app_do_fut/models/match_model.dart';
@@ -6,6 +9,8 @@ import 'package:app_do_fut/models/player_model.dart';
 import 'package:app_do_fut/models/session_model.dart';
 import 'package:app_do_fut/screens/player_detail.dart';
 import 'package:app_do_fut/screens/season_stats_screen.dart';
+import 'package:app_do_fut/screens/year_retrospective_screen.dart';
+import 'package:app_do_fut/widgets/shared/player_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -37,6 +42,22 @@ class _RetroSessionsRepository extends StubSessionsRepository {
       _sessions;
 }
 
+class _FakePlayerAccounts implements PlayerAccountRepository {
+  final List<PlayerModel> myPlayers;
+  final bool shouldThrow;
+
+  _FakePlayerAccounts({this.myPlayers = const [], this.shouldThrow = false});
+
+  @override
+  Future<List<PlayerModel>> claimGhostProfiles() async => const [];
+
+  @override
+  Future<List<PlayerModel>> getMyPlayers() async {
+    if (shouldThrow) throw Exception('offline');
+    return myPlayers;
+  }
+}
+
 void main() {
   final ana = PlayerModel(id: 'p1', name: 'Ana');
   final beto = PlayerModel(id: 'p2', name: 'Beto');
@@ -64,9 +85,15 @@ void main() {
       sessionId: 's26',
       startTime: DateTime(2026, 6, 15, 20, 0),
       teamAScore: 3,
-      teamBScore: 1,
+      teamBScore: 0,
       lineups: [
-        MatchLineupModel(matchId: 'm26', playerId: 'p1', team: 'red', player: ana),
+        MatchLineupModel(
+          matchId: 'm26',
+          playerId: 'p1',
+          team: 'red',
+          isGoalkeeper: true,
+          player: ana,
+        ),
         MatchLineupModel(matchId: 'm26', playerId: 'p2', team: 'red', player: beto),
         MatchLineupModel(matchId: 'm26', playerId: 'p3', team: 'white', player: caio),
       ],
@@ -87,14 +114,9 @@ void main() {
         MatchEventModel(
           matchId: 'm26',
           playerId: 'p2',
+          assistPlayerId: 'p3',
           eventType: 'goal',
           team: 'red',
-        ),
-        MatchEventModel(
-          matchId: 'm26',
-          playerId: 'p3',
-          eventType: 'goal',
-          team: 'white',
         ),
       ],
     ),
@@ -125,18 +147,32 @@ void main() {
     ),
   ];
 
-  setUp(() {
+  void configureServices({
+    AppFeatures features = const AppFeatures.personal(),
+    bool isAdmin = true,
+    List<PlayerModel> myPlayers = const [],
+    bool playerAccountsThrow = false,
+  }) {
     SharedPreferences.setMockInitialValues({});
     setupTestAppServices(
-      features: const AppFeatures.personal(),
+      features: features,
+      permissions: StubPermissionService(adminResult: isAdmin),
+      playerAccounts: _FakePlayerAccounts(
+        myPlayers: myPlayers,
+        shouldThrow: playerAccountsThrow,
+      ),
       players: StubPlayersRepository(players: players),
       matches: _RetroMatchesRepository(matches),
       sessions: _RetroSessionsRepository(sessions),
     );
+  }
+
+  setUp(() {
+    configureServices();
   });
 
   testWidgets(
-    'SeasonStatsScreen -> abre Retrospectiva -> escolhe ano 2026 -> passa stories -> ve Compartilhar',
+    'SeasonStatsScreen -> abre Retrospectiva -> escolhe ano 2026 -> ve Top 3 com PlayerImage',
     (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -146,16 +182,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Abre a Retrospectiva pelo botão da tela de estatísticas
       final openBtn = find.byKey(const Key('open_retrospective_button'));
       expect(openBtn, findsOneWidget);
       await tester.tap(openBtn);
       await tester.pumpAndSettle();
 
-      expect(find.text('Retrospectiva 2027'), findsOneWidget);
       expect(find.text('Compartilhar'), findsOneWidget);
 
-      // Seleciona o ano 2026 no dropdown
       await tester.tap(find.byKey(const Key('retro_year_dropdown')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('2026').last);
@@ -164,20 +197,22 @@ void main() {
       expect(find.text('Retrospectiva 2026'), findsOneWidget);
       expect(find.text('Temporada 2026'), findsOneWidget);
 
-      // Passa para o próximo story com o dedo
       await tester.drag(
         find.byKey(const Key('retro_story_pageview')),
         const Offset(-600, 0),
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Os Donos do Ano'), findsOneWidget);
-      expect(find.textContaining('Ana'), findsWidgets);
+      expect(find.text('Top 3 do Ano'), findsOneWidget);
+      expect(find.text('ARTILHARIA (GOLS)'), findsOneWidget);
+      expect(find.text('ASSISTÊNCIAS'), findsOneWidget);
+      expect(find.text('PARTICIPAÇÕES (G+A)'), findsOneWidget);
+      expect(find.byType(PlayerImage), findsWidgets);
     },
   );
 
   testWidgets(
-    'PlayerDetailScreen -> abre Retrospectiva focada no jogador',
+    'PlayerDetailScreen (admin pessoal) -> abre Retrospectiva focada no jogador com goleiro e ranking',
     (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -198,18 +233,431 @@ void main() {
       await tester.tap(openBtn);
       await tester.pumpAndSettle();
 
-      // Abre na visão do jogador (com nome Ana e botão Compartilhar)
       expect(find.text('Compartilhar'), findsOneWidget);
       expect(find.byKey(const Key('retro_player_dropdown')), findsOneWidget);
 
-      // Alterna para 2026 e verifica o card da Ana
       await tester.tap(find.byKey(const Key('retro_year_dropdown')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('2026').last);
       await tester.pumpAndSettle();
 
       expect(find.text('Ana'), findsWidgets);
-      expect(find.text('SEU ANO EM 2026'), findsOneWidget);
+      expect(find.text('NOTA MÉDIA'), findsOneWidget);
+      expect(find.text('JOGOS NO GOL'), findsOneWidget);
+      expect(find.text('CLEAN SHEETS'), findsOneWidget);
     },
   );
+
+  group('Ano padrao (clock)', () {
+    testWidgets('em janeiro abre o ano anterior', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: YearRetrospectiveScreen(
+            groupId: 'g1',
+            initialMatches: matches,
+            initialPlayers: players,
+            initialSessions: sessions,
+            clock: () => DateTime(2027, 1, 15),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Retrospectiva 2026'), findsOneWidget);
+    });
+
+    testWidgets('em outros meses abre o ano atual', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: YearRetrospectiveScreen(
+            groupId: 'g1',
+            initialMatches: matches,
+            initialPlayers: players,
+            initialSessions: sessions,
+            clock: () => DateTime(2027, 6, 15),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Retrospectiva 2027'), findsOneWidget);
+    });
+
+    testWidgets('sem partidas no ano padrao cai no ano mais recente',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: YearRetrospectiveScreen(
+            groupId: 'g1',
+            initialMatches: matches,
+            initialPlayers: players,
+            initialSessions: sessions,
+            clock: () => DateTime(2028, 5, 10),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Retrospectiva 2027'), findsOneWidget);
+    });
+  });
+
+  group('Permissoes YearRetrospectiveScreen', () {
+    testWidgets('membro comum com vinculo ve grupo e so o proprio jogador sem dropdown',
+        (tester) async {
+      configureServices(isAdmin: false, myPlayers: [ana]);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: YearRetrospectiveScreen(
+            groupId: 'g1',
+            initialYear: 2026,
+            initialMatches: matches,
+            initialPlayers: players,
+            initialSessions: sessions,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('retro_scope_segmented')), findsOneWidget);
+      await tester.tap(find.text('Jogador'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('retro_player_dropdown')), findsNothing);
+      expect(find.text('Ana'), findsOneWidget);
+    });
+
+    testWidgets('membro comum sem vinculo ve so o grupo', (tester) async {
+      configureServices(isAdmin: false, myPlayers: const []);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: YearRetrospectiveScreen(
+            groupId: 'g1',
+            initialYear: 2026,
+            initialMatches: matches,
+            initialPlayers: players,
+            initialSessions: sessions,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('retro_scope_segmented')), findsNothing);
+      expect(find.byKey(const Key('retro_player_dropdown')), findsNothing);
+    });
+
+    testWidgets('membro comum offline/erro em getMyPlayers ve so o grupo',
+        (tester) async {
+      configureServices(isAdmin: false, playerAccountsThrow: true);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: YearRetrospectiveScreen(
+            groupId: 'g1',
+            initialYear: 2026,
+            initialMatches: matches,
+            initialPlayers: players,
+            initialSessions: sessions,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('retro_scope_segmented')), findsNothing);
+      expect(find.byKey(const Key('retro_player_dropdown')), findsNothing);
+    });
+
+    testWidgets('site readonly ve so o grupo', (tester) async {
+      configureServices(
+        features: const AppFeatures.webReadonly(),
+        isAdmin: false,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: YearRetrospectiveScreen(
+            groupId: 'g1',
+            initialYear: 2026,
+            initialMatches: matches,
+            initialPlayers: players,
+            initialSessions: sessions,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('retro_scope_segmented')), findsNothing);
+      expect(find.byKey(const Key('retro_player_dropdown')), findsNothing);
+    });
+
+    testWidgets('Peladex ve grupo e dropdown de qualquer jogador',
+        (tester) async {
+      configureServices(features: const AppFeatures.public(), isAdmin: false);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: YearRetrospectiveScreen(
+            groupId: 'g1',
+            initialYear: 2026,
+            initialMatches: matches,
+            initialPlayers: players,
+            initialSessions: sessions,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('retro_scope_segmented')), findsOneWidget);
+      await tester.tap(find.text('Jogador'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('retro_player_dropdown')), findsOneWidget);
+    });
+  });
+
+  group('Permissoes botao Retrospectiva em PlayerDetailScreen', () {
+    testWidgets('membro comum no proprio perfil ve o botao', (tester) async {
+      configureServices(isAdmin: false, myPlayers: [ana]);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: const PlayerDetailScreen(
+            groupId: 'g1',
+            playerId: 'p1',
+            initialPlayerName: 'Ana',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('open_player_retrospective_button')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('membro comum no perfil de outro jogador NAO ve o botao',
+        (tester) async {
+      configureServices(isAdmin: false, myPlayers: [ana]);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: const PlayerDetailScreen(
+            groupId: 'g1',
+            playerId: 'p2',
+            initialPlayerName: 'Beto',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('open_player_retrospective_button')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('membro comum sem vinculo/offline NAO ve o botao',
+        (tester) async {
+      configureServices(isAdmin: false, playerAccountsThrow: true);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: const PlayerDetailScreen(
+            groupId: 'g1',
+            playerId: 'p1',
+            initialPlayerName: 'Ana',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('open_player_retrospective_button')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('site readonly NAO ve o botao', (tester) async {
+      configureServices(
+        features: const AppFeatures.webReadonly(),
+        isAdmin: false,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: const PlayerDetailScreen(
+            groupId: 'g1',
+            playerId: 'p1',
+            initialPlayerName: 'Ana',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('open_player_retrospective_button')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('Peladex sempre ve o botao', (tester) async {
+      configureServices(features: const AppFeatures.public(), isAdmin: false);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: const PlayerDetailScreen(
+            groupId: 'g1',
+            playerId: 'p2',
+            initialPlayerName: 'Beto',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('open_player_retrospective_button')),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('Compartilhar (Este slide e Retrospectiva completa)', () {
+    testWidgets('Este slide gera 1 imagem sem botoes ou seletores',
+        (tester) async {
+      final capturedWidgets = <Widget>[];
+      List<Uint8List>? sharedImages;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: YearRetrospectiveScreen(
+            groupId: 'g1',
+            initialYear: 2026,
+            initialMatches: matches,
+            initialPlayers: players,
+            initialSessions: sessions,
+            onCaptureSlide: (widget, _) async {
+              capturedWidgets.add(widget);
+              return Uint8List.fromList([1, 2, 3]);
+            },
+            onShareImages: (images, {required filePrefix, required text}) async {
+              sharedImages = images;
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('retro_share_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('retro_share_current_option')), findsOneWidget);
+      expect(find.byKey(const Key('retro_share_all_option')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('retro_share_current_option')));
+      await tester.pumpAndSettle();
+
+      expect(capturedWidgets.length, 1);
+      expect(sharedImages?.length, 1);
+
+      // Renderiza o widget exportado e garante que nao tem botoes nem dropdowns
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(child: capturedWidgets.first),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RetrospectiveExportCard), findsOneWidget);
+      expect(find.byType(ElevatedButton), findsNothing);
+      expect(find.byType(IconButton), findsNothing);
+      expect(find.byType(DropdownButton<int>), findsNothing);
+      expect(find.byType(SegmentedButton<RetrospectiveScope>), findsNothing);
+    });
+
+    testWidgets('Retrospectiva completa gera todos os slides de uma vez',
+        (tester) async {
+      final capturedWidgets = <Widget>[];
+      List<Uint8List>? sharedImages;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: YearRetrospectiveScreen(
+            groupId: 'g1',
+            initialYear: 2026,
+            initialMatches: matches,
+            initialPlayers: players,
+            initialSessions: sessions,
+            onCaptureSlide: (widget, _) async {
+              capturedWidgets.add(widget);
+              return Uint8List.fromList([1, 2, 3]);
+            },
+            onShareImages: (images, {required filePrefix, required text}) async {
+              sharedImages = images;
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('retro_share_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('retro_share_all_option')));
+      await tester.pumpAndSettle();
+
+      expect(capturedWidgets.length, greaterThanOrEqualTo(3));
+      expect(sharedImages?.length, capturedWidgets.length);
+    });
+  });
+
+  testWidgets('omissao de dados vazios: jogador de linha sem gol nao mostra Clean sheets nem Gols',
+      (tester) async {
+    final zeroGoalMatch = MatchModel(
+      id: 'm_zero',
+      sessionId: 's_zero',
+      startTime: DateTime(2026, 7, 1, 20, 0),
+      teamAScore: 0,
+      teamBScore: 0,
+      lineups: [
+        MatchLineupModel(matchId: 'm_zero', playerId: 'p2', team: 'red', player: beto),
+        MatchLineupModel(matchId: 'm_zero', playerId: 'p3', team: 'white', player: caio),
+      ],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        home: YearRetrospectiveScreen(
+          groupId: 'g1',
+          initialPlayerId: 'p2',
+          initialYear: 2026,
+          initialMatches: [zeroGoalMatch],
+          initialPlayers: [beto, caio],
+          initialSessions: [
+            SessionModel(
+              id: 's_zero',
+              groupId: 'g1',
+              title: 'Zero a Zero',
+              sessionDate: DateTime(2026, 7, 1),
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('JOGOS NO GOL'), findsNothing);
+    expect(find.text('CLEAN SHEETS'), findsNothing);
+    expect(find.text('GOLS'), findsNothing);
+    expect(find.text('ASSISTÊNCIAS'), findsNothing);
+    expect(find.text('Suas Conquistas'), findsNothing);
+  });
 }

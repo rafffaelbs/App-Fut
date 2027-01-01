@@ -7,10 +7,10 @@ import 'package:app_do_fut/utils/year_retrospective_builder.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  final ana = PlayerModel(id: 'p1', name: 'Ana');
-  final beto = PlayerModel(id: 'p2', name: 'Beto');
-  final caio = PlayerModel(id: 'p3', name: 'Caio');
-  final davi = PlayerModel(id: 'p4', name: 'Davi');
+  final ana = PlayerModel(id: 'p1', name: 'Ana', icon: 'assets/ana.png');
+  final beto = PlayerModel(id: 'p2', name: 'Beto', icon: 'assets/beto.png');
+  final caio = PlayerModel(id: 'p3', name: 'Caio', icon: 'assets/caio.png');
+  final davi = PlayerModel(id: 'p4', name: 'Davi', icon: 'assets/davi.png');
   final players = [ana, beto, caio, davi];
 
   final sessions = [
@@ -248,5 +248,132 @@ void main() {
     expect(retro.group.topScorer?.value, 2);
     expect(retro.group.topAssist?.playerName, 'Ana');
     expect(retro.group.topAssist?.value, 1);
+  });
+
+  test('resolveDefaultRetrospectiveYear respeita janeiro, outros meses e fallback', () {
+    expect(
+      resolveDefaultRetrospectiveYear([2027, 2026], now: DateTime(2027, 1, 15)),
+      2026,
+    );
+    expect(
+      resolveDefaultRetrospectiveYear([2027, 2026], now: DateTime(2027, 6, 15)),
+      2027,
+    );
+    // Sem partidas em 2028 -> fallback para o mais recente (2027)
+    expect(
+      resolveDefaultRetrospectiveYear([2027, 2026], now: DateTime(2028, 3, 10)),
+      2027,
+    );
+    // Janeiro de 2026 sem partidas em 2025 -> fallback para o mais recente (2027)
+    expect(
+      resolveDefaultRetrospectiveYear([2027, 2026], now: DateTime(2026, 1, 10)),
+      2027,
+    );
+  });
+
+  test('calcula Top 3 gols/assistencias/G+A, posicoes do jogador, nota media e goleiro', () {
+    final gkAna = PlayerModel(id: 'gk1', name: 'Luiza', icon: 'assets/luiza.png');
+    final retroMatches = [
+      ...matches,
+      MatchModel(
+        id: 'm_gk',
+        sessionId: 's26a',
+        startTime: DateTime(2026, 3, 1, 20, 0),
+        teamAScore: 2,
+        teamBScore: 0,
+        lineups: [
+          MatchLineupModel(
+            matchId: 'm_gk',
+            playerId: 'gk1',
+            team: 'red',
+            isGoalkeeper: true,
+            player: gkAna,
+          ),
+          lineup('m_gk', davi, 'white'),
+        ],
+        events: const [
+          MatchEventModel(
+            matchId: 'm_gk',
+            playerId: 'gk1',
+            eventType: 'goal',
+            team: 'red',
+          ),
+        ],
+      ),
+    ];
+
+    final retro = buildYearRetrospective(
+      matches: retroMatches,
+      players: [...players, gkAna],
+      sessions: sessions,
+      year: 2026,
+    );
+
+    // Top 3 do grupo
+    expect(retro.group.topScorers.length, 3);
+    expect(retro.group.topScorers.first.playerName, 'Ana');
+    expect(retro.group.topScorers.first.avatarUrl, 'assets/ana.png');
+    expect(retro.group.topAssists.length, 3);
+    expect(retro.group.topAssists.first.playerName, 'Beto');
+    expect(retro.group.topGA.length, 3);
+    expect(retro.group.topGA.first.playerName, 'Ana');
+    expect(retro.group.topGA.first.value, 6); // 5G + 1A
+
+    // Posições e nota média da Ana (linha)
+    final pAna = retro.playerById('p1')!;
+    expect(pAna.goalsRank, 1);
+    expect(pAna.gaRank, 1);
+    expect(pAna.assistsRank, isNotNull);
+    expect(pAna.averageRating, isNotNull);
+    expect(pAna.gkGames, 0);
+    expect(pAna.gkCleanSheets, 0);
+
+    // Goleira Luiza: 1 jogo no gol, 1 clean sheet, 0 assistências -> assistsRank null
+    final pGk = retro.playerById('gk1')!;
+    expect(pGk.gkGames, 1);
+    expect(pGk.gkCleanSheets, 1);
+    expect(pGk.assistsRank, isNull);
+    expect(pGk.averageRating, isNotNull);
+  });
+
+  test('nao gera placeholders de milestones quando nao ha marcas reais', () {
+    final simples = MatchModel(
+      id: 'm_simple',
+      sessionId: 's_simple',
+      startTime: DateTime(2026, 4, 1, 20, 0),
+      teamAScore: 1,
+      teamBScore: 0,
+      lineups: [
+        lineup('m_simple', ana, 'red'),
+        lineup('m_simple', beto, 'white'),
+      ],
+      events: const [
+        MatchEventModel(
+          matchId: 'm_simple',
+          playerId: 'p1',
+          eventType: 'goal',
+          team: 'red',
+        ),
+      ],
+    );
+
+    final retro = buildYearRetrospective(
+      matches: [simples],
+      players: [ana, beto],
+      sessions: [
+        SessionModel(
+          id: 's_simple',
+          groupId: 'g1',
+          title: 'Pelada Simples',
+          sessionDate: DateTime(2026, 4, 1),
+        ),
+      ],
+      year: 2026,
+    );
+
+    expect(retro.playerById('p2')!.goalsRank, isNull);
+    expect(retro.playerById('p2')!.assistsRank, isNull);
+    expect(retro.playerById('p2')!.gaRank, isNull);
+    expect(retro.playerById('p2')!.milestones, isEmpty);
   });
 }
