@@ -8,6 +8,7 @@ import 'package:app_do_fut/app/app_services.dart';
 import '../constants/cosmetic_effects.dart';
 import '../models/cosmetic_effect.dart';
 import '../theme/app_theme_tokens.dart';
+import '../widgets/shared/player_image.dart';
 import '../utils/constants.dart';
 import '../utils/cosmetic_resolver.dart';
 import '../widgets/shared/app_card.dart';
@@ -1116,12 +1117,17 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                               isCircular: true,
                               child: CircleAvatar(
                                 backgroundColor: effectColor.withValues(alpha: 0.15),
-                                backgroundImage: (player['icon'] != null && (player['icon'] as String).isNotEmpty)
-                                    ? AssetImage(player['icon'] as String)
-                                    : null,
-                                child: (player['icon'] == null || (player['icon'] as String).isEmpty)
-                                    ? Icon(Icons.auto_awesome, color: effectColor, size: 18)
-                                    : null,
+                                child: (player['icon'] != null && (player['icon'] as String).isNotEmpty)
+                                    ? ClipOval(
+                                        child: PlayerImage(
+                                          icon: player['icon'] as String,
+                                          width: 40,
+                                          height: 40,
+                                          fit: BoxFit.cover,
+                                          fallback: Icon(Icons.auto_awesome, color: effectColor, size: 18),
+                                        ),
+                                      )
+                                    : Icon(Icons.auto_awesome, color: effectColor, size: 18),
                               ),
                             ),
                             title: PlayerNameText(

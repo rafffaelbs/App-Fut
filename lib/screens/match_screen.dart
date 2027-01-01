@@ -18,7 +18,11 @@ import '../utils/roster_utils.dart';
 import '../utils/match_lineup_builder.dart';
 import '../services/coringa_config_store.dart';
 import '../services/group_bootstrap.dart';
+import '../domain/repositories/action_logs_repository.dart';
+import 'live_queue_screen.dart';
+import '../services/device_id_store.dart';
 import '../services/match_state_store.dart';
+import '../utils/match_conflict_detector.dart';
 import '../services/substitution_store.dart';
 import '../services/team_style_manager.dart';
 import '../services/troca_store.dart';
@@ -148,12 +152,25 @@ class _MatchScreenState extends State<MatchScreen>
     _loadMatchState().then((_) => _refreshSessionSettings());
     // Reenvia partidas que ficaram pendentes (ex.: sem internet na última vez).
     AppServices.instance.outbox.flush();
+    if (AppServices.instance.features.hasCloudDraftSync &&
+        widget.groupId.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _checkActiveEditorOnOpen();
+      });
+      _editorHeartbeatTimer = Timer.periodic(
+        const Duration(minutes: 5),
+        (_) => _renewEditorHeartbeat(),
+      );
+    }
   }
+
+  Timer? _editorHeartbeatTimer;
 
   @override
   void dispose() {
     _matchTimer?.cancel();
     _cloudSyncDebounce?.cancel();
+    _editorHeartbeatTimer?.cancel();
     _tabController.dispose();
     _highlightedPlayer.dispose();
     _audioPlayer.dispose();
@@ -278,6 +295,164 @@ class _MatchScreenState extends State<MatchScreen>
   /// silenciosamente (fica só local) se estiver offline -- o cache local
   /// via SharedPreferences continua sendo a fonte imediata de verdade.
   bool _cloudSyncInFlight = false;
+  String? _takenOverByName;
+  String? _myEditorName;
+
+  Future<String> _resolveMyEditorName() async {
+    if (_myEditorName != null && _myEditorName!.isNotEmpty) {
+      return _myEditorName!;
+    }
+    try {
+      final me =
+          await AppServices.instance.members.getMyMembership(widget.groupId);
+      final name = me?.player?.name.trim();
+      if (name != null && name.isNotEmpty) {
+        _myEditorName = name;
+        return name;
+      }
+    } catch (_) {}
+    return 'Admin';
+  }
+
+  Future<void> _checkActiveEditorOnOpen() async {
+    if (!mounted ||
+        !AppServices.instance.features.hasCloudDraftSync ||
+        widget.groupId.isEmpty) {
+      return;
+    }
+    try {
+      final myDeviceId = await DeviceIdStore.getOrCreate();
+      final remoteExtras = await AppServices.instance.sessions
+          .getLiveExtras(widget.tournamentId)
+          .timeout(const Duration(seconds: 6));
+      final other = MatchConflictDetector.activeOtherEditor(
+        remoteExtras,
+        myDeviceId: myDeviceId,
+      );
+      if (other == null || !mounted) return;
+
+      final mins = DateTime.now().toUtc().difference(other.at).inMinutes;
+      final elapsedLabel = mins <= 1 ? 'há menos de 1 min' : 'há $mins min';
+
+      setState(() => _takenOverByName = other.name);
+
+      final action = await showDialog<String>(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => AlertDialog(
+          title: Text('${other.name} está anotando ($elapsedLabel)'),
+          content: const Text(
+            'Apenas um celular deve anotar por vez para evitar conflitos. '
+            'Você pode acompanhar a fila ou assumir a anotação.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop('watch'),
+              child: const Text('Só olhar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop('takeover'),
+              child: const Text('Assumir'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      if (action == 'watch') {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (_) => LiveQueueScreen(
+              groupId: widget.groupId,
+            ),
+          ),
+        );
+      } else if (action == 'takeover') {
+        await _confirmAndTakeover(previousEditor: other.name);
+      }
+    } catch (_) {
+      // Sem internet: segue normal.
+    }
+  }
+
+  Future<void> _renewEditorHeartbeat() async {
+    if (!mounted ||
+        _takenOverByName != null ||
+        !AppServices.instance.features.hasCloudDraftSync ||
+        widget.groupId.isEmpty) {
+      return;
+    }
+    await _syncToCloud();
+  }
+
+  Future<void> _confirmAndTakeover({String? previousEditor}) async {
+    if (!mounted) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Assumir anotação?'),
+        content: const Text(
+          'Os gols e trocas da partida em andamento no outro celular não vêm '
+          'junto (melhor assumir entre duas partidas). O rascunho local desta '
+          'pelada será recarregado da nuvem.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Assumir'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    try {
+      final myDeviceId = await DeviceIdStore.getOrCreate();
+      final editorName = await _resolveMyEditorName();
+      final currentRemote = await AppServices.instance.sessions
+              .getLiveExtras(widget.tournamentId)
+              .timeout(const Duration(seconds: 6)) ??
+          <String, dynamic>{'v': 1};
+      final updatedExtras = Map<String, dynamic>.from(currentRemote);
+      updatedExtras['v'] = updatedExtras['v'] ?? 1;
+      updatedExtras['editor'] = {
+        'device_id': myDeviceId,
+        'name': editorName,
+        'at': DateTime.now().toUtc().toIso8601String(),
+      };
+      // Só descarta o rascunho local depois de gravar no servidor.
+      await AppServices.instance.sessions
+          .updateLiveExtras(widget.tournamentId, updatedExtras)
+          .timeout(const Duration(seconds: 10));
+
+      await MatchStateStore(widget.tournamentId).clearSession();
+      if (!mounted) return;
+      setState(() => _takenOverByName = null);
+      await _loadMatchState();
+
+      await AppServices.instance.actionLogs.log(
+        groupId: widget.groupId,
+        action: ActionLogsRepository.actionSessionTakeover,
+        details: {
+          'session_id': widget.tournamentId,
+          if (previousEditor != null && previousEditor.isNotEmpty)
+            'previous_editor': previousEditor,
+        },
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Sem internet: não foi possível assumir. Seu rascunho local foi mantido.',
+          ),
+        ),
+      );
+    }
+  }
 
   Future<void> _syncToCloud() async {
     if (widget.groupId.isEmpty || presentPlayers.isEmpty) return;
@@ -288,6 +463,26 @@ class _MatchScreenState extends State<MatchScreen>
     }
     _cloudSyncInFlight = true;
     try {
+      final myDeviceId = await DeviceIdStore.getOrCreate();
+      // SH6 2.1: antes de gravar, conferir se outro aparelho assumiu a anotação.
+      try {
+        final remoteExtras = await AppServices.instance.sessions
+            .getLiveExtras(widget.tournamentId)
+            .timeout(const Duration(seconds: 6));
+        final other = MatchConflictDetector.activeOtherEditor(
+          remoteExtras,
+          myDeviceId: myDeviceId,
+        );
+        if (other != null) {
+          if (mounted && _takenOverByName != other.name) {
+            setState(() => _takenOverByName = other.name);
+          }
+          return;
+        }
+      } catch (_) {
+        // Sem internet: quem já anota continua normal.
+      }
+
       final redIds = teamRed.map((p) => _pid(p)).toSet();
       final whiteIds = teamWhite.map((p) => _pid(p)).toSet();
       final gkRedId = activeGkRed != null ? _pid(activeGkRed!) : null;
@@ -345,9 +540,19 @@ class _MatchScreenState extends State<MatchScreen>
           gkRed: gkRedId,
           gkWhite: gkWhiteId,
         );
+        final editorName = await _resolveMyEditorName();
+        final extrasJson = Map<String, dynamic>.from(liveExtras.toJson());
+        extrasJson['editor'] = {
+          'device_id': myDeviceId,
+          'name': editorName,
+          'at': DateTime.now().toUtc().toIso8601String(),
+        };
         await AppServices.instance.sessions
-            .updateLiveExtras(widget.tournamentId, liveExtras.toJson())
+            .updateLiveExtras(widget.tournamentId, extrasJson)
             .timeout(const Duration(seconds: 10));
+        if (mounted && _takenOverByName != null) {
+          setState(() => _takenOverByName = null);
+        }
       } catch (e) {
         debugPrint('Error syncing session live_extras to Supabase: $e');
       }
@@ -1414,6 +1619,68 @@ class _MatchScreenState extends State<MatchScreen>
       ),
       body: Column(
         children: [
+          if (_takenOverByName != null)
+            Material(
+              color: tokens.warning.withValues(alpha: 0.16),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(
+                  children: [
+                    Icon(Icons.sync_disabled, size: 18, color: tokens.warning),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '$_takenOverByName assumiu a anotação',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: tokens.textPrimary,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => _confirmAndTakeover(
+                        previousEditor: _takenOverByName,
+                      ),
+                      child: const Text('Assumir de volta'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ValueListenableBuilder<String?>(
+            valueListenable: AppServices.instance.outbox.lastError,
+            builder: (context, err, _) {
+              if (err == null || !err.contains('esperando confirmação')) {
+                return const SizedBox.shrink();
+              }
+              return Material(
+                color: tokens.accentSoft,
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  child: Row(
+                    children: [
+                      Icon(Icons.info_outline,
+                          size: 18, color: tokens.accentText),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '1 partida ficou esperando confirmação',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: tokens.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
           MatchScoreboard(
             scoreRed: scoreRed,
             scoreWhite: scoreWhite,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../shared/player_image.dart';
 import '../../utils/rating_calculator.dart';
 import '../shared/player_name_text.dart';
 
@@ -36,8 +37,17 @@ class MatchPitchPlayer extends StatelessWidget {
                 child: CircleAvatar(
                   radius: 18,
                   backgroundColor: const Color(0xFF1E293B),
-                  backgroundImage: player['icon'] != null ? AssetImage(player['icon']) : null,
-                  child: player['icon'] == null ? Text(player['name'][0].toUpperCase(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)) : null
+                  child: player['icon'] != null && player['icon'].toString().isNotEmpty
+                      ? ClipOval(
+                          child: PlayerImage(
+                            icon: player['icon'].toString(),
+                            width: 36,
+                            height: 36,
+                            fit: BoxFit.cover,
+                            fallback: Text(player['name'][0].toUpperCase(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+                          ),
+                        )
+                      : Text(player['name'][0].toUpperCase(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
                 )
               ),
               if (isMotm && stats['nota'] >= 7.0) 

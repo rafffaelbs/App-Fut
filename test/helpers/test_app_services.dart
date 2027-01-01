@@ -2,7 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:app_do_fut/app/app_features.dart';
 import 'package:app_do_fut/app/app_services.dart';
 import 'package:app_do_fut/domain/repositories/action_logs_repository.dart';
+import 'package:app_do_fut/domain/repositories/conflicts_repository.dart';
 import 'package:app_do_fut/domain/repositories/custom_badges_repository.dart';
+import 'package:app_do_fut/domain/repositories/player_photos_repository.dart';
 import 'package:app_do_fut/domain/repositories/groups_repository.dart';
 import 'package:app_do_fut/domain/repositories/match_history_store.dart';
 import 'package:app_do_fut/domain/repositories/matches_repository.dart';
@@ -17,6 +19,7 @@ import 'package:app_do_fut/domain/services/auth_service.dart';
 import 'package:app_do_fut/domain/services/live_queue_service.dart';
 import 'package:app_do_fut/domain/services/match_outbox.dart';
 import 'package:app_do_fut/domain/services/permission_service.dart';
+import 'package:app_do_fut/models/action_log_entry.dart';
 import 'package:app_do_fut/models/group_member_model.dart';
 import 'package:app_do_fut/models/group_model.dart';
 import 'package:app_do_fut/models/match_event_model.dart';
@@ -377,6 +380,10 @@ class StubMatchesRepository implements MatchesRepository {
       cachedMatches;
 
   @override
+  Future<List<MatchModel>> getMatchesBySessionFromServer(String sessionId) =>
+      getMatchesBySession(sessionId);
+
+  @override
   Future<List<MatchModel>?> getCachedMatchesByGroup(String groupId) async =>
       cachedMatches;
 
@@ -408,8 +415,47 @@ class StubSessionArrivalsRepository implements SessionArrivalsRepository {
 }
 
 class StubActionLogsRepository implements ActionLogsRepository {
+  final List<Map<String, dynamic>> logged = [];
+  List<ActionLogEntry> entriesToReturn = const [];
+  bool throwOnLog = false;
+  bool throwOnGetLogs = false;
+
   @override
-  Future<void> log({required String groupId, required String action, String? targetPlayerId, Map<String, dynamic> details = const {}}) async {}
+  Future<void> log({
+    required String groupId,
+    required String action,
+    String? targetPlayerId,
+    Map<String, dynamic> details = const {},
+  }) async {
+    if (throwOnLog) throw Exception('log error');
+    logged.add({
+      'group_id': groupId,
+      'action': action,
+      'target_player_id': targetPlayerId,
+      'details': details,
+    });
+  }
+
+  @override
+  Future<List<ActionLogEntry>> getLogs(
+    String groupId, {
+    int limit = 50,
+    int offset = 0,
+    String? actorId,
+    String? action,
+  }) async {
+    if (throwOnGetLogs) throw Exception('network error');
+    var list = entriesToReturn;
+    if (actorId != null) {
+      list = list.where((e) => e.actorId == actorId).toList();
+    }
+    if (action != null) {
+      list = list.where((e) => e.action == action).toList();
+    }
+    if (offset >= list.length) return const [];
+    final end = (offset + limit).clamp(0, list.length);
+    return list.sublist(offset, end);
+  }
 }
 
 class StubPlayerAccountRepository implements PlayerAccountRepository {
@@ -433,6 +479,9 @@ AppServices setupTestAppServices({
   PlayerAccountRepository? playerAccounts,
   ShareLinkRepository? shareLinks,
   LiveQueueService? liveQueue,
+  ActionLogsRepository? actionLogs,
+  ConflictsRepository? conflicts,
+  PlayerPhotosRepository? playerPhotos,
 }) {
   final services = AppServices(
     features: features ?? AppFeatures.personal(),
@@ -444,7 +493,7 @@ AppServices setupTestAppServices({
     sessions: sessions ?? StubSessionsRepository(),
     matches: matches ?? StubMatchesRepository(),
     sessionArrivals: StubSessionArrivalsRepository(),
-    actionLogs: StubActionLogsRepository(),
+    actionLogs: actionLogs ?? StubActionLogsRepository(),
     auth: auth ?? StubAuthService(),
     permissions: permissions ?? StubPermissionService(),
     outbox: outbox ?? StubMatchOutbox(),
@@ -452,6 +501,8 @@ AppServices setupTestAppServices({
     customBadges: StubCustomBadgesRepository(),
     shareLinks: shareLinks,
     liveQueue: liveQueue,
+    conflicts: conflicts,
+    playerPhotos: playerPhotos,
   );
   AppServices.instance = services;
   return services;

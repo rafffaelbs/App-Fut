@@ -14,6 +14,7 @@ import '../utils/stats_calculator.dart';
 import '../widgets/shared/app_card.dart';
 import '../widgets/shared/app_page_header.dart';
 import '../widgets/shared/app_state_views.dart';
+import '../widgets/shared/player_image.dart';
 
 class PlayerComparisonScreen extends StatefulWidget {
   final String groupId;
@@ -350,7 +351,7 @@ class _PlayerComparisonScreenState extends State<PlayerComparisonScreen> {
               ? ClipOval(
                   child: Padding(
                     padding: const EdgeInsets.all(4),
-                    child: Image.asset(icon, fit: BoxFit.contain),
+                    child: PlayerImage(icon: icon, fit: BoxFit.contain),
                   ),
                 )
               : Text(

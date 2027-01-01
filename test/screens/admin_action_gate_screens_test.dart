@@ -267,6 +267,8 @@ void main() {
       expect(find.text('Usar senha'), findsOneWidget);
 
       // Ao clicar em 'Usar senha' sem senha cadastrada, abre diálogo para criar senha
+      await tester.ensureVisible(find.text('Usar senha'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Usar senha'));
       await tester.pumpAndSettle();
 

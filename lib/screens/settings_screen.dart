@@ -15,6 +15,8 @@ import 'manage_members_screen.dart';
 import 'manage_seasons_screen.dart';
 import 'manage_join_requests_screen.dart';
 import 'manage_formations_screen.dart';
+import 'action_logs_screen.dart';
+import 'conflicts_screen.dart';
 import 'share_link_screen.dart';
 import '../services/admin_action_gate.dart';
 
@@ -54,10 +56,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // Segurança do administrador
   String _adminGateMode = AdminGatePrefs.modeDevice;
   bool _hasAdminPassword = false;
+  int _pendingConflictsCount = 0;
 
   @override
   void initState() {
     super.initState();
+    _loadPendingConflicts();
     _loadPreferences();
   }
 
@@ -812,6 +816,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Future<void> _loadPendingConflicts() async {
+    final repo = AppServices.instance.conflicts;
+    if (repo == null) return;
+    try {
+      final count = await repo.countPending(widget.groupId);
+      if (mounted) setState(() => _pendingConflictsCount = count);
+    } catch (_) {}
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = context.appTokens;
@@ -1045,6 +1058,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 ShareLinkScreen(groupId: widget.groupId),
                           ),
                         );
+                      },
+                    ),
+                  if (features.hasAuditLog)
+                    _buildNavigationTile(
+                      icon: Icons.history,
+                      iconColor: tokens.accentText,
+                      title: 'Registro de ações',
+                      subtitle:
+                          'Veja quem criou, editou ou excluiu itens no grupo.',
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) =>
+                                ActionLogsScreen(groupId: widget.groupId),
+                          ),
+                        );
+                      },
+                    ),
+                  if (AppServices.instance.conflicts != null)
+                    _buildNavigationTile(
+                      icon: Icons.merge_type,
+                      iconColor: tokens.accentText,
+                      title: _pendingConflictsCount > 0
+                          ? 'Revisar conflitos ($_pendingConflictsCount pendente${_pendingConflictsCount > 1 ? 's' : ''})'
+                          : 'Revisar conflitos',
+                      subtitle:
+                          'Partidas repetidas aguardando decisão e possíveis cadastros duplicados.',
+                      onTap: () async {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) =>
+                                ConflictsScreen(groupId: widget.groupId),
+                          ),
+                        );
+                        _loadPendingConflicts();
                       },
                     ),
 

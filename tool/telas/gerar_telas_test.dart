@@ -21,6 +21,7 @@ import 'package:app_do_fut/domain/services/auth_service.dart';
 import 'package:app_do_fut/domain/services/backup_service.dart';
 import 'package:app_do_fut/domain/services/match_outbox.dart';
 import 'package:app_do_fut/domain/services/permission_service.dart';
+import 'package:app_do_fut/models/action_log_entry.dart';
 import 'package:app_do_fut/models/group_member_model.dart';
 import 'package:app_do_fut/models/group_model.dart';
 import 'package:app_do_fut/models/match_event_model.dart';
@@ -728,6 +729,10 @@ class _FakeMatchesRepo implements MatchesRepository {
   Future<List<MatchModel>?> getCachedMatchesByGroup(String groupId) async =>
       _DemoData.matches;
   @override
+  Future<List<MatchModel>> getMatchesBySessionFromServer(String sessionId) =>
+      getMatchesBySession(sessionId);
+
+  @override
   Future<List<MatchModel>> getMatchesBySession(String sessionId) async =>
       _DemoData.matches.where((m) => m.sessionId == sessionId).toList();
   @override
@@ -867,6 +872,16 @@ class _FakeActionLogsRepo implements ActionLogsRepository {
     String? targetPlayerId,
     Map<String, dynamic> details = const {},
   }) async {}
+
+  @override
+  Future<List<ActionLogEntry>> getLogs(
+    String groupId, {
+    int limit = 50,
+    int offset = 0,
+    String? actorId,
+    String? action,
+  }) async =>
+      const [];
 }
 
 class _FakePlayerAccountRepo implements PlayerAccountRepository {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme_tokens.dart';
+import 'player_image.dart';
 import '../../utils/cosmetic_resolver.dart';
 import '../../utils/overall_calculator.dart';
 import '../player/fifa_card.dart';
@@ -65,11 +66,10 @@ class RankAvatar extends StatelessWidget {
             : tokens.textPrimary;
 
         final Widget photoChild = hasIcon
-            ? Image.asset(
-                icon,
+            ? PlayerImage(
+                icon: icon,
                 fit: BoxFit.contain,
-                gaplessPlayback: true,
-                errorBuilder: (_, _, _) => Center(
+                fallback: Center(
                   child: Text(
                     name.isNotEmpty ? name[0].toUpperCase() : '?',
                     style: TextStyle(

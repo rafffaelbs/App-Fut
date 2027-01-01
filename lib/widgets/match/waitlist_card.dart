@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_theme_tokens.dart';
+import '../shared/player_image.dart';
 import '../../utils/overall_calculator.dart';
 import '../shared/app_card.dart';
 import '../shared/player_name_text.dart';
@@ -37,16 +38,29 @@ class WaitlistCard extends StatelessWidget {
           backgroundColor: isNextTeam
               ? tokens.accentSoft
               : tokens.surfaceAlt,
-          backgroundImage: iconPath != null ? AssetImage(iconPath) : null,
-          child: iconPath == null
-              ? Text(
+          child: iconPath != null && iconPath.isNotEmpty
+              ? ClipOval(
+                  child: PlayerImage(
+                    icon: iconPath,
+                    width: 40,
+                    height: 40,
+                    fit: BoxFit.cover,
+                    fallback: Text(
+                      "${index + 1}º",
+                      style: TextStyle(
+                        color: isNextTeam ? tokens.accentText : tokens.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                )
+              : Text(
                   "${index + 1}º",
                   style: TextStyle(
                     color: isNextTeam ? tokens.accentText : tokens.textPrimary,
                     fontWeight: FontWeight.w600,
                   ),
-                )
-              : null,
+                ),
         ),
         title: PlayerNameText(
           name: player['name'].toString(),

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../../../domain/repositories/action_logs_repository.dart';
+import '../../../models/action_log_entry.dart';
 import '../../../domain/repositories/custom_badges_repository.dart';
 import '../../../domain/repositories/match_history_store.dart';
 import '../../../domain/services/auth_service.dart';
@@ -122,4 +123,14 @@ class NoopActionLogsRepository implements ActionLogsRepository {
     String? targetPlayerId,
     Map<String, dynamic> details = const {},
   }) async {}
+
+  @override
+  Future<List<ActionLogEntry>> getLogs(
+    String groupId, {
+    int limit = 50,
+    int offset = 0,
+    String? actorId,
+    String? action,
+  }) async =>
+      const [];
 }

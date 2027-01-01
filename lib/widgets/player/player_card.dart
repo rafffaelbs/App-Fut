@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme_tokens.dart';
+import '../shared/player_image.dart';
 import '../../utils/rating_calculator.dart';
 import '../shared/app_card.dart';
 import '../shared/player_avatar_frame.dart';
@@ -48,7 +49,7 @@ class PlayerCard extends StatelessWidget {
                   ? ClipOval(
                       child: Padding(
                         padding: const EdgeInsets.all(6),
-                        child: Image.asset(iconPath, fit: BoxFit.contain),
+                        child: PlayerImage(icon: iconPath, fit: BoxFit.contain),
                       ),
                     )
                   : Text(

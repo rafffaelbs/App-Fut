@@ -6,6 +6,7 @@ import '../../domain/services/setup_outbox_info.dart'
 import 'package:flutter/services.dart';
 
 import '../../app/app_services.dart';
+import '../../services/partial_match_discard_helper.dart';
 import '../../models/team_style.dart';
 import '../../services/troca_store.dart';
 import '../../theme/app_theme_tokens.dart';
@@ -789,21 +790,113 @@ class FailedMatchCard extends StatelessWidget {
                 icon: const Icon(Icons.delete_outline, size: 14),
                 label: const Text("Descartar", style: TextStyle(fontSize: 12)),
                 onPressed: () async {
+                  final isMatchJob = job['match'] is Map &&
+                      AppServices.instance.features.hasCloudDraftSync;
+                  if (!isMatchJob) {
+                    final confirmed = await showAppConfirmDialog(
+                      context,
+                      title: "Descartar item?",
+                      message:
+                          "Este item será removido deste aparelho e não será enviado ao servidor. "
+                          "Você pode copiar os dados antes de descartar para não perder as informações.\n\n"
+                          "Deseja realmente descartar este item?",
+                      confirmLabel: "Descartar",
+                      cancelLabel: "Cancelar",
+                      destructive: true,
+                    );
+                    if (confirmed) {
+                      await AppServices.instance.outbox.discardFailed(matchId);
+                      if (context.mounted) onUpdated();
+                    }
+                    return;
+                  }
+
+                  final state = await PartialMatchDiscardHelper.inspectFailedJob(
+                    job,
+                    AppServices.instance.matches,
+                  );
+                  if (!context.mounted) return;
+
+                  if (state == PartialMatchServerState.checkFailed) {
+                    final localOnly = await showAppConfirmDialog(
+                      context,
+                      title: "Sem conexão com o servidor",
+                      message:
+                          "Não foi possível conferir se esta partida ficou pela metade no servidor.",
+                      confirmLabel:
+                          "Descartar só deste celular (pode sobrar um pedaço no servidor)",
+                      cancelLabel: "Cancelar",
+                      destructive: true,
+                    );
+                    if (localOnly) {
+                      await PartialMatchDiscardHelper.discardFailedJob(
+                        job: job,
+                        matchesRepo: AppServices.instance.matches,
+                        outbox: AppServices.instance.outbox,
+                        forceLocalOnly: true,
+                      );
+                      if (context.mounted) onUpdated();
+                    }
+                    return;
+                  }
+
+                  final String message;
+                  switch (state) {
+                    case PartialMatchServerState.incomplete:
+                      message =
+                          "Esta partida ficou pela metade no servidor. Ao descartar, "
+                          "ela será apagada do servidor e removida deste celular.";
+                      break;
+                    case PartialMatchServerState.complete:
+                      message =
+                          "Esta partida já está completa no servidor. Ao descartar, "
+                          "ela será mantida no servidor e removida apenas da fila deste celular.";
+                      break;
+                    case PartialMatchServerState.notFound:
+                    case PartialMatchServerState.checkFailed:
+                      message =
+                          "Esta partida não está no servidor. Ao descartar, "
+                          "ela será removida apenas deste celular.";
+                      break;
+                  }
+
                   final confirmed = await showAppConfirmDialog(
                     context,
-                    title: "Descartar item?",
-                    message:
-                        "Este item será removido deste aparelho e não será enviado ao servidor. "
-                        "Você pode copiar os dados antes de descartar para não perder as informações.\n\n"
-                        "Deseja realmente descartar este item?",
+                    title: "Descartar partida?",
+                    message: message,
                     confirmLabel: "Descartar",
                     cancelLabel: "Cancelar",
                     destructive: true,
                   );
-                  if (confirmed) {
-                    await AppServices.instance.outbox.discardFailed(matchId);
-                    if (context.mounted) {
-                      onUpdated();
+                  if (!confirmed || !context.mounted) return;
+
+                  try {
+                    await PartialMatchDiscardHelper.discardFailedJob(
+                      job: job,
+                      matchesRepo: AppServices.instance.matches,
+                      outbox: AppServices.instance.outbox,
+                    );
+                    if (context.mounted) onUpdated();
+                  } catch (_) {
+                    if (!context.mounted) return;
+                    final localOnly = await showAppConfirmDialog(
+                      context,
+                      title: "Não foi possível apagar no servidor",
+                      message:
+                          "Sem internet ou sem permissão para apagar a partida parcial no servidor.",
+                      confirmLabel:
+                          "Descartar só deste celular (pode sobrar um pedaço no servidor)",
+                      cancelLabel: "Cancelar",
+                      destructive: true,
+                    );
+                    if (localOnly) {
+                      await PartialMatchDiscardHelper.discardFailedJob(
+                        job: job,
+                        matchesRepo: AppServices.instance.matches,
+                        outbox: AppServices.instance.outbox,
+                        forceLocalOnly: true,
+                      );
+                      if (context.mounted) onUpdated();
                     }
                   }
                 },

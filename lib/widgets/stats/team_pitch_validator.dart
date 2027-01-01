@@ -6,6 +6,7 @@ import '../../constants/app_colors.dart';
 import '../../models/match_model.dart';
 import '../../models/player_model.dart';
 import '../../theme/app_theme_tokens.dart';
+import '../shared/player_image.dart';
 import '../../utils/overall_calculator.dart';
 import '../../utils/tactical_formation.dart';
 import '../../utils/team_stats_calculator.dart';
@@ -83,18 +84,10 @@ class _TeamPitchValidatorState extends State<TeamPitchValidator> {
     }
 
     final path = iconPath.trim();
-    if (path.startsWith('http://') || path.startsWith('https://')) {
-      return Image.network(
-        path,
-        fit: BoxFit.contain,
-        errorBuilder: (_, _, _) => fallback(),
-      );
-    }
-
-    return Image.asset(
-      path,
+    return PlayerImage(
+      icon: path,
       fit: BoxFit.contain,
-      errorBuilder: (_, _, _) => fallback(),
+      fallback: fallback(),
     );
   }
 

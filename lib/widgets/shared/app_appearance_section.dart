@@ -145,7 +145,10 @@ class AppAppearanceSection extends StatelessWidget {
                     }
                   },
                   style: ButtonStyle(
-                    visualDensity: VisualDensity.compact,
+                    minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
+                    fixedSize: const WidgetStatePropertyAll(Size.fromHeight(48)),
+                    tapTargetSize: MaterialTapTargetSize.padded,
+                    visualDensity: VisualDensity.standard,
                     shape: WidgetStateProperty.all(
                       RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(tokens.controlRadius),

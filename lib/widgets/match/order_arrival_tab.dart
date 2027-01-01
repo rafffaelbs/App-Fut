@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme_tokens.dart';
+import '../shared/player_image.dart';
 import '../shared/app_card.dart';
 import '../shared/app_state_views.dart';
 import '../shared/player_avatar_frame.dart';
@@ -143,20 +144,35 @@ class OrderArrivalTab extends StatelessWidget {
                                 isCircular: true,
                                 child: CircleAvatar(
                                   backgroundColor: tokens.surfaceAlt,
-                                  backgroundImage:
-                                      displayList[i]['icon'] != null
-                                          ? AssetImage(displayList[i]['icon'])
-                                          : null,
-                                  child: displayList[i]['icon'] == null
-                                      ? Text(
+                                  child: displayList[i]['icon'] != null &&
+                                          displayList[i]['icon']
+                                              .toString()
+                                              .isNotEmpty
+                                      ? ClipOval(
+                                          child: PlayerImage(
+                                            icon: displayList[i]['icon']
+                                                .toString(),
+                                            width: 40,
+                                            height: 40,
+                                            fit: BoxFit.cover,
+                                            fallback: Text(
+                                              displayList[i]['name'][0]
+                                                  .toUpperCase(),
+                                              style: TextStyle(
+                                                color: tokens.textPrimary,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ),
+                                        )
+                                      : Text(
                                           displayList[i]['name'][0]
                                               .toUpperCase(),
                                           style: TextStyle(
                                             color: tokens.textPrimary,
                                             fontWeight: FontWeight.bold,
                                           ),
-                                        )
-                                      : null,
+                                        ),
                                 ),
                               ),
                               if (!desistiu)

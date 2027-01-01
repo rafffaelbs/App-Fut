@@ -14,6 +14,7 @@ import 'data/local/local_matches_repository.dart';
 import 'data/local/local_membership_repository.dart';
 import 'data/local/local_permission_service.dart';
 import 'data/local/local_player_account_repository.dart';
+import 'data/local/local_player_photos_repository.dart';
 import 'data/local/local_players_repository.dart';
 import 'data/local/local_seasons_repository.dart';
 import 'data/local/local_session_arrivals_repository.dart';
@@ -115,6 +116,7 @@ Future<AppDatabase> bootstrapPublic({
     customBadges: customBadges,
     diagnostics: null,
     backup: backup,
+    playerPhotos: LocalPlayerPhotosRepository(db),
   );
 
   return db;

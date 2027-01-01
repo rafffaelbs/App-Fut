@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme_tokens.dart';
+import '../widgets/shared/player_image.dart';
 import '../utils/overall_calculator.dart';
 import '../utils/player_identity.dart';
 import '../widgets/shared/app_card.dart';
@@ -169,22 +170,30 @@ class _DraftScreenState extends State<DraftScreen> {
     AppThemeTokens tokens, {
     double radius = 18,
   }) {
+    final fallbackText = Text(
+      (p['name'] as String).isNotEmpty
+          ? (p['name'] as String)[0].toUpperCase()
+          : '?',
+      style: TextStyle(
+        color: tokens.textPrimary,
+        fontWeight: FontWeight.bold,
+        fontSize: radius * 0.8,
+      ),
+    );
     return CircleAvatar(
       radius: radius,
       backgroundColor: tokens.surfaceAlt,
-      backgroundImage: p['icon'] != null ? AssetImage(p['icon']) : null,
-      child: p['icon'] == null
-          ? Text(
-              (p['name'] as String).isNotEmpty
-                  ? (p['name'] as String)[0].toUpperCase()
-                  : '?',
-              style: TextStyle(
-                color: tokens.textPrimary,
-                fontWeight: FontWeight.bold,
-                fontSize: radius * 0.8,
+      child: p['icon'] != null && p['icon'].toString().isNotEmpty
+          ? ClipOval(
+              child: PlayerImage(
+                icon: p['icon'].toString(),
+                width: radius * 2,
+                height: radius * 2,
+                fit: BoxFit.cover,
+                fallback: fallbackText,
               ),
             )
-          : null,
+          : fallbackText,
     );
   }
 

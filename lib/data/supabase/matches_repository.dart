@@ -7,17 +7,24 @@ import '../../models/match_lineup_model.dart';
 import '../../models/match_event_model.dart';
 import '../../models/rating_history_model.dart';
 import 'supabase_match_outbox.dart';
+import '../../domain/repositories/action_logs_repository.dart';
 import '../../domain/repositories/matches_repository.dart';
 import '../../services/offline_cooldown.dart';
 
 class SupabaseMatchesRepository implements MatchesRepository {
   final SupabaseClient _client;
   final CacheStore _cache;
+  final ActionLogsRepository? _logs;
+  final Set<String> _loggedMatchCreates = {};
   static const _uuid = Uuid();
 
-  SupabaseMatchesRepository({SupabaseClient? client, CacheStore? cache})
-      : _client = client ?? supabase,
-        _cache = cache ?? CacheStore();
+  SupabaseMatchesRepository({
+    SupabaseClient? client,
+    CacheStore? cache,
+    ActionLogsRepository? logsRepo,
+  })  : _client = client ?? supabase,
+        _cache = cache ?? CacheStore(),
+        _logs = logsRepo;
 
   static const Duration _netTimeout = Duration(seconds: 8);
   bool _lastLoadFromCache = false;
@@ -251,6 +258,22 @@ class SupabaseMatchesRepository implements MatchesRepository {
   /// - Results are cached locally so a slow/flaky connection doesn't mean a
   ///   blank screen -- same pattern as PlayersRepository.getPlayersByGroup.
   @override
+  Future<List<MatchModel>> getMatchesBySessionFromServer(
+    String sessionId,
+  ) async {
+    final response = await _client
+        .from('matches')
+        .select('*, match_lineups(*, players(*)), match_events(*)')
+        .eq('session_id', sessionId)
+        .order('played_at', ascending: true)
+        .timeout(_netTimeout);
+    return (response as List)
+        .whereType<Map>()
+        .map((item) => MatchModel.fromMap(Map<String, dynamic>.from(item)))
+        .toList();
+  }
+
+  @override
   Future<List<MatchModel>?> getCachedMatchesByGroup(String groupId) async {
     final cacheKey = 'matches:group:$groupId';
     final cached = await _cache.read(cacheKey);
@@ -378,6 +401,26 @@ class SupabaseMatchesRepository implements MatchesRepository {
             .from("match_events")
             .insert(events.map((e) => {...e, "match_id": matchId}).toList()),
     ]);
+
+    if (!_loggedMatchCreates.contains(matchId)) {
+      final gid = match['group_id']?.toString();
+      if (gid != null && gid.isNotEmpty) {
+        _loggedMatchCreates.add(matchId);
+        await _logs?.log(
+          groupId: gid,
+          action: ActionLogsRepository.actionMatchCreate,
+          details: {
+            'match_id': matchId,
+            if (match['session_id'] != null) 'session_id': match['session_id'],
+            if (match['score_red'] != null) 'score_red': match['score_red'],
+            if (match['score_white'] != null)
+              'score_white': match['score_white'],
+            if (match['played_at'] != null) 'played_at': match['played_at'],
+            if (isRetry) 'offline': true,
+          },
+        );
+      }
+    }
   }
 
   /// Saves a complete match including lineups, events, and rating history
@@ -604,7 +647,23 @@ class SupabaseMatchesRepository implements MatchesRepository {
         .eq("id", matchId)
         .single();
 
-    return MatchModel.fromMap(Map<String, dynamic>.from(matchesResp));
+    final updated = MatchModel.fromMap(Map<String, dynamic>.from(matchesResp));
+    final gid = matchesResp['group_id']?.toString();
+    if (gid != null && gid.isNotEmpty) {
+      await _logs?.log(
+        groupId: gid,
+        action: ActionLogsRepository.actionMatchUpdate,
+        details: {
+          'match_id': updated.id,
+          'session_id': updated.sessionId,
+          'score_red': updated.teamAScore,
+          'score_white': updated.teamBScore,
+          if (updated.startTime != null)
+            'played_at': updated.startTime!.toIso8601String(),
+        },
+      );
+    }
+    return updated;
   }
 
   /// Faz a escalação do banco ficar igual a [lineups], mexendo só no que mudou:
@@ -669,9 +728,40 @@ class SupabaseMatchesRepository implements MatchesRepository {
       _writing(() => _deleteMatchImpl(matchId));
 
   Future<void> _deleteMatchImpl(String matchId) async {
+    Map<String, dynamic>? existing;
+    if (_logs != null) {
+      try {
+        final row = await _client
+            .from("matches")
+            .select("group_id, session_id, score_red, score_white, played_at")
+            .eq("id", matchId)
+            .maybeSingle();
+        if (row != null) existing = Map<String, dynamic>.from(row);
+      } catch (_) {}
+    }
+
     await _client.from("match_events").delete().eq("match_id", matchId);
     await _client.from("match_lineups").delete().eq("match_id", matchId);
     await _client.from("rating_history").delete().eq("match_id", matchId);
     await _client.from("matches").delete().eq("id", matchId);
+
+    final gid = existing?['group_id']?.toString();
+    if (gid != null && gid.isNotEmpty) {
+      await _logs?.log(
+        groupId: gid,
+        action: ActionLogsRepository.actionMatchDelete,
+        details: {
+          'match_id': matchId,
+          if (existing?['session_id'] != null)
+            'session_id': existing!['session_id'],
+          if (existing?['score_red'] != null)
+            'score_red': existing!['score_red'],
+          if (existing?['score_white'] != null)
+            'score_white': existing!['score_white'],
+          if (existing?['played_at'] != null)
+            'played_at': existing!['played_at'],
+        },
+      );
+    }
   }
 }

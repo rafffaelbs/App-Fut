@@ -4,8 +4,10 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../domain/repositories/conflicts_repository.dart';
 import '../../domain/repositories/matches_repository.dart';
 import '../../domain/services/match_outbox.dart';
+import '../../utils/match_conflict_detector.dart';
 
 const _permanentPostgrestCodes = {'23503', '23502', '23514', '22P02'};
 
@@ -30,9 +32,19 @@ bool isPermanentOutboxError(Object error) {
 /// (o id da partida é gerado no app), então tentar de novo não duplica nada.
 class SupabaseMatchOutbox implements MatchOutbox {
   final MatchesRepository _matchesRepository;
+  final ConflictsRepository? _conflictsRepository;
+  final Future<String?> Function(String groupId)? _uploaderNameResolver;
 
-  SupabaseMatchOutbox({required MatchesRepository matchesRepository})
-      : _matchesRepository = matchesRepository;
+  SupabaseMatchOutbox({
+    required MatchesRepository matchesRepository,
+    ConflictsRepository? conflictsRepository,
+    Future<String?> Function(String groupId)? uploaderNameResolver,
+  })  : _matchesRepository = matchesRepository,
+        _conflictsRepository = conflictsRepository,
+        _uploaderNameResolver = uploaderNameResolver;
+
+  /// Contador de partidas que ficaram esperando confirmação de conflito (SH6).
+  final ValueNotifier<int> conflictsHeld = ValueNotifier<int>(0);
 
   static const _prefsKey = 'pending_matches_v1';
 
@@ -131,15 +143,62 @@ class SupabaseMatchOutbox implements MatchOutbox {
             (job['permanent_failures'] as num?)?.toInt() ?? 0;
 
         try {
+          final matchMap = Map<String, dynamic>.from(job['match'] as Map);
+          final lineupsList = (job['lineups'] as List)
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList();
+          final eventsList = (job['events'] as List)
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList();
+
+          if (_conflictsRepository != null &&
+              job['skip_conflict_check'] != true) {
+            final existingId = await _findConflictingMatchId(
+              matchId: matchId,
+              match: matchMap,
+              lineups: lineupsList,
+            );
+            if (existingId != null) {
+              final groupId = matchMap['group_id']?.toString() ?? '';
+              final sessionId = matchMap['session_id']?.toString();
+              String? uploaderName;
+              if (_uploaderNameResolver != null && groupId.isNotEmpty) {
+                try {
+                  uploaderName = await _uploaderNameResolver(groupId);
+                } catch (_) {}
+              }
+              final savedConflict =
+                  await _conflictsRepository.createMatchConflict(
+                groupId: groupId,
+                sessionId: sessionId,
+                itemId: matchId,
+                existingId: existingId,
+                payload: {
+                  'match_id': matchId,
+                  'match': matchMap,
+                  'lineups': lineupsList,
+                  'events': eventsList,
+                },
+                uploadedByName: uploaderName,
+              );
+              if (savedConflict) {
+                final fresh = _read(prefs)
+                  ..removeWhere((j) => j['match_id'].toString() == matchId);
+                await _write(prefs, fresh);
+                conflictsHeld.value = conflictsHeld.value + 1;
+                lastError.value =
+                    '1 partida ficou esperando confirmação (conflito).';
+                _retryDelaySeconds = 5;
+                continue;
+              }
+            }
+          }
+
           await _matchesRepository.savePendingMatch(
             matchId: matchId,
-            match: Map<String, dynamic>.from(job['match'] as Map),
-            lineups: (job['lineups'] as List)
-                .map((e) => Map<String, dynamic>.from(e as Map))
-                .toList(),
-            events: (job['events'] as List)
-                .map((e) => Map<String, dynamic>.from(e as Map))
-                .toList(),
+            match: matchMap,
+            lineups: lineupsList,
+            events: eventsList,
             // Se uma tentativa anterior morreu no meio, limpa o que ficou
             // pela metade antes de reinserir (evita lineup/evento duplicado).
             isRetry: attempts > 0,
@@ -270,6 +329,50 @@ class SupabaseMatchOutbox implements MatchOutbox {
     if (jobs.length != countBefore) {
       await _write(prefs, jobs);
     }
+  }
+
+  Future<String?> _findConflictingMatchId({
+    required String matchId,
+    required Map<String, dynamic> match,
+    required List<Map<String, dynamic>> lineups,
+  }) async {
+    final sessionId = match['session_id']?.toString() ?? '';
+    if (sessionId.isEmpty) return null;
+    final startA = match['played_at'] != null
+        ? DateTime.tryParse(match['played_at'].toString())?.toUtc()
+        : null;
+    final durationA = (match['duration_seconds'] as num?)?.toInt() ?? 0;
+    final playersA = lineups
+        .map((l) => l['player_id']?.toString() ?? '')
+        .where((id) => id.isNotEmpty)
+        .toSet();
+    if (startA == null ||
+        durationA <= MatchConflictDetector.minDurationSeconds ||
+        playersA.isEmpty) {
+      return null;
+    }
+
+    final existingMatches = await _matchesRepository
+        .getMatchesBySessionFromServer(sessionId)
+        .timeout(const Duration(seconds: 10));
+    for (final existing in existingMatches) {
+      if (existing.id == matchId) continue;
+      final playersB = existing.lineups
+          .map((l) => l.playerId)
+          .where((id) => id.isNotEmpty)
+          .toSet();
+      if (MatchConflictDetector.isDuplicateMatch(
+        startA: startA,
+        durationSecondsA: durationA,
+        playerIdsA: playersA,
+        startB: existing.startTime?.toUtc(),
+        durationSecondsB: existing.durationSeconds ?? 0,
+        playerIdsB: playersB,
+      )) {
+        return existing.id;
+      }
+    }
+    return null;
   }
 
   void _scheduleRetry() {

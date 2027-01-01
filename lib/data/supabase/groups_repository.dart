@@ -9,6 +9,7 @@ import '../../models/group_model.dart';
 import '../../models/player_model.dart';
 import '../../models/group_member_model.dart';
 import '../../domain/services/permission_service.dart';
+import '../../domain/repositories/action_logs_repository.dart';
 import '../../domain/repositories/groups_repository.dart';
 import '../../services/offline_cooldown.dart';
 
@@ -36,6 +37,7 @@ class SupabaseGroupsRepository implements GroupsRepository {
   })? _createGroupRemote;
   final Future<GroupModel> Function(GroupModel group)? _updateGroupRemote;
   final Future<void> Function(String groupId)? _deleteGroupRemote;
+  final ActionLogsRepository? _logs;
 
   SupabaseClient get _client => _customClient ?? supabase;
 
@@ -56,6 +58,7 @@ class SupabaseGroupsRepository implements GroupsRepository {
     })? createGroupRemote,
     Future<GroupModel> Function(GroupModel group)? updateGroupRemote,
     Future<void> Function(String groupId)? deleteGroupRemote,
+    ActionLogsRepository? logsRepo,
   })  : _customClient = client,
         _permissions = permissions ?? SupabasePermissionService(),
         _cache = cache ?? CacheStore(),
@@ -63,7 +66,8 @@ class SupabaseGroupsRepository implements GroupsRepository {
         _remoteFetcher = remoteFetcher,
         _createGroupRemote = createGroupRemote,
         _updateGroupRemote = updateGroupRemote,
-        _deleteGroupRemote = deleteGroupRemote;
+        _deleteGroupRemote = deleteGroupRemote,
+        _logs = logsRepo;
 
   String? get _currentUserId {
     if (_currentUserIdProvider != null) {
@@ -354,6 +358,15 @@ class SupabaseGroupsRepository implements GroupsRepository {
     if (currentUserId != null) {
       await _cache.invalidate('groups:my:$currentUserId');
     }
+
+    await _logs?.log(
+      groupId: group.id,
+      action: ActionLogsRepository.actionGroupUpdate,
+      details: {
+        'name': updated.name,
+        'fields': ['name'],
+      },
+    );
 
     return updated;
   }

@@ -348,6 +348,34 @@ class MatchStateStore {
     }
   }
 
+  /// Descarta apenas o rascunho local desta pelada (as 16 chaves de estado
+  /// da partida em andamento). NUNCA mexe nas filas de envio (`pending_matches_v1`,
+  /// `pending_setup_v1`). Usado ao assumir a anotação de outro aparelho (SH6).
+  Future<void> clearSession() async {
+    final prefs = await SharedPreferences.getInstance();
+    final id = sessionId;
+    for (final key in [
+      'present_players_$id',
+      'team_red_$id',
+      'team_white_$id',
+      'score_red_$id',
+      'score_white_$id',
+      'match_events_$id',
+      'is_overtime_$id',
+      'seconds_played_$id',
+      'is_running_$id',
+      'start_timestamp_$id',
+      'red_streak_$id',
+      'white_streak_$id',
+      'active_gk_red_$id',
+      'active_gk_white_$id',
+      'first_gk_red_$id',
+      'first_gk_white_$id',
+    ]) {
+      await prefs.remove(key);
+    }
+  }
+
   final String sessionId;
 
   MatchStateStore(this.sessionId);

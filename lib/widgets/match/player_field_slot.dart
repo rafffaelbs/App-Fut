@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_theme_tokens.dart';
+import '../shared/player_image.dart';
 import '../../services/team_style_manager.dart';
 import '../../utils/overall_calculator.dart';
 import '../shared/player_name_text.dart';
@@ -54,17 +55,29 @@ class PlayerFieldSlot extends StatelessWidget {
               backgroundColor: hasPlayer
                   ? teamColor.withValues(alpha: isRed ? 0.25 : 0.15)
                   : tokens.surfaceAlt.withValues(alpha: 0.5),
-              backgroundImage: iconPath != null ? AssetImage(iconPath) : null,
               child: !hasPlayer
                   ? Icon(Icons.add, color: tokens.textMuted)
-                  : (iconPath == null
-                        ? Icon(
+                  : (iconPath != null && iconPath.isNotEmpty
+                        ? ClipOval(
+                            child: PlayerImage(
+                              icon: iconPath,
+                              width: 36,
+                              height: 36,
+                              fit: BoxFit.cover,
+                              fallback: Icon(
+                                Icons.person,
+                                color: isLightTeam
+                                    ? tokens.textPrimary
+                                    : (isRed ? teamColor : tokens.textPrimary),
+                              ),
+                            ),
+                          )
+                        : Icon(
                             Icons.person,
                             color: isLightTeam
                                 ? tokens.textPrimary
                                 : (isRed ? teamColor : tokens.textPrimary),
-                          )
-                        : null),
+                          )),
             ),
             const SizedBox(width: 8),
 

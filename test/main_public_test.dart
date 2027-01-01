@@ -116,6 +116,7 @@ void main() {
         expect(find.byType(GroupDashboardScreen), findsNothing);
 
         // Validação de campos vazios
+        await tester.ensureVisible(find.byKey(const Key('public_welcome_submit')));
         await tester.tap(find.byKey(const Key('public_welcome_submit')));
         await tester.pump();
         expect(find.text('Informe o nome do grupo'), findsOneWidget);
@@ -130,6 +131,7 @@ void main() {
           find.byKey(const Key('public_welcome_owner_name')),
           'Carlos',
         );
+        await tester.ensureVisible(find.byKey(const Key('public_welcome_submit')));
         await tester.tap(find.byKey(const Key('public_welcome_submit')));
         await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 200)));
         await tester.pump();

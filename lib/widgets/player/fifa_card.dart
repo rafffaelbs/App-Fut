@@ -8,6 +8,7 @@ import '../../utils/overall_calculator.dart';
 import '../shared/cosmetic_frame.dart';
 import '../shared/player_name_text.dart';
 import '../shared/player_avatar_frame.dart';
+import '../shared/player_image.dart';
 import '../shared/stars_badge.dart';
 import '../../services/avatar_style_manager.dart';
 
@@ -431,18 +432,11 @@ class _PlayerPhoto extends StatelessWidget {
         );
 
     final Widget image = (iconPath != null && iconPath!.isNotEmpty)
-        ? (iconPath!.startsWith('http://') || iconPath!.startsWith('https://')
-            ? Image.network(
-                iconPath!,
-                fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => fallback(),
-              )
-            : Image.asset(
-                iconPath!,
-                fit: BoxFit.contain,
-                gaplessPlayback: true,
-                errorBuilder: (_, _, _) => fallback(),
-              ))
+        ? PlayerImage(
+            icon: iconPath,
+            fit: BoxFit.contain,
+            fallback: fallback(),
+          )
         : fallback();
 
     return GestureDetector(

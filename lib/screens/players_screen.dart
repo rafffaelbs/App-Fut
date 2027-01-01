@@ -11,6 +11,8 @@ import '../widgets/shared/app_scroll_edge_fade.dart';
 import '../widgets/shared/app_segmented_tabs.dart';
 import '../widgets/shared/app_state_views.dart';
 import '../widgets/shared/icon_picker_modal.dart';
+import '../widgets/shared/player_image.dart';
+import '../utils/duplicate_detector.dart';
 import '../utils/overall_calculator.dart';
 import '../widgets/player/fifa_card.dart';
 import '../theme/app_theme_tokens.dart';
@@ -190,6 +192,41 @@ class _PlayersScreenState extends State<PlayersScreen> {
   }
 
   Future<void> _addNewPlayer(String name, double rating, String? iconPath) async {
+    final existingModels = <PlayerModel>[
+      for (final p in players)
+        PlayerModel(
+          id: (p['id'] ?? '').toString(),
+          name: (p['name'] ?? '').toString(),
+        ),
+    ];
+    try {
+      final cached =
+          await AppServices.instance.players.getCachedPlayersByGroup(widget.groupId);
+      if (cached != null) existingModels.addAll(cached);
+    } catch (_) {}
+
+    final dup = DuplicateDetector.findDuplicatePlayerName(name, existingModels);
+    if (dup != null && mounted) {
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Jogador parecido'),
+          content: Text('Já existe um ${dup.name}. Criar mesmo assim?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Criar mesmo assim'),
+            ),
+          ],
+        ),
+      );
+      if (proceed != true || !mounted) return;
+    }
+
     setState(() => isLoading = true);
     try {
       await AppServices.instance.players.createGhostPlayer(
@@ -625,6 +662,8 @@ class _PlayersScreenState extends State<PlayersScreen> {
                             context: context,
                             takenIcons: takenIcons,
                             currentIcon: selectedIcon,
+                            groupId: widget.groupId,
+                            isAdmin: _isAdmin,
                             onSelected: (path) {
                               setStateDialog(() => selectedIcon = path);
                             },
@@ -648,10 +687,10 @@ class _PlayersScreenState extends State<PlayersScreen> {
                                   ? ClipOval(
                                       child: Padding(
                                         padding: const EdgeInsets.all(8),
-                                        child: Image.asset(
-                                          selectedIcon!,
+                                        child: PlayerImage(
+                                          icon: selectedIcon,
                                           fit: BoxFit.contain,
-                                          errorBuilder: (_, _, _) => Icon(
+                                          fallback: Icon(
                                             Icons.person_outline,
                                             color: tokens.textMuted,
                                             size: 32,

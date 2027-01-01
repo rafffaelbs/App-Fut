@@ -1,49 +1,59 @@
-# Status das Ondas — `feat/pacote-final`
+# Status das Ondas — `feat/bloco-4`
 
-Base: `feat/sh1-temas` (`dffb465`, intacta).
-Branch de trabalho: `feat/pacote-final`.
+Base: `main` (`e9dd4e9`).
+Branch de trabalho: `feat/bloco-4`.
 Versão: `1.2.0+15` (inalterada).
 
 ## Concluído
 
-### Onda 0 — Preparação
-- Branch `feat/pacote-final` criada a partir de `feat/sh1-temas` (`dffb465`).
-- Commit `1c475bb`: `docs/ONDAS_SWARM.md`, `docs/nuvem/`, `.agent/skills/impeccable`, `.claude/skills/impeccable`, `.claude/agents/impeccable-*.md` e `.claude/settings.local.json` no `.gitignore`.
+### Onda 1 — SH7: Registro de ações (só pessoal)
+- `ActionLogEntry` (`lib/models/action_log_entry.dart`) e `ActionLogFormatter` (`lib/utils/action_log_formatter.dart`).
+- `ActionLogsRepository.getLogs` com paginação (50 em 50) e filtros por admin e tipo; `SupabaseActionLogsRepository` preenche `actor_player_id` com cache em memória.
+- Gravação de ações nos repositórios Supabase (`matches`, `sessions`, `seasons`, `players`, `group_members`, `share_link`, `groups`, `setup_outbox` com `offline: true`); `deleteGroup` não grava; `share_link` nunca grava o token.
+- Tela `ActionLogsScreen` (`lib/screens/action_logs_screen.dart`) ligada em `SettingsScreen` > Grupo (somente admin e `hasAuditLog`).
+- Testes adicionados em `test/utils/action_log_formatter_test.dart` e `test/screens/action_logs_screen_test.dart`.
 
-### Onda 1 (1A, 1B e 1C) — Funções, fontes, avaliação e cópia do SQL
-- **1A (`@partida`, merge `2f2fbb3`):** "Entra:" com coringas, `lib/services/troca_store.dart`, `A → B` em eventos/súmula/histórico, escalação no histórico e regra do cronômetro.
-- **1B (`@design`, merge `abc5a5e`):** fontes locais OFL em `assets/fonts/` ligadas em `lib/theme/`, `PRODUCT.md`, `DESIGN.md`, `tool/telas/gerar_telas_test.dart`, relatórios Impeccable em `docs/design/avaliacao/` e `RESUMO.md`.
-- **1C (`@design`, merge `abc5a5e`):** `supabase/migrations/002_trocas_coringas_fila.sql` copiado (script já rodado pelo Enzo em produção em 31/12/2026).
+### Onda 2 — SH6: Conflitos entre admins (só pessoal)
+- `DeviceIdStore` (`device_id_v1`), `MatchConflictDetector` (anotador ativo < 3h, cruzamento > 60s e >= 70% jogadores) e `DuplicateDetector` (nomes normalizados e peladas na mesma data).
+- `GroupConflictModel`, `ConflictsRepository` e `SupabaseConflictsRepository` (com fallback seguro quando a tabela `group_conflicts` ainda não foi criada).
+- `SupabaseMatchOutbox`: checa partidas repetidas antes de enviar; grava em `group_conflicts` e tira da fila local sem perder partida em caso de erro de rede.
+- `MatchScreen` + `MatchStateStore.clearSession`: controle de anotador único em `sessions.live_extras['editor']` (sem e-mail/userId).
+- `ConflictsScreen` (`lib/screens/conflicts_screen.dart`) ligada em `SettingsScreen` > Grupo > "Revisar conflitos" (pendentes, resolvidos e possíveis repetidos), com `AdminActionGate` e `claimDecision`/`revertToPending`.
+- `concurrent_edit_guard.dart` para alertas de edição simultânea.
+- Testes em `test/utils/match_conflict_detector_test.dart` e `test/data/supabase/supabase_match_outbox_conflict_test.dart`.
 
-### Onda 3 — Ajustes visuais e configurações aprovados (49 códigos)
-- **`@base` (`dbc7fd0`), `@w1` (`fe603d2`), `@w2` (`0e5258f`), `@w3` (`14e813b`):** todos os 49 códigos aprovados aplicados, preservando cores com significado e os 4 ajustes do Enzo (`T1-05`, `T1-13`, `COM-05`, `T2-15`).
-- **Comparação visual:** 55 imagens em `docs/design/telas/antes/` e `depois/` (não commitadas) e `docs/design/telas/comparar.html`.
+### Onda 3 — T-B5b: Apagar partida pela metade ao descartar (só pessoal)
+- `PartialMatchDiscardHelper` (`lib/services/partial_match_discard_helper.dart`): inspeciona a partida no servidor antes de descartar (incompleta → `deleteMatch` + remove da fila; completa/inexistente → só remove da fila; falha de rede/erro ao apagar → não remove calado).
+- Integrado em `lib/screens/match/match_summary_and_exit_dialogs.dart` com texto explicando o que vai acontecer e fallback `"Descartar só deste celular (pode sobrar um pedaço no servidor)"`.
+- 5 testes em `test/services/partial_match_discard_helper_test.dart`.
 
-### Acréscimo à Onda 3 — Correções da Onda 1 (`@correcao`, `a272c79` / `260f9c5`)
-- **R1:** `_applyCoringaEndOfMatch` recalcula sobre `presentPlayers` já atualizado, preservando fila normal e `fila_pulado`.
-- **R2:** "Trocar goleiro" (A → B) + "Substituir" (B → C) mantém o jogo de A e exibe `A → B → C`.
-- **R3:** retorno de jogador no histórico exibe `A → B → A`.
+### Onda 4 — SH3: Foto própria do jogador (os dois apps)
+- `PlayerPhotosRepository` (`lib/domain/repositories/player_photos_repository.dart`), `SupabasePlayerPhotosRepository` (bucket `player-photos`, limite 50 por grupo, fallback seguro se o bucket não existir) e `LocalPlayerPhotosRepository` (drift `schemaVersion = 3`, tabela `player_photos`, migração 2 → 3, entra no backup `.db`).
+- `PlayerImage` (`lib/widgets/shared/player_image.dart`) unificando assets, fotos locais (`foto:<id>`) e URLs da nuvem, com fallback seguro; integrado em `ranking_player_bits.dart` e `player_card.dart`.
+- `PhotoCropDialog` (`lib/widgets/shared/photo_crop_dialog.dart`): recorte quadrado via `InteractiveViewer` + `dart:ui` (saída PNG 512x512 até 512 KB, mantendo transparência e exibindo aviso de PNG transparente).
+- Testes em `test/data/local/local_player_photos_test.dart`.
 
-### Onda 2 — Trocas, coringas e "Fila de agora" na nuvem + Peladex (`e919484`)
-- `matches.extras` (`MatchExtras`, `MatchModel.extras`, fallback `PGRST204`, histórico com fallback + selo `Coringa`).
-- `sessions.live_extras` (`updateLiveExtras` / `getLiveExtras` separados, recuperação em outro celular).
-- "Fila de agora" (`LiveQueueService`, `SupabaseLiveQueueService`, `TokenLiveQueueService` via `get_group_live`, `LiveQueueScreen` e botão na `SessionsScreen`).
-- Peladex offline: drift `schemaVersion = 2`, coluna `matches.extras`, migração 1 → 2 e importação de backup v1 testadas.
+### Onda 5 — SH4: Extras, acessibilidade e Novidades (os dois apps)
+- `WelcomeStore` (`welcome_seen_v1`) e `WelcomeThemeScreen` (`lib/screens/welcome_theme_screen.dart`) reaproveitando `AppAppearanceSection`.
+- `SubtleEntrance` (`lib/widgets/shared/subtle_entrance.dart`) respeitando `MediaQuery.disableAnimations`.
+- Novidades (`lib/constants/news_data.dart`) e `CHANGELOG.md` atualizados sem alterar a versão (`1.2.0+15`).
+- 5 testes de boas-vindas, animações e acessibilidade (`meetsGuideline`) em `test/accessibility/bloco4_a11y_test.dart`.
 
-### Onda 4 — Revisão final, segurança e builds
-- **`security-audit` (`git diff main...HEAD`):** **0 achados Críticos, Altos ou Médios**. 1 item de conferência baixa (`group_share_tokens` revogação em `get_group_live`), 1 item informativo já conhecido (`session_arrivals` RLS para SH6) e 1 script somente leitura para conferência do `get_group_snapshot` (`docs/nuvem/003_conferir_snapshot_extras.sql`).
-- **`validar-projeto` (pós-`flutter clean` + `flutter pub get`):**
-  - Isolamento do Supabase: **limpo** (saída vazia).
-  - `flutter analyze`: **0 erros** (168 infos/warnings pré-existentes).
-  - `flutter test`: **773/773 passando** (0 falhas).
-- **Builds de produção gerados:**
-  - APKs split `personal` e `public` copiados para `apks/1.2.0+15-e919484/` (fora do git).
-  - Build do site gerado em `build/web/` (`lib/main_web.dart`).
+### Onda 6 — Revisão final, segurança, validação e APKs
+- **Revisão de segurança (`git diff main...HEAD`):**
+  - 0 tokens gravados em `group_action_logs` (`share_link_rotate` / `share_link_revoke`).
+  - 0 e-mails ou `user_id` gravados em `sessions.live_extras.editor` (apenas `device_id`, `name` e `at`).
+  - 0 permissões novas no Android, 0 pacotes novos no `pubspec.yaml`, 0 chaves antigas de `SharedPreferences` alteradas, 0 SQL executado.
+- **Isolamento do Supabase:** limpo (saída vazia).
+- **`flutter analyze`:** 0 erros.
+- **`flutter test`:** 811/811 passando (0 falhas).
+- **APKs split (`--split-per-abi`):** gerados para `personal` e `public` em `build/app/outputs/flutter-apk/` e copiados para `apks/bloco-4/`.
 
-## O que falta
-- Conferir `docs/nuvem/003_conferir_snapshot_extras.sql` no SQL Editor do Supabase (para confirmar se `get_group_snapshot` já devolve `matches.extras`).
-- Revisão do relatório pelo Enzo e teste único nos celulares (instalando por cima, sem desinstalar).
-- Após aprovação no celular: merge na `main` e push para o GitHub.
+## Próximo passo
+- Revisão do código pelo Enzo, execução dos scripts SQL (`004_conflitos.sql`, `005_opcional_brechas.sql`, `006_fotos.sql`) no Supabase e teste único nos celulares.
 
-## Próxima onda
-- **Teste único no celular pelo Enzo** (todas as 4 ondas concluídas em `feat/pacote-final`).
+## Próximas ondas
+- Onda 3 — T-B5b: Apagar partida pela metade ao descartar
+- Onda 4 — SH3: Foto própria do jogador (pessoal e Peladex)
+- Onda 5 — SH4: Extras, animações, cartão compartilhável, acessibilidade e Novidades
+- Onda 6 — Revisão final (`security-audit`), validação completa e APKs split
