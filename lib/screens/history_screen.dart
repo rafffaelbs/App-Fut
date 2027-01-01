@@ -310,17 +310,28 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Future<void> _clearHistory() async {
     if (!_canAdminister) return;
     setState(() => isLoading = true);
+    final outbox = AppServices.instance.outbox;
+    final guard = outbox is MatchOutboxDeletionGuard
+        ? outbox as MatchOutboxDeletionGuard
+        : null;
     try {
       // Deletes each match individually to ensure the repository cascades
       // the deletion to the associated events, lineups, and rating history.
-      for (final match in history) {
+      final matchesToDelete = List<Map<String, dynamic>>.from(history);
+      for (final match in matchesToDelete) {
         if (match['id'] != null) {
           final matchId = match['id'].toString();
-          await AppServices.instance.matches.deleteMatch(matchId);
-          await AppServices.instance.outbox.removeByMatchId(matchId);
-          await AppServices.instance.matchHistory
-              .removeFromSession(widget.tournamentId, matchId);
-          await TrocaStore.deleteForMatch(matchId);
+          await guard?.beginDeleteMatch(matchId);
+          try {
+            await AppServices.instance.matches.deleteMatch(matchId);
+            await outbox.removeByMatchId(matchId);
+            await AppServices.instance.matchHistory
+                .removeFromSession(widget.tournamentId, matchId);
+            await TrocaStore.deleteForMatch(matchId);
+          } catch (_) {
+            guard?.cancelDeleteMatch(matchId);
+            rethrow;
+          }
         }
       }
       await _loadHistory();

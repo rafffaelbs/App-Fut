@@ -377,8 +377,12 @@ class _SessionPaymentScreenState extends State<SessionPaymentScreen> {
           SessionPaymentCalculator.formatCentsBrl(preview.amountCents!);
     }
     if (preview.pixKey != null && preview.pixKey!.isNotEmpty) {
-      next = next.copyWith(pixKey: preview.pixKey!);
+      next = next.copyWith(
+        pixKey: preview.pixKey!,
+        pixKeyType: PixKeyType.auto,
+      );
       _pixKeyController.text = preview.pixKey!;
+      _pixKeyType = PixKeyType.auto;
       pixChanged = true;
     }
     if (preview.receiverName != null && preview.receiverName!.isNotEmpty) {
@@ -747,6 +751,7 @@ class _SessionPaymentScreenState extends State<SessionPaymentScreen> {
                   ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<PixKeyType>(
+                    key: ValueKey(_pixKeyType),
                     initialValue: _pixKeyType,
                     decoration: const InputDecoration(
                       labelText: 'Tipo da chave Pix',

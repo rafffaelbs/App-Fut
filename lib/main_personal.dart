@@ -237,6 +237,7 @@ class _HomePageState extends State<HomePage> {
   bool _autoOpened = false;
   GroupModel? _activeGroup;
   bool _activeGroupFromCache = false;
+  bool _openedFromGroupList = false;
   Map<String, bool> _groupAdminStatus = {};
 
   @override
@@ -245,7 +246,7 @@ class _HomePageState extends State<HomePage> {
     _loadGroups().then((_) => _maybeShowWelcome());
   }
 
-  void _openGroup(GroupModel group) {
+  void _openGroup(GroupModel group, {bool fromList = false}) {
     final fromCache = AppServices.instance.groups.lastLoadFromCache;
     unawaited(
       LastGroupStore.save(
@@ -256,6 +257,7 @@ class _HomePageState extends State<HomePage> {
     setState(() {
       _activeGroup = group;
       _activeGroupFromCache = fromCache;
+      _openedFromGroupList = fromList;
     });
   }
 
@@ -474,26 +476,40 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     final active = _activeGroup;
     if (active != null) {
-      return GroupDashboardScreen(
-        key: ValueKey(active.id),
-        groupId: active.id,
-        groupName: active.name,
-        fromCache: _activeGroupFromCache,
-        suggestedName: widget.suggestedName,
-        onSwitchGroup: (_) {
+      return PopScope(
+        canPop: !_openedFromGroupList,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop) return;
           setState(() {
             _activeGroup = null;
+            _openedFromGroupList = false;
             _autoOpened = true;
           });
           unawaited(_loadGroups());
         },
-        onGroupCreated: (created) {
-          setState(() {
-            _activeGroup = created;
-            _activeGroupFromCache = false;
-            _autoOpened = true;
-          });
-        },
+        child: GroupDashboardScreen(
+          key: ValueKey(active.id),
+          groupId: active.id,
+          groupName: active.name,
+          fromCache: _activeGroupFromCache,
+          suggestedName: widget.suggestedName,
+          onSwitchGroup: (_) {
+            setState(() {
+              _activeGroup = null;
+              _openedFromGroupList = false;
+              _autoOpened = true;
+            });
+            unawaited(_loadGroups());
+          },
+          onGroupCreated: (created) {
+            setState(() {
+              _activeGroup = created;
+              _activeGroupFromCache = false;
+              _openedFromGroupList = false;
+              _autoOpened = true;
+            });
+          },
+        ),
       );
     }
 
@@ -694,7 +710,7 @@ class _HomePageState extends State<HomePage> {
                           elevation: 0,
                           child: InkWell(
                             borderRadius: BorderRadius.circular(tokens.cardRadius),
-                            onTap: () => _openGroup(group),
+                            onTap: () => _openGroup(group, fromList: true),
                             child: ListTile(
                               contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 20,
