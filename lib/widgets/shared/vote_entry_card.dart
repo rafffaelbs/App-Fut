@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:app_do_fut/app/app_services.dart';
 import '../../models/voting_models.dart';
@@ -18,11 +19,21 @@ class VoteEntryCard extends StatefulWidget {
 
 class _VoteEntryCardState extends State<VoteEntryCard> {
   VoteState? _state;
+  StreamSubscription<bool>? _authSub;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _authSub = AppServices.instance.auth.signedInChanges.listen((_) {
+      _load();
+    });
+  }
+
+  @override
+  void dispose() {
+    _authSub?.cancel();
+    super.dispose();
   }
 
   @override

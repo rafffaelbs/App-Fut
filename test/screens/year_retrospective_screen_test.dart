@@ -383,7 +383,7 @@ void main() {
         final joao = PlayerModel(id: 'p4', name: 'João Pedro');
         configureServices(
           features: const AppFeatures.webReadonly(),
-          isAdmin: false,
+          isAdmin: true,
           overridePlayers: [...players, joao],
         );
         await tester.pumpWidget(
@@ -744,7 +744,7 @@ void main() {
 
       expect(find.text('Como funciona'), findsOneWidget);
       expect(find.text('Pelo link do grupo'), findsOneWidget);
-      expect(find.text('Sem precisar de login'), findsOneWidget);
+      expect(find.text('Entre para ver a sua'), findsAtLeastNWidgets(1));
       expect(find.text('Compartilhar ou baixar'), findsOneWidget);
       expect(find.text('Onde abrir'), findsNothing);
     });

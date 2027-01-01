@@ -10,12 +10,14 @@ import '../app/app_services.dart';
 import '../models/match_model.dart';
 import '../models/player_model.dart';
 import '../models/session_model.dart';
+import '../services/web_token_return_store.dart';
 import '../theme/app_theme_tokens.dart';
 import '../utils/retrospective_share_helper.dart';
 import '../utils/year_retrospective_builder.dart';
 import '../widgets/shared/app_sheet_drag_handle.dart';
 import '../widgets/shared/app_state_views.dart';
 import '../widgets/shared/player_image.dart';
+import 'login_screen.dart';
 
 enum RetrospectiveScope { group, player }
 
@@ -153,7 +155,14 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
         : _loadSessions(services);
 
     final isAdminFuture = () async {
-      if (features.isReadOnly) return false;
+      if (features.isReadOnly) {
+        if (!services.auth.isSignedIn) return false;
+        try {
+          return await services.permissions.isAdmin(widget.groupId);
+        } catch (_) {
+          return false;
+        }
+      }
       if (!features.hasAuth) return true; // Peladex
       try {
         return await services.permissions.isAdmin(widget.groupId);
@@ -189,13 +198,33 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
     _groupName = results[4] as String?;
 
     // Resolve permissões de visualização de jogador.
+    // Site (Opção A): sem login só aba Grupo; logado membro vê a própria e a do
+    // grupo; logado admin vê todas; logado não-membro vê o mesmo que sem login.
     _isReadOnlyMode = features.isReadOnly;
     if (features.isReadOnly) {
-      // Site: aba Grupo e aba Jogador liberadas (sem login).
-      // Se não vier initialPlayerId, começa no seletor "Escolha seu nome".
-      _canChooseAnyPlayer = true;
-      _canViewPlayerTab = true;
-      _allowedPlayerIds = const {};
+      if (!services.auth.isSignedIn) {
+        _canChooseAnyPlayer = false;
+        _canViewPlayerTab = false;
+        _allowedPlayerIds = const {};
+      } else if (isAdmin) {
+        _canChooseAnyPlayer = true;
+        _canViewPlayerTab = true;
+        _allowedPlayerIds = const {};
+      } else {
+        _canChooseAnyPlayer = false;
+        Set<String> myIds = const {};
+        try {
+          final mine = await services.playerAccounts.getMyPlayers();
+          myIds = {for (final p in mine) p.id};
+        } catch (_) {
+          myIds = const {};
+        }
+        final groupPlayerIds = {for (final p in _players) p.id};
+        _allowedPlayerIds = groupPlayerIds.isNotEmpty
+            ? myIds.intersection(groupPlayerIds)
+            : myIds;
+        _canViewPlayerTab = _allowedPlayerIds.isNotEmpty;
+      }
     } else if (!features.hasAuth) {
       // Peladex: dono vê tudo.
       _canChooseAnyPlayer = true;
@@ -383,11 +412,34 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
     }
   }
 
+  Future<void> _openWebLoginFromRetrospective() async {
+    await WebTokenReturnStore.saveForOAuthReturn(
+      WebTokenReturnStore.activeToken,
+    );
+    if (!mounted) return;
+    final loggedIn = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => LoginScreen(
+          showCloseButton: true,
+          googleRedirectTo: WebTokenReturnStore.buildOAuthRedirectUrl(),
+        ),
+      ),
+    );
+    if (loggedIn == true && mounted) {
+      try {
+        await AppServices.instance.playerAccounts.claimGhostProfiles();
+      } catch (_) {}
+      setState(() => _isLoading = true);
+      await _initData();
+    }
+  }
+
   Future<void> _showTutorialSheet() async {
     final tokens = context.appTokens;
     final isSite = _isReadOnlyMode;
     final subtitle = isSite
-        ? 'Veja a temporada do grupo sem precisar fazer login.'
+        ? 'Veja a retrospectiva do grupo pelo link ou entre para ver a sua.'
         : 'Um resumo do ano em formato story para acompanhar e compartilhar.';
 
     final items = isSite
@@ -396,25 +448,19 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
               icon: Icons.link_rounded,
               title: 'Pelo link do grupo',
               description:
-                  'Abra o link público do grupo e toque em Retrospectiva na tela inicial.',
+                  'A retrospectiva do grupo fica aberta pelo link público na tela inicial.',
             ),
             (
-              icon: Icons.person_search_outlined,
-              title: 'Escolha seu nome',
+              icon: Icons.login_rounded,
+              title: 'Entre para ver a sua',
               description:
-                  'Na aba Jogador, busque seu nome na lista para ver seus números de $_selectedYear.',
+                  'Faça login com sua conta para ver seus números individuais de $_selectedYear. Administradores podem ver todos os jogadores.',
             ),
             (
               icon: Icons.share_outlined,
               title: 'Compartilhar ou baixar',
               description:
                   'No celular, envie pelo menu de compartilhar do navegador. No computador, a imagem é baixada automaticamente.',
-            ),
-            (
-              icon: Icons.lock_open_outlined,
-              title: 'Sem precisar de login',
-              description:
-                  'Todas as retrospectivas deste link ficam liberadas para consulta rápida.',
             ),
           ]
         : const <({IconData icon, String title, String description})>[
@@ -1500,6 +1546,37 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
                                       _onSelectScope(sel.first);
                                     }
                                   },
+                                ),
+                              ),
+                            ] else if (_isReadOnlyMode &&
+                                !AppServices.instance.auth.isSignedIn) ...[
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  key: const Key('retrospective_web_login_cta'),
+                                  onPressed: _openWebLoginFromRetrospective,
+                                  icon: Icon(
+                                    Icons.login_rounded,
+                                    size: 16,
+                                    color: tokens.accentText,
+                                  ),
+                                  label: Text(
+                                    'Entre para ver a sua',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: tokens.accentText,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  style: OutlinedButton.styleFrom(
+                                    side: BorderSide(color: tokens.border),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(
+                                        tokens.controlRadius,
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ],

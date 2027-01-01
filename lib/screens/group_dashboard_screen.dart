@@ -21,6 +21,7 @@ import 'package:app_do_fut/widgets/shared/group_menu_drawer.dart';
 import 'package:app_do_fut/widgets/shared/notifications_sheet.dart';
 import 'package:app_do_fut/widgets/shared/app_appearance_section.dart';
 import 'package:app_do_fut/widgets/shared/outbox_status_action.dart';
+import 'package:app_do_fut/widgets/shared/web_auth_action.dart';
 
 class GroupDashboardScreen extends StatefulWidget {
   final String groupId;
@@ -51,6 +52,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
   String? _myPlayerId;
   String? _myPlayerName;
   int _unreadNotifs = 0;
+  int _authRevision = 0;
   late String _groupName;
 
   @override
@@ -342,6 +344,16 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                     : 'neste aparelho',
               ),
             ),
+          if (AppServices.instance.features.isReadOnly)
+            WebAuthAction(
+              groupId: widget.groupId,
+              groupName: _groupName,
+              onAuthChanged: () {
+                if (mounted) {
+                  setState(() => _authRevision++);
+                }
+              },
+            ),
           if (!kIsWeb && AppServices.instance.features.hasAuth && _myPlayerId != null)
             IconButton(
               icon: Badge(
@@ -404,6 +416,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                   Offstage(
                     offstage: _currentIndex != 0,
                     child: HomeDashboardScreen(
+                      key: ValueKey('home_$_authRevision'),
                       groupId: widget.groupId,
                       groupName: _groupName,
                     ),
