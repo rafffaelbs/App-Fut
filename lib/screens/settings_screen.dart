@@ -1003,11 +1003,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     iconColor: Colors.amber,
                     title: (!features.hasCosmetics && !features.hasGoalSounds)
                         ? 'Troféus e Insígnias'
-                        : 'Gerenciamento de Customizáveis',
-                    subtitle:
-                        (!features.hasCosmetics && !features.hasGoalSounds)
-                            ? 'Gerencie insígnias personalizadas do grupo'
-                            : 'Configure áudios de gol, troféus e efeitos visuais do grupo.',
+                        : (!features.hasCosmetics && features.hasGoalSounds)
+                            ? 'Troféus e Sons de Gol'
+                            : 'Gerenciamento de Customizáveis',
+                    subtitle: (!features.hasCosmetics && !features.hasGoalSounds)
+                        ? 'Gerencie insígnias personalizadas do grupo'
+                        : (!features.hasCosmetics && features.hasGoalSounds)
+                            ? 'Configure troféus e áudios de gol locais do grupo.'
+                            : !features.hasGoalSounds
+                                ? 'Configure troféus e efeitos visuais do grupo.'
+                                : 'Configure áudios de gol, troféus e efeitos visuais do grupo.',
                     onTap: () {
                       Navigator.push(
                         context,

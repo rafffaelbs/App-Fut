@@ -171,7 +171,7 @@ abstract class DiagnosticsService {     // hoje: cache_sync_manager (painel de d
 | `hasAuth` (login) | true | false | false |
 | `hasMembershipManagement` (convites, pedidos, papéis) | true | false | false |
 | `hasCosmetics` (efeitos de nome, Bola de Ouro, Craque do Mês) | true | false (ou simplificado) | true |
-| `hasGoalSounds` | true | false | false |
+| `hasGoalSounds` | true | true (só assets locais) | false |
 | `hasAuditLog` | true | false | false |
 | `hasCloudDraftSync` (rascunho da partida no Supabase: `replaceArrivals`/`updateRuntimeState`, restauração remota no `_loadMatchState`) | true | false | false |
 | `hasAdminDebug` (painel de debug, teste de conexão) | true | false | false |
@@ -181,7 +181,7 @@ abstract class DiagnosticsService {     // hoje: cache_sync_manager (painel de d
 
 Regra: tela de admin/engrenagem/edição aparece se `AppFeatures` permitir **e** `PermissionService.isAdmin` for true (e `isReadOnly` for false). No código: `bool canAdminister(bool isAdmin) => !isReadOnly && isAdmin;` em `AppFeatures`, usado em 9 telas. Ações de escrita que **não** exigiam admin na versão original só ganharam `!isReadOnly` (lista completa em `docs/DUVIDAS.md` #19). O item **"Link do site"** nas Configurações (T6c) aparece apenas com `canAdminister` e `AppServices.shareLinks != null`.
 
-**Estado das flags (30/12/2026):** `personal()`, `webReadonly()` e `public()` implementadas. `hasSiteSync` foi removida na **T7b**. `hasAuth`, `hasMembershipManagement`, `hasCosmetics`, `hasGoalSounds`, `hasCloudDraftSync`, `hasAdminDebug`, `hasDbExportImport`, `isReadOnly` e `useLocalizedCardLabels` já são consultadas pelas telas (na `1.2.0+11`, commit `ddd35f9`, as siglas em português `RIT/FIN/PAS/DRI/DEF/FIS` passaram a ser exibidas também no app pessoal). **Ainda sem uso:** `hasAuditLog`. Para o site (Fase 2): **decidido: `match_screen` não existe na web.**
+**Estado das flags (01/01/2027):** `personal()`, `webReadonly()` e `public()` implementadas. No Peladex (`public`), `hasGoalSounds` passou a ser `true` usando exclusivamente os áudios locais de `assets/audio` (sem URL externa e sem acesso à internet; `ManageBadgesScreen` exibe apenas as abas `Troféus` e `Áudios` quando `hasCosmetics == false`). `hasSiteSync` foi removida na **T7b**. `hasAuth`, `hasMembershipManagement`, `hasCosmetics`, `hasGoalSounds`, `hasCloudDraftSync`, `hasAdminDebug`, `hasDbExportImport`, `isReadOnly` e `useLocalizedCardLabels` já são consultadas pelas telas (na `1.2.0+11`, commit `ddd35f9`, as siglas em português `RIT/FIN/PAS/DRI/DEF/FIS` passaram a ser exibidas também no app pessoal). **Ainda sem uso:** `hasAuditLog`. Para o site (Fase 2): **decidido: `match_screen` não existe na web.**
 
 ## 6. Dados locais e transações (Fase 3 — responsabilidade do Claude)
 

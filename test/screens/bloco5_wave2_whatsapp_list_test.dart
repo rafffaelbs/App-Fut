@@ -249,8 +249,11 @@ void main() {
     await tester.tap(find.byKey(const Key('add_players_quick_create_button')));
     await tester.pumpAndSettle();
 
-    // Peladex não mostra som de gol
-    expect(find.byKey(const Key('quick_create_goal_sound_button')), findsNothing);
+    // Peladex agora mostra som de gol local (assets/audio)
+    expect(
+      find.byKey(const Key('quick_create_goal_sound_button')),
+      findsOneWidget,
+    );
 
     // Tenta nome duplicado
     await tester.enterText(

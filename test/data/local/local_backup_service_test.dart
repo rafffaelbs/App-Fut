@@ -84,9 +84,14 @@ void main() {
         name: 'Pelada de Quinta',
         adminPlayerName: 'Carlos',
       );
-      await AppServices.instance.players.createGhostPlayer(
+      final renato = await AppServices.instance.players.createGhostPlayer(
         groupId: createdGroup.id,
         name: 'Renato',
+      );
+      await AppServices.instance.players.setGoalSound(
+        playerId: renato.id,
+        audioFileName: 'siuuuuu.mp3,ratinho.mp3',
+        groupId: createdGroup.id,
       );
       await AppServices.instance.customBadges.saveCustomBadges(
         createdGroup.id,
@@ -158,6 +163,9 @@ void main() {
         players.map((player) => player.name).toSet(),
         equals({'Carlos', 'Renato'}),
       );
+      final restoredRenato =
+          players.firstWhere((player) => player.name == 'Renato');
+      expect(restoredRenato.goalSoundUrl, 'siuuuuu.mp3,ratinho.mp3');
 
       final badges = await AppServices.instance.customBadges.getCustomBadges(
         createdGroup.id,

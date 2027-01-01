@@ -96,7 +96,7 @@ class _PublicAppFeatures extends AppFeatures {
           hasAuth: false,
           hasMembershipManagement: false,
           hasCosmetics: false,
-          hasGoalSounds: false,
+          hasGoalSounds: true,
           hasAuditLog: false,
           hasCloudDraftSync: false,
           hasAdminDebug: false,

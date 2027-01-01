@@ -49,7 +49,7 @@ void main() {
       expect(features.hasAuth, isFalse);
       expect(features.hasMembershipManagement, isFalse);
       expect(features.hasCosmetics, isFalse);
-      expect(features.hasGoalSounds, isFalse);
+      expect(features.hasGoalSounds, isTrue);
       expect(features.hasAuditLog, isFalse);
       expect(features.hasCloudDraftSync, isFalse);
       expect(features.hasAdminDebug, isFalse);

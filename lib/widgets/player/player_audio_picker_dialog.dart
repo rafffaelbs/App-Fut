@@ -27,15 +27,15 @@ void showGoalAudioPickerModal({
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setModalState) {
         final tokens = ctx.appTokens;
-        return Container(
-          decoration: BoxDecoration(
-            color: tokens.surface,
-            borderRadius: BorderRadius.vertical(
-              top: Radius.circular(tokens.cardRadius),
-            ),
+        return Material(
+          color: tokens.surface,
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(tokens.cardRadius),
           ),
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-          child: Column(
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -288,7 +288,8 @@ void showGoalAudioPickerModal({
                   ),
                 ),
               ],
-            ],
+              ],
+            ),
           ),
         );
       },

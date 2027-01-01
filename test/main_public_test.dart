@@ -45,7 +45,7 @@ void main() {
       expect(services.features.hasAuth, isFalse);
       expect(services.features.hasMembershipManagement, isFalse);
       expect(services.features.hasCosmetics, isFalse);
-      expect(services.features.hasGoalSounds, isFalse);
+      expect(services.features.hasGoalSounds, isTrue);
       expect(services.features.hasAuditLog, isFalse);
       expect(services.features.hasCloudDraftSync, isFalse);
       expect(services.features.hasAdminDebug, isFalse);
@@ -182,7 +182,7 @@ void main() {
 
   group('Ajustes de UI no app público', () {
     testWidgets(
-      'SettingsScreen mostra Troféus e Insígnias quando cosméticos e áudios estão desligados',
+      'SettingsScreen mostra Troféus e Sons de Gol sem expor efeitos visuais no modo público',
       (tester) async {
         final group = await tester.runAsync(
           () => AppServices.instance.groups.createGroup(
@@ -202,21 +202,22 @@ void main() {
         await tester.pump();
 
         await tester.scrollUntilVisible(
-          find.text('Troféus e Insígnias'),
+          find.text('Troféus e Sons de Gol'),
           300,
           scrollable: find.byType(Scrollable).first,
         );
-        expect(find.text('Troféus e Insígnias'), findsOneWidget);
+        expect(find.text('Troféus e Sons de Gol'), findsOneWidget);
         expect(
-          find.text('Gerencie insígnias personalizadas do grupo'),
+          find.text('Configure troféus e áudios de gol locais do grupo.'),
           findsOneWidget,
         );
         expect(find.text('Gerenciamento de Customizáveis'), findsNothing);
+        expect(find.textContaining('efeitos visuais'), findsNothing);
       },
     );
 
     testWidgets(
-      'ManageBadgesScreen esconde abas Efeitos e Áudios no modo público e mantém Troféus',
+      'ManageBadgesScreen esconde aba Efeitos e mantém Troféus e Áudios no modo público',
       (tester) async {
         final group = await tester.runAsync(
           () => AppServices.instance.groups.createGroup(
@@ -235,9 +236,10 @@ void main() {
         await tester.pump();
         await tester.pump();
 
-        expect(find.text('Troféus e Insígnias'), findsOneWidget);
+        expect(find.text('Troféus e Sons de Gol'), findsOneWidget);
+        expect(find.text('Troféus'), findsOneWidget);
+        expect(find.text('Áudios'), findsOneWidget);
         expect(find.text('Efeitos'), findsNothing);
-        expect(find.text('Áudios'), findsNothing);
         expect(find.text('Nenhum troféu criado.'), findsOneWidget);
         expect(find.text('Criar Primeiro Troféu'), findsOneWidget);
       },
