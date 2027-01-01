@@ -29,4 +29,7 @@ abstract class MatchOutbox {
 
   /// Remove apenas aquele job e somente se ele estiver com status 'failed'; ignora silenciosamente se não for.
   Future<void> discardFailed(String matchId);
+
+  /// Remove qualquer job (pendente ou failed) com [matchId] da fila de envio.
+  Future<void> removeByMatchId(String matchId);
 }

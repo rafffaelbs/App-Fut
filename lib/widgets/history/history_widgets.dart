@@ -150,6 +150,7 @@ class HistoryMatchCard extends StatefulWidget {
   final Map<String, PlayerModel> playersById;
   final bool showAdminActions;
   final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
   final VoidCallback? onLongPress;
 
   const HistoryMatchCard({
@@ -159,6 +160,7 @@ class HistoryMatchCard extends StatefulWidget {
     this.playersById = const {},
     this.showAdminActions = false,
     this.onEdit,
+    this.onDelete,
     this.onLongPress,
   });
 
@@ -270,6 +272,18 @@ class _HistoryMatchCardState extends State<HistoryMatchCard> {
               icon: Icon(Icons.edit_outlined,
                   size: 18, color: tokens.accentText),
               onPressed: widget.onEdit,
+            ),
+          ),
+        if (widget.showAdminActions && widget.onDelete != null)
+          SizedBox(
+            height: 28,
+            width: 36,
+            child: IconButton(
+              padding: EdgeInsets.zero,
+              tooltip: 'Apagar partida',
+              icon: Icon(Icons.delete_outline,
+                  size: 18, color: tokens.error),
+              onPressed: widget.onDelete,
             ),
           ),
       ],

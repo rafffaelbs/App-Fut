@@ -207,6 +207,9 @@ class StubMatchHistoryStore implements MatchHistoryStore {
 
   @override
   Future<List<Map<String, dynamic>>> readSession(String sessionId) async => [];
+
+  @override
+  Future<void> removeFromSession(String sessionId, String matchId) async {}
 }
 
 class StubMatchOutbox implements MatchOutbox {
@@ -236,6 +239,9 @@ class StubMatchOutbox implements MatchOutbox {
 
   @override
   Future<void> discardFailed(String matchId) async {}
+
+  @override
+  Future<void> removeByMatchId(String matchId) async {}
 }
 
 class StubCustomBadgesRepository implements CustomBadgesRepository {
@@ -484,6 +490,7 @@ AppServices setupTestAppServices({
   ConflictsRepository? conflicts,
   PlayerPhotosRepository? playerPhotos,
   SessionPaymentsRepository? sessionPayments,
+  MatchHistoryStore? matchHistory,
 }) {
   final services = AppServices(
     features: features ?? AppFeatures.personal(),
@@ -499,7 +506,7 @@ AppServices setupTestAppServices({
     auth: auth ?? StubAuthService(),
     permissions: permissions ?? StubPermissionService(),
     outbox: outbox ?? StubMatchOutbox(),
-    matchHistory: StubMatchHistoryStore(),
+    matchHistory: matchHistory ?? StubMatchHistoryStore(),
     customBadges: StubCustomBadgesRepository(),
     shareLinks: shareLinks,
     liveQueue: liveQueue,

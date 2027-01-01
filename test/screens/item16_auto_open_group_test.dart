@@ -106,6 +106,9 @@ class _FakeOutbox implements MatchOutbox {
 
   @override
   Future<void> discardFailed(String matchId) async {}
+
+  @override
+  Future<void> removeByMatchId(String matchId) async {}
 }
 
 void main() {

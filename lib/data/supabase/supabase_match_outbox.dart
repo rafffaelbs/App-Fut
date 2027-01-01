@@ -331,6 +331,17 @@ class SupabaseMatchOutbox implements MatchOutbox {
     }
   }
 
+  @override
+  Future<void> removeByMatchId(String matchId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final jobs = _read(prefs);
+    final countBefore = jobs.length;
+    jobs.removeWhere((j) => j['match_id'].toString() == matchId);
+    if (jobs.length != countBefore) {
+      await _write(prefs, jobs);
+    }
+  }
+
   Future<String?> _findConflictingMatchId({
     required String matchId,
     required Map<String, dynamic> match,

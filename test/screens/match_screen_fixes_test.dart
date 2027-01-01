@@ -42,6 +42,9 @@ class _TestOutbox implements MatchOutbox {
   Future<void> retryFailed(String matchId) async {}
   @override
   Future<void> discardFailed(String matchId) async {}
+
+  @override
+  Future<void> removeByMatchId(String matchId) async {}
 }
 
 class _TestHistoryStore implements MatchHistoryStore {
@@ -63,6 +66,12 @@ class _TestHistoryStore implements MatchHistoryStore {
   @override
   Future<List<Map<String, dynamic>>> readSession(String sessionId) async =>
       List<Map<String, dynamic>>.from(records);
+
+  @override
+  Future<void> removeFromSession(String sessionId, String matchId) async {
+    records.removeWhere((r) =>
+        r['id']?.toString() == matchId || r['match_id']?.toString() == matchId);
+  }
 }
 
 ({

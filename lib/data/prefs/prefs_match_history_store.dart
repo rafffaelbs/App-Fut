@@ -82,4 +82,29 @@ class PrefsMatchHistoryStore implements MatchHistoryStore {
       debugPrint('Error saving local match history: $e');
     }
   }
+
+  @override
+  Future<void> removeFromSession(String sessionId, String matchId) async {
+    try {
+      final prefs = await _prefs;
+      final key = keyFor(sessionId);
+      if (!prefs.containsKey(key)) return;
+      final raw = prefs.getString(key);
+      if (raw == null || raw.isEmpty) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return;
+      final countBefore = decoded.length;
+      final filtered = decoded.where((item) {
+        if (item is! Map) return true;
+        final id = item['id']?.toString();
+        final altId = item['match_id']?.toString();
+        return id != matchId && altId != matchId;
+      }).toList();
+      if (filtered.length != countBefore) {
+        await prefs.setString(key, jsonEncode(filtered));
+      }
+    } catch (e) {
+      debugPrint('Error removing match from local history: $e');
+    }
+  }
 }

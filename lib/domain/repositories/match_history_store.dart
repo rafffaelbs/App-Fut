@@ -7,4 +7,9 @@ abstract class MatchHistoryStore {
     String sessionId,
     Map<String, dynamic> record,
   );
+
+  Future<void> removeFromSession(
+    String sessionId,
+    String matchId,
+  );
 }
