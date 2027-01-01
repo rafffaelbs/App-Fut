@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/season_model.dart';
 import '../theme/app_theme_tokens.dart';
+import '../utils/concurrent_edit_guard.dart';
 import '../widgets/shared/app_card.dart';
 import '../widgets/shared/app_confirm_dialog.dart';
 import '../widgets/shared/app_state_views.dart';
@@ -178,6 +179,38 @@ class _ManageSeasonsScreenState extends State<ManageSeasonsScreen> {
                           isActive: isActiveFlag,
                         );
                       } else {
+                        if (AppServices.instance.features.hasCloudDraftSync) {
+                          final remoteList = await AppServices.instance.seasons
+                              .getSeasons(widget.groupId);
+                          final remote = remoteList
+                              .where((s) => s.id == season.id)
+                              .firstOrNull;
+                          if (remote == null) {
+                            if (mounted) {
+                              await showItemDeletedWhileEditingDialog(
+                                context,
+                                itemLabel: 'Esta temporada',
+                              );
+                              await _loadSeasons();
+                            }
+                            return;
+                          }
+                          final changed = remote.name != season.name ||
+                              remote.isActive != season.isActive;
+                          if (changed && mounted) {
+                            final choice = await showConcurrentEditDialog(
+                              context,
+                              itemLabel: 'esta temporada',
+                            );
+                            if (choice != ConcurrentEditChoice.overwrite) {
+                              if (choice ==
+                                  ConcurrentEditChoice.reloadNewVersion) {
+                                await _loadSeasons();
+                              }
+                              return;
+                            }
+                          }
+                        }
                         final updated = season.copyWith(
                           name: nameCtrl.text.trim(),
                           startDate: startDate,

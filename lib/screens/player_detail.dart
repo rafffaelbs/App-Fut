@@ -22,6 +22,7 @@ import '../widgets/player/player_name_dialog.dart';
 import '../widgets/player/player_overall_section.dart';
 import '../widgets/player/player_radar_chart.dart';
 import '../utils/overall_calculator.dart';
+import '../utils/concurrent_edit_guard.dart';
 import '../utils/rating_calculator.dart';
 import '../utils/stats_calculator.dart';
 import '../utils/group_history_mapper.dart';
@@ -1329,7 +1330,27 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
       final player =
           await AppServices.instance.players.getPlayerById(widget.playerId);
       if (player == null) {
-        throw Exception('Jogador não encontrado');
+        if (mounted) {
+          await showItemDeletedWhileEditingDialog(
+            context,
+            itemLabel: 'Este jogador',
+          );
+        }
+        return;
+      }
+      if (AppServices.instance.features.hasCloudDraftSync &&
+          player.name.trim() != playerName.trim() &&
+          mounted) {
+        final choice = await showConcurrentEditDialog(
+          context,
+          itemLabel: 'este jogador',
+        );
+        if (choice != ConcurrentEditChoice.overwrite) {
+          if (choice == ConcurrentEditChoice.reloadNewVersion && mounted) {
+            setState(() => playerName = player.name);
+          }
+          return;
+        }
       }
 
       final updatedPlayer = player.copyWith(name: trimmed);

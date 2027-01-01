@@ -11,6 +11,7 @@ import '../widgets/shared/app_card.dart';
 import '../widgets/shared/app_state_views.dart';
 import '../services/admin_action_gate.dart';
 import '../services/coringa_config_store.dart';
+import '../utils/concurrent_edit_guard.dart';
 import 'live_queue_screen.dart';
 import 'tournament_dashboard_screen.dart';
 
@@ -160,6 +161,35 @@ class _SessionsScreenState extends State<SessionsScreen> {
             savedSession =
                 await AppServices.instance.sessions.createSession(model);
           } else {
+            if (AppServices.instance.features.hasCloudDraftSync) {
+              final remote =
+                  await AppServices.instance.sessions.getSessionById(existing.id);
+              if (remote == null) {
+                if (mounted) {
+                  await showItemDeletedWhileEditingDialog(
+                    context,
+                    itemLabel: 'Esta pelada',
+                  );
+                  await _loadSessions();
+                }
+                return;
+              }
+              final changed = remote.title != existing.title ||
+                  remote.durationMinutes != existing.durationMinutes ||
+                  remote.winLimit != existing.winLimit;
+              if (changed && mounted) {
+                final choice = await showConcurrentEditDialog(
+                  context,
+                  itemLabel: 'esta pelada',
+                );
+                if (choice != ConcurrentEditChoice.overwrite) {
+                  if (choice == ConcurrentEditChoice.reloadNewVersion) {
+                    await _loadSessions();
+                  }
+                  return;
+                }
+              }
+            }
             savedSession = await AppServices.instance.sessions
                 .updateSession(model.copyWith(id: existing.id));
           }

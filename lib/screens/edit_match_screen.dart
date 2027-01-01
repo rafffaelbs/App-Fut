@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:app_do_fut/app/app_services.dart';
 import '../services/team_style_manager.dart';
+import '../utils/concurrent_edit_guard.dart';
 import '../models/player_model.dart';
 import '../services/avatar_style_manager.dart';
 import '../theme/app_theme_tokens.dart';
@@ -78,6 +79,39 @@ class _EditMatchScreenState extends State<EditMatchScreen> {
     setState(() => _saving = true);
     final id = widget.match.id;
     try {
+      if (AppServices.instance.features.hasCloudDraftSync) {
+        final remoteMatches = await AppServices.instance.matches
+            .getMatchesBySessionFromServer(widget.tournamentId);
+        final remote = remoteMatches.where((m) => m.id == id).firstOrNull;
+        if (remote == null) {
+          if (!mounted) return;
+          setState(() => _saving = false);
+          await showItemDeletedWhileEditingDialog(
+            context,
+            itemLabel: 'Esta partida',
+          );
+          if (mounted) Navigator.pop(context, false);
+          return;
+        }
+        final changed = remote.teamAScore != widget.match.scoreRed ||
+            remote.teamBScore != widget.match.scoreWhite ||
+            remote.events.length != widget.match.events.length;
+        if (changed && mounted) {
+          final choice = await showConcurrentEditDialog(
+            context,
+            itemLabel: 'esta partida',
+          );
+          if (!mounted) return;
+          if (choice != ConcurrentEditChoice.overwrite) {
+            setState(() => _saving = false);
+            if (choice == ConcurrentEditChoice.reloadNewVersion) {
+              Navigator.pop(context, true);
+            }
+            return;
+          }
+        }
+      }
+
       await AppServices.instance.matches.updatePartialMatch(
         matchId: id,
         teamAScore: _s.scoreRed,
