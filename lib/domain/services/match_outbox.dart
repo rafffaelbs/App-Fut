@@ -33,3 +33,16 @@ abstract class MatchOutbox {
   /// Remove qualquer job (pendente ou failed) com [matchId] da fila de envio.
   Future<void> removeByMatchId(String matchId);
 }
+
+/// Capacidade opcional de bloquear e aguardar o envio em andamento de uma
+/// partida antes de apagá-la no servidor (evita que o POST regrave a partida
+/// depois do DELETE).
+abstract class MatchOutboxDeletionGuard {
+  /// Marca [matchId] como em exclusão (impedindo novos envios) e aguarda
+  /// qualquer envio em andamento dessa partida terminar.
+  Future<void> beginDeleteMatch(String matchId);
+
+  /// Libera [matchId] caso a exclusão no servidor tenha falhado (ex.: sem
+  /// rede), preservando o job na fila.
+  void cancelDeleteMatch(String matchId);
+}

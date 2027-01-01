@@ -693,6 +693,94 @@ void main() {
         expect(fakeMatchesRepo.savedCalls.length, 1,
             reason: 'A partida deve ser enviada exatamente uma vez mesmo com dois gatilhos simultâneos');
       });
+
+      test('15. removeByMatchId durante flush em andamento aguarda envio e impede regravação em pending_matches_v1', () async {
+        final job = {
+          ...sampleJob,
+          'match_id': 'm1',
+        };
+        SharedPreferences.setMockInitialValues({
+          'pending_matches_v1': jsonEncode([job]),
+        });
+
+        final saveStarted = Completer<void>();
+        final allowSaveFinish = Completer<void>();
+        bool saveCompleted = false;
+
+        fakeMatchesRepo.beforeSave = (matchId, callIndex) async {
+          if (matchId == 'm1') {
+            if (!saveStarted.isCompleted) saveStarted.complete();
+            await allowSaveFinish.future;
+            saveCompleted = true;
+          }
+        };
+
+        // Inicia flush que fica parado enviando m1
+        final flushFuture = outbox.flush();
+        await saveStarted.future;
+
+        // Chama removeByMatchId enquanto m1 está sendo enviada
+        bool removeFinishedBeforeSave = false;
+        final removeFuture = outbox.removeByMatchId('m1').then((_) {
+          if (!saveCompleted) removeFinishedBeforeSave = true;
+        });
+
+        // Aguarda microtasks para verificar que removeByMatchId NÃO retornou antes do envio concluir
+        await Future<void>.delayed(Duration.zero);
+        expect(removeFinishedBeforeSave, isFalse,
+            reason: 'removeByMatchId deve aguardar o envio em andamento de m1 terminar antes de retornar');
+
+        // Simula falha após removeByMatchId ter sido chamado (antes da correção, o catch regravava m1 na fila!)
+        fakeMatchesRepo.customException = const SocketException('Falha após delete');
+        allowSaveFinish.complete();
+
+        await Future.wait([flushFuture, removeFuture]);
+
+        expect(outbox.pending.value, 0,
+            reason: 'm1 não pode voltar para pending após removeByMatchId');
+        final prefs = await SharedPreferences.getInstance();
+        final raw = prefs.getString('pending_matches_v1');
+        final remaining = raw == null || raw.isEmpty
+            ? <Map<String, dynamic>>[]
+            : (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
+        expect(remaining.where((j) => j['match_id'] == 'm1'), isEmpty,
+            reason: 'm1 não pode ser regravada em pending_matches_v1 depois de apagada');
+      });
+
+      test('16. removeByMatchId durante flush em andamento (com outro job à frente) impede envio de m1', () async {
+        final job0 = {
+          ...sampleJob,
+          'match_id': 'm0',
+        };
+        final job1 = {
+          ...sampleJob,
+          'match_id': 'm1',
+        };
+        SharedPreferences.setMockInitialValues({
+          'pending_matches_v1': jsonEncode([job0, job1]),
+        });
+
+        final m0Started = Completer<void>();
+        final allowM0Finish = Completer<void>();
+
+        fakeMatchesRepo.beforeSave = (matchId, callIndex) async {
+          if (matchId == 'm0') {
+            if (!m0Started.isCompleted) m0Started.complete();
+            await allowM0Finish.future;
+          }
+        };
+
+        final flushFuture = outbox.flush();
+        await m0Started.future;
+
+        final removeFuture = outbox.removeByMatchId('m1');
+        allowM0Finish.complete();
+        await Future.wait([flushFuture, removeFuture]);
+
+        expect(fakeMatchesRepo.savedCalls.map((c) => c['matchId']).toList(), ['m0'],
+            reason: 'm1 foi cancelada/removida durante o flush e não deve ser enviada');
+        expect(outbox.pending.value, 0);
+      });
     });
   });
 }
