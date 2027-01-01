@@ -9,6 +9,7 @@ class SessionListTile extends StatelessWidget {
   final VoidCallback onOpen;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
+  final VoidCallback? onPayment;
   final bool showActions;
   final List<Map<String, dynamic>> participants;
 
@@ -18,6 +19,7 @@ class SessionListTile extends StatelessWidget {
     required this.onOpen,
     this.onEdit,
     this.onDelete,
+    this.onPayment,
     this.showActions = true,
     this.participants = const [],
   });
@@ -97,7 +99,8 @@ class SessionListTile extends StatelessWidget {
               ],
             ),
           ),
-          if (showActions && (onEdit != null || onDelete != null))
+          if (showActions &&
+              (onPayment != null || onEdit != null || onDelete != null))
             PopupMenuButton<String>(
               icon: Icon(
                 Icons.more_vert,
@@ -105,49 +108,71 @@ class SessionListTile extends StatelessWidget {
               ),
               color: tokens.surface,
               onSelected: (String value) {
-                if (value == 'edit') {
+                if (value == 'payment') {
+                  onPayment?.call();
+                } else if (value == 'edit') {
                   onEdit?.call();
                 } else if (value == 'delete') {
                   onDelete?.call();
                 }
               },
               itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
-                PopupMenuItem<String>(
-                  value: 'edit',
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.edit,
-                        color: tokens.textPrimary,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Editar',
-                        style: TextStyle(color: tokens.textPrimary),
-                      ),
-                    ],
-                  ),
-                ),
-                PopupMenuItem<String>(
-                  value: 'delete',
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.delete,
-                        color: tokens.error,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Excluir',
-                        style: TextStyle(
-                          color: tokens.error,
+                if (onPayment != null)
+                  PopupMenuItem<String>(
+                    value: 'payment',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.pix,
+                          color: tokens.accentText,
+                          size: 20,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 8),
+                        Text(
+                          'Pagamento',
+                          style: TextStyle(color: tokens.textPrimary),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
+                if (onEdit != null)
+                  PopupMenuItem<String>(
+                    value: 'edit',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.edit,
+                          color: tokens.textPrimary,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Editar',
+                          style: TextStyle(color: tokens.textPrimary),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (onDelete != null)
+                  PopupMenuItem<String>(
+                    value: 'delete',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.delete,
+                          color: tokens.error,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Excluir',
+                          style: TextStyle(
+                            color: tokens.error,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
               ],
             ),
         ],

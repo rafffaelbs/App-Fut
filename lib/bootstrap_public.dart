@@ -18,6 +18,7 @@ import 'data/local/local_player_photos_repository.dart';
 import 'data/local/local_players_repository.dart';
 import 'data/local/local_seasons_repository.dart';
 import 'data/local/local_session_arrivals_repository.dart';
+import 'data/local/local_session_payments_repository.dart';
 import 'data/local/local_sessions_repository.dart';
 import 'domain/services/backup_service.dart';
 
@@ -117,6 +118,7 @@ Future<AppDatabase> bootstrapPublic({
     diagnostics: null,
     backup: backup,
     playerPhotos: LocalPlayerPhotosRepository(db),
+    sessionPayments: LocalSessionPaymentsRepository(db),
   );
 
   return db;

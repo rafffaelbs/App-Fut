@@ -11,6 +11,7 @@ import '../domain/repositories/player_photos_repository.dart';
 import '../domain/repositories/players_repository.dart';
 import '../domain/repositories/seasons_repository.dart';
 import '../domain/repositories/session_arrivals_repository.dart';
+import '../domain/repositories/session_payments_repository.dart';
 import '../domain/repositories/sessions_repository.dart';
 import '../domain/repositories/share_link_repository.dart';
 import '../domain/services/auth_service.dart';
@@ -45,6 +46,7 @@ class AppServices {
     this.liveQueue,
     this.conflicts,
     this.playerPhotos,
+    this.sessionPayments,
   });
 
   static AppServices? _instance;
@@ -84,4 +86,5 @@ class AppServices {
   final LiveQueueService? liveQueue;
   final ConflictsRepository? conflicts;
   final PlayerPhotosRepository? playerPhotos;
+  final SessionPaymentsRepository? sessionPayments;
 }

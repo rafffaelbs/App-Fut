@@ -14,6 +14,7 @@ import '../services/coringa_config_store.dart';
 import '../utils/concurrent_edit_guard.dart';
 import '../utils/duplicate_detector.dart';
 import 'live_queue_screen.dart';
+import 'session_payment_screen.dart';
 import 'tournament_dashboard_screen.dart';
 
 class SessionsScreen extends StatefulWidget {
@@ -263,6 +264,8 @@ class _SessionsScreenState extends State<SessionsScreen> {
   }
 
   Widget _buildTile(SessionModel item) {
+    final canManagePayment =
+        _canAdminister && AppServices.instance.sessionPayments != null;
     return SessionListTile(
       session: item,
       participants: _participants[item.id] ?? const [],
@@ -280,6 +283,19 @@ class _SessionsScreenState extends State<SessionsScreen> {
           ),
         );
       },
+      onPayment: canManagePayment
+          ? () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => SessionPaymentScreen(
+                    groupId: widget.groupId,
+                    session: item,
+                  ),
+                ),
+              );
+            }
+          : null,
       onEdit: _canAdminister ? () => _openSessionForm(existing: item) : null,
       onDelete: _canAdminister ? () => _confirmDeleteSession(item) : null,
     );

@@ -13,6 +13,7 @@ import 'package:app_do_fut/domain/repositories/player_account_repository.dart';
 import 'package:app_do_fut/domain/repositories/players_repository.dart';
 import 'package:app_do_fut/domain/repositories/seasons_repository.dart';
 import 'package:app_do_fut/domain/repositories/session_arrivals_repository.dart';
+import 'package:app_do_fut/domain/repositories/session_payments_repository.dart';
 import 'package:app_do_fut/domain/repositories/sessions_repository.dart';
 import 'package:app_do_fut/domain/repositories/share_link_repository.dart';
 import 'package:app_do_fut/domain/services/auth_service.dart';
@@ -482,6 +483,7 @@ AppServices setupTestAppServices({
   ActionLogsRepository? actionLogs,
   ConflictsRepository? conflicts,
   PlayerPhotosRepository? playerPhotos,
+  SessionPaymentsRepository? sessionPayments,
 }) {
   final services = AppServices(
     features: features ?? AppFeatures.personal(),
@@ -503,6 +505,7 @@ AppServices setupTestAppServices({
     liveQueue: liveQueue,
     conflicts: conflicts,
     playerPhotos: playerPhotos,
+    sessionPayments: sessionPayments,
   );
   AppServices.instance = services;
   return services;

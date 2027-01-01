@@ -7458,6 +7458,279 @@ class PlayerPhotosCompanion extends UpdateCompanion<PlayerPhotoRow> {
   }
 }
 
+class $SessionPaymentsTable extends SessionPayments
+    with TableInfo<$SessionPaymentsTable, SessionPaymentRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SessionPaymentsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _sessionIdMeta = const VerificationMeta(
+    'sessionId',
+  );
+  @override
+  late final GeneratedColumn<String> sessionId = GeneratedColumn<String>(
+    'session_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES sessions (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _dataJsonMeta = const VerificationMeta(
+    'dataJson',
+  );
+  @override
+  late final GeneratedColumn<String> dataJson = GeneratedColumn<String>(
+    'data_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<String> updatedAt = GeneratedColumn<String>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [sessionId, dataJson, updatedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'session_payments';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SessionPaymentRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('session_id')) {
+      context.handle(
+        _sessionIdMeta,
+        sessionId.isAcceptableOrUnknown(data['session_id']!, _sessionIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sessionIdMeta);
+    }
+    if (data.containsKey('data_json')) {
+      context.handle(
+        _dataJsonMeta,
+        dataJson.isAcceptableOrUnknown(data['data_json']!, _dataJsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dataJsonMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {sessionId};
+  @override
+  SessionPaymentRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SessionPaymentRow(
+      sessionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}session_id'],
+      )!,
+      dataJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}data_json'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $SessionPaymentsTable createAlias(String alias) {
+    return $SessionPaymentsTable(attachedDatabase, alias);
+  }
+}
+
+class SessionPaymentRow extends DataClass
+    implements Insertable<SessionPaymentRow> {
+  final String sessionId;
+  final String dataJson;
+  final String updatedAt;
+  const SessionPaymentRow({
+    required this.sessionId,
+    required this.dataJson,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['session_id'] = Variable<String>(sessionId);
+    map['data_json'] = Variable<String>(dataJson);
+    map['updated_at'] = Variable<String>(updatedAt);
+    return map;
+  }
+
+  SessionPaymentsCompanion toCompanion(bool nullToAbsent) {
+    return SessionPaymentsCompanion(
+      sessionId: Value(sessionId),
+      dataJson: Value(dataJson),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory SessionPaymentRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SessionPaymentRow(
+      sessionId: serializer.fromJson<String>(json['sessionId']),
+      dataJson: serializer.fromJson<String>(json['dataJson']),
+      updatedAt: serializer.fromJson<String>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'sessionId': serializer.toJson<String>(sessionId),
+      'dataJson': serializer.toJson<String>(dataJson),
+      'updatedAt': serializer.toJson<String>(updatedAt),
+    };
+  }
+
+  SessionPaymentRow copyWith({
+    String? sessionId,
+    String? dataJson,
+    String? updatedAt,
+  }) => SessionPaymentRow(
+    sessionId: sessionId ?? this.sessionId,
+    dataJson: dataJson ?? this.dataJson,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  SessionPaymentRow copyWithCompanion(SessionPaymentsCompanion data) {
+    return SessionPaymentRow(
+      sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
+      dataJson: data.dataJson.present ? data.dataJson.value : this.dataJson,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SessionPaymentRow(')
+          ..write('sessionId: $sessionId, ')
+          ..write('dataJson: $dataJson, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(sessionId, dataJson, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SessionPaymentRow &&
+          other.sessionId == this.sessionId &&
+          other.dataJson == this.dataJson &&
+          other.updatedAt == this.updatedAt);
+}
+
+class SessionPaymentsCompanion extends UpdateCompanion<SessionPaymentRow> {
+  final Value<String> sessionId;
+  final Value<String> dataJson;
+  final Value<String> updatedAt;
+  final Value<int> rowid;
+  const SessionPaymentsCompanion({
+    this.sessionId = const Value.absent(),
+    this.dataJson = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SessionPaymentsCompanion.insert({
+    required String sessionId,
+    required String dataJson,
+    required String updatedAt,
+    this.rowid = const Value.absent(),
+  }) : sessionId = Value(sessionId),
+       dataJson = Value(dataJson),
+       updatedAt = Value(updatedAt);
+  static Insertable<SessionPaymentRow> custom({
+    Expression<String>? sessionId,
+    Expression<String>? dataJson,
+    Expression<String>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (sessionId != null) 'session_id': sessionId,
+      if (dataJson != null) 'data_json': dataJson,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SessionPaymentsCompanion copyWith({
+    Value<String>? sessionId,
+    Value<String>? dataJson,
+    Value<String>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return SessionPaymentsCompanion(
+      sessionId: sessionId ?? this.sessionId,
+      dataJson: dataJson ?? this.dataJson,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (sessionId.present) {
+      map['session_id'] = Variable<String>(sessionId.value);
+    }
+    if (dataJson.present) {
+      map['data_json'] = Variable<String>(dataJson.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<String>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SessionPaymentsCompanion(')
+          ..write('sessionId: $sessionId, ')
+          ..write('dataJson: $dataJson, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -7474,6 +7747,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $MatchEventsTable matchEvents = $MatchEventsTable(this);
   late final $CustomBadgesTable customBadges = $CustomBadgesTable(this);
   late final $PlayerPhotosTable playerPhotos = $PlayerPhotosTable(this);
+  late final $SessionPaymentsTable sessionPayments = $SessionPaymentsTable(
+    this,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -7490,6 +7766,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     matchEvents,
     customBadges,
     playerPhotos,
+    sessionPayments,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -7569,6 +7846,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('custom_badges', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'sessions',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('session_payments', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -10615,6 +10899,26 @@ final class $$SessionsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$SessionPaymentsTable, List<SessionPaymentRow>>
+  _sessionPaymentsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.sessionPayments,
+    aliasName: 'sessions__id__session_payments__session_id',
+  );
+
+  $$SessionPaymentsTableProcessedTableManager get sessionPaymentsRefs {
+    final manager = $$SessionPaymentsTableTableManager(
+      $_db,
+      $_db.sessionPayments,
+    ).filter((f) => f.sessionId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _sessionPaymentsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$SessionsTableFilterComposer
@@ -10798,6 +11102,31 @@ class $$SessionsTableFilterComposer
           }) => $$MatchesTableFilterComposer(
             $db: $db,
             $table: $db.matches,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> sessionPaymentsRefs(
+    Expression<bool> Function($$SessionPaymentsTableFilterComposer f) f,
+  ) {
+    final $$SessionPaymentsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.sessionPayments,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionPaymentsTableFilterComposer(
+            $db: $db,
+            $table: $db.sessionPayments,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -11120,6 +11449,31 @@ class $$SessionsTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> sessionPaymentsRefs<T extends Object>(
+    Expression<T> Function($$SessionPaymentsTableAnnotationComposer a) f,
+  ) {
+    final $$SessionPaymentsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.sessionPayments,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionPaymentsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.sessionPayments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$SessionsTableTableManager
@@ -11140,6 +11494,7 @@ class $$SessionsTableTableManager
             bool seasonId,
             bool sessionArrivalsRefs,
             bool matchesRefs,
+            bool sessionPaymentsRefs,
           })
         > {
   $$SessionsTableTableManager(_$AppDatabase db, $SessionsTable table)
@@ -11255,12 +11610,14 @@ class $$SessionsTableTableManager
                 seasonId = false,
                 sessionArrivalsRefs = false,
                 matchesRefs = false,
+                sessionPaymentsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (sessionArrivalsRefs) db.sessionArrivals,
                     if (matchesRefs) db.matches,
+                    if (sessionPaymentsRefs) db.sessionPayments,
                   ],
                   addJoins:
                       <
@@ -11349,6 +11706,26 @@ class $$SessionsTableTableManager
                           referencedColumn: 'session_id',
                           typedResults: items,
                         ),
+                      if (sessionPaymentsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          SessionRow,
+                          $SessionsTable,
+                          SessionPaymentRow,
+                          $SessionPaymentsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SessionsTableReferences
+                              ._sessionPaymentsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SessionsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).sessionPaymentsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'session_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -11374,6 +11751,7 @@ typedef $$SessionsTableProcessedTableManager =
         bool seasonId,
         bool sessionArrivalsRefs,
         bool matchesRefs,
+        bool sessionPaymentsRefs,
       })
     >;
 typedef $$SessionArrivalsTableCreateCompanionBuilder =
@@ -14026,6 +14404,298 @@ typedef $$PlayerPhotosTableProcessedTableManager =
       PlayerPhotoRow,
       PrefetchHooks Function()
     >;
+typedef $$SessionPaymentsTableCreateCompanionBuilder =
+    SessionPaymentsCompanion Function({
+      required String sessionId,
+      required String dataJson,
+      required String updatedAt,
+      Value<int> rowid,
+    });
+typedef $$SessionPaymentsTableUpdateCompanionBuilder =
+    SessionPaymentsCompanion Function({
+      Value<String> sessionId,
+      Value<String> dataJson,
+      Value<String> updatedAt,
+      Value<int> rowid,
+    });
+
+final class $$SessionPaymentsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $SessionPaymentsTable,
+          SessionPaymentRow
+        > {
+  $$SessionPaymentsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $SessionsTable _sessionIdTable(_$AppDatabase db) =>
+      db.sessions.createAlias('session_payments__session_id__sessions__id');
+
+  $$SessionsTableProcessedTableManager get sessionId {
+    final $_column = $_itemColumn<String>('session_id')!;
+
+    final manager = $$SessionsTableTableManager(
+      $_db,
+      $_db.sessions,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_sessionIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$SessionPaymentsTableFilterComposer
+    extends Composer<_$AppDatabase, $SessionPaymentsTable> {
+  $$SessionPaymentsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get dataJson => $composableBuilder(
+    column: $table.dataJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SessionsTableFilterComposer get sessionId {
+    final $$SessionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionsTableFilterComposer(
+            $db: $db,
+            $table: $db.sessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SessionPaymentsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SessionPaymentsTable> {
+  $$SessionPaymentsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get dataJson => $composableBuilder(
+    column: $table.dataJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SessionsTableOrderingComposer get sessionId {
+    final $$SessionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.sessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SessionPaymentsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SessionPaymentsTable> {
+  $$SessionPaymentsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get dataJson =>
+      $composableBuilder(column: $table.dataJson, builder: (column) => column);
+
+  GeneratedColumn<String> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  $$SessionsTableAnnotationComposer get sessionId {
+    final $$SessionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.sessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SessionPaymentsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SessionPaymentsTable,
+          SessionPaymentRow,
+          $$SessionPaymentsTableFilterComposer,
+          $$SessionPaymentsTableOrderingComposer,
+          $$SessionPaymentsTableAnnotationComposer,
+          $$SessionPaymentsTableCreateCompanionBuilder,
+          $$SessionPaymentsTableUpdateCompanionBuilder,
+          (SessionPaymentRow, $$SessionPaymentsTableReferences),
+          SessionPaymentRow,
+          PrefetchHooks Function({bool sessionId})
+        > {
+  $$SessionPaymentsTableTableManager(
+    _$AppDatabase db,
+    $SessionPaymentsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SessionPaymentsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SessionPaymentsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SessionPaymentsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> sessionId = const Value.absent(),
+                Value<String> dataJson = const Value.absent(),
+                Value<String> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SessionPaymentsCompanion(
+                sessionId: sessionId,
+                dataJson: dataJson,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String sessionId,
+                required String dataJson,
+                required String updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => SessionPaymentsCompanion.insert(
+                sessionId: sessionId,
+                dataJson: dataJson,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SessionPaymentsTable, SessionPaymentRow>(table),
+                  $$SessionPaymentsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({sessionId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (sessionId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.sessionId,
+                                referencedTable:
+                                    $$SessionPaymentsTableReferences
+                                        ._sessionIdTable(db),
+                                referencedColumn:
+                                    $$SessionPaymentsTableReferences
+                                        ._sessionIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$SessionPaymentsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SessionPaymentsTable,
+      SessionPaymentRow,
+      $$SessionPaymentsTableFilterComposer,
+      $$SessionPaymentsTableOrderingComposer,
+      $$SessionPaymentsTableAnnotationComposer,
+      $$SessionPaymentsTableCreateCompanionBuilder,
+      $$SessionPaymentsTableUpdateCompanionBuilder,
+      (SessionPaymentRow, $$SessionPaymentsTableReferences),
+      SessionPaymentRow,
+      PrefetchHooks Function({bool sessionId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -14052,4 +14722,6 @@ class $AppDatabaseManager {
       $$CustomBadgesTableTableManager(_db, _db.customBadges);
   $$PlayerPhotosTableTableManager get playerPhotos =>
       $$PlayerPhotosTableTableManager(_db, _db.playerPhotos);
+  $$SessionPaymentsTableTableManager get sessionPayments =>
+      $$SessionPaymentsTableTableManager(_db, _db.sessionPayments);
 }
