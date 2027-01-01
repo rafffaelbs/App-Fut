@@ -50,7 +50,7 @@ void main() {
       ];
 
       await tester.pumpWidget(
-        const MaterialApp(home: HomePage()),
+        const MaterialApp(home: HomePage(autoOpenGroup: false)),
       );
       await tester.pumpAndSettle();
 
@@ -95,7 +95,7 @@ void main() {
       ];
 
       await tester.pumpWidget(
-        const MaterialApp(home: HomePage()),
+        const MaterialApp(home: HomePage(autoOpenGroup: false)),
       );
       await tester.pumpAndSettle();
 
