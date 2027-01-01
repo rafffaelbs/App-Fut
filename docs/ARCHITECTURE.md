@@ -13,7 +13,7 @@ Um único repositório gera:
 |---|---|---|---|---|---|
 | **personal** | Supabase | sim | sim | Blue Lock | Enzo e o grupo dele |
 | **public** | SQLite local (drift) | não | o dono do aparelho é admin | neutro | qualquer pessoa |
-| **web_readonly** | Supabase (somente leitura, por snapshot via token) | não: web no ar, link secreto sem login, apenas leitura | não | igual ao personal | quem usa iPhone |
+| **web_readonly** | Supabase (somente leitura, por snapshot via token) | não: web no ar, link secreto sem login, apenas leitura | não | padrão do personal; quem abre escolhe estilo, cor e claro/escuro pelo ícone de paleta (sem escolha, segue o claro/escuro do aparelho; fica salvo só no navegador) | quem usa iPhone |
 
 O app public terá botões **Exportar banco (.db)** e **Importar banco (.db)** como backup. Quem quiser ficar online "se vira" usando as interfaces e o schema documentado.
 

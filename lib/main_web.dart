@@ -4,11 +4,22 @@ import 'package:flutter/services.dart';
 import 'bootstrap_web.dart';
 import 'constants/app_colors.dart';
 import 'screens/group_dashboard_screen.dart';
+import 'services/theme_manager.dart';
 import 'theme/app_theme.dart';
 import 'theme/app_theme_tokens.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await ThemeManager.instance.init(
+      defaultSelection: AppThemeSelection.webFixed,
+      deviceBrightness:
+          WidgetsBinding.instance.platformDispatcher.platformBrightness,
+    );
+  } catch (_) {
+    // Navegador sem armazenamento: o site abre no tema padrão.
+    debugPrint('Não foi possível ler o tema salvo.');
+  }
   final result = await bootstrapWeb(initializeFlutterBinding: false);
   runApp(AppWeb(result: result));
 }
@@ -28,7 +39,7 @@ class AppWeb extends StatefulWidget {
   State<AppWeb> createState() => _AppWebState();
 }
 
-class _AppWebState extends State<AppWeb> {
+class _AppWebState extends State<AppWeb> with WidgetsBindingObserver {
   late BootstrapWebResult _currentResult;
   bool _isLoading = false;
 
@@ -36,6 +47,20 @@ class _AppWebState extends State<AppWeb> {
   void initState() {
     super.initState();
     _currentResult = widget.result;
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangePlatformBrightness() {
+    ThemeManager.instance.followDeviceBrightness(
+      WidgetsBinding.instance.platformDispatcher.platformBrightness,
+    );
   }
 
   @override
@@ -75,6 +100,14 @@ class _AppWebState extends State<AppWeb> {
 
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<AppThemeSelection>(
+      valueListenable: ThemeManager.instance.listenable,
+      builder: (context, selection, _) =>
+          _buildApp(AppTheme.build(selection)),
+    );
+  }
+
+  Widget _buildApp(ThemeData theme) {
     final token = _currentResult.token;
 
     if (_currentResult.isSuccess && _currentResult.group != null) {
@@ -84,7 +117,7 @@ class _AppWebState extends State<AppWeb> {
       return MaterialApp(
         debugShowCheckedModeBanner: false,
         title: group.name,
-        theme: AppTheme.build(AppThemeSelection.webFixed),
+        theme: theme,
         initialRoute: routeName,
         onGenerateInitialRoutes: (initialRoute) {
           return [
@@ -118,7 +151,7 @@ class _AppWebState extends State<AppWeb> {
       return MaterialApp(
         debugShowCheckedModeBanner: false,
         title: 'Pelada Manager',
-        theme: AppTheme.build(AppThemeSelection.webFixed),
+        theme: theme,
         initialRoute: routeName,
         onGenerateInitialRoutes: (initialRoute) {
           return [
@@ -149,7 +182,7 @@ class _AppWebState extends State<AppWeb> {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Pelada Manager',
-      theme: AppTheme.build(AppThemeSelection.webFixed),
+      theme: theme,
       initialRoute: '/',
       onGenerateInitialRoutes: (initialRoute) {
         return [

@@ -12,6 +12,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:app_do_fut/services/dashboard_store.dart';
 import 'package:app_do_fut/widgets/shared/notifications_sheet.dart';
+import 'package:app_do_fut/widgets/shared/app_appearance_section.dart';
 
 class GroupDashboardScreen extends StatefulWidget {
   final String groupId;
@@ -218,6 +219,14 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
           ),
         ),
         actions: [
+          // Site somente leitura: não tem Configurações, então a aparência
+          // fica num ícone discreto aqui.
+          if (AppServices.instance.features.isReadOnly)
+            IconButton(
+              icon: Icon(Icons.palette_outlined, color: tokens.headerText),
+              tooltip: 'Aparência',
+              onPressed: () => showAppearanceSheet(context),
+            ),
           if (!kIsWeb && AppServices.instance.features.hasAuth && _myPlayerId != null)
             IconButton(
               icon: Badge(
