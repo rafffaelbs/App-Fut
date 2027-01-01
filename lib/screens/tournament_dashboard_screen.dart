@@ -47,6 +47,7 @@ class _TournamentDashboardScreenState extends State<TournamentDashboardScreen> {
       RankingScreen(
         groupId: widget.groupId,
         tournamentId: widget.tournamentId,
+        sessionTitle: widget.tournamentName,
       ),
 
       // Today's Match History

@@ -1,7 +1,15 @@
 import 'dart:typed_data';
 
-Future<void> shareRankingImage(Uint8List imageBytes) async {
+Future<void> shareRankingImage(
+  Uint8List imageBytes, {
+  String fileName = 'ranking_pelada.png',
+  String text = 'Ranking da Pelada 🏆⚽',
+}) async {
   throw UnsupportedError('Compartilhar ranking não é suportado na web.');
+}
+
+Future<void> shareSessionText(String text) async {
+  throw UnsupportedError('Compartilhar texto não é suportado na web.');
 }
 
 Future<void> exportHistoryJson(String jsonString) async {

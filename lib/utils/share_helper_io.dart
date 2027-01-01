@@ -3,15 +3,23 @@ import 'dart:typed_data';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
-Future<void> shareRankingImage(Uint8List imageBytes) async {
+Future<void> shareRankingImage(
+  Uint8List imageBytes, {
+  String fileName = 'ranking_pelada.png',
+  String text = 'Ranking da Pelada 🏆⚽',
+}) async {
   final dir = await getTemporaryDirectory();
   final file = await File(
-    '${dir.path}/ranking_pelada.png',
+    '${dir.path}/$fileName',
   ).writeAsBytes(imageBytes);
 
   await Share.shareXFiles([
     XFile(file.path),
-  ], text: 'Ranking da Pelada 🏆⚽');
+  ], text: text);
+}
+
+Future<void> shareSessionText(String text) async {
+  await Share.share(text);
 }
 
 Future<void> exportHistoryJson(String jsonString) async {
