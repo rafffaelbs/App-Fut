@@ -117,7 +117,8 @@ const _releases = <NewsRelease>[
         _apps,
       ),
       NewsItem(
-        'Resumo completo da pelada: texto para o WhatsApp, imagem completa e '
+        'Novo resumo da pelada: mais direto e sem placares de cada partida, '
+        'com opção "Completo" ao compartilhar texto para o WhatsApp, imagem e '
         'cartão para stories.',
         _apps,
       ),
@@ -126,11 +127,17 @@ const _releases = <NewsRelease>[
         _site,
       ),
       NewsItem(
-        'Retrospectiva do ano do grupo e de cada jogador, com cartão para '
-        'stories.',
+        'Retrospectiva do ano do grupo e de cada jogador, com botão na tela '
+        'inicial, tutorial "Como funciona" e cartão para stories.',
         _apps,
       ),
-      NewsItem('Retrospectiva do ano do grupo.', _site),
+      NewsItem(
+        'Retrospectiva do ano do grupo e de qualquer jogador (com busca por '
+        'nome, sem precisar de login), botão na tela inicial, tutorial "Como '
+        'funciona" e opção de compartilhar ou baixar a imagem direto pelo '
+        'navegador.',
+        _site,
+      ),
       NewsItem(
         'Fila de agora atualizando sozinha a cada 30 segundos.',
         _pessoal,

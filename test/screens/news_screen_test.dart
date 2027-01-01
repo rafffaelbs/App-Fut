@@ -88,10 +88,15 @@ void main() {
     expect(find.text('Versão 1.3.0'), findsOneWidget);
     expect(find.textContaining('último grupo usado'), findsOneWidget);
     expect(find.textContaining('Modo placar'), findsOneWidget);
+    expect(find.textContaining('sem placares'), findsOneWidget);
+    expect(find.textContaining('opção "Completo"'), findsOneWidget);
+    expect(find.textContaining('tutorial "Como funciona"'), findsOneWidget);
+    expect(find.textContaining('botão na tela inicial'), findsOneWidget);
     expect(find.textContaining('30 segundos'), findsOneWidget);
     expect(find.textContaining('Google Drive'), findsNothing);
     expect(find.textContaining('planilha modelo'), findsNothing);
     expect(find.textContaining('60 segundos'), findsNothing);
+    expect(find.textContaining('direto pelo navegador'), findsNothing);
 
     // Peladex
     await pump(tester, NewsApp.peladex);
@@ -99,15 +104,28 @@ void main() {
     expect(find.textContaining('Som de gol local'), findsOneWidget);
     expect(find.textContaining('Google Drive'), findsOneWidget);
     expect(find.textContaining('planilha modelo'), findsOneWidget);
+    expect(find.textContaining('sem placares'), findsOneWidget);
+    expect(find.textContaining('opção "Completo"'), findsOneWidget);
+    expect(find.textContaining('tutorial "Como funciona"'), findsOneWidget);
+    expect(find.textContaining('botão na tela inicial'), findsOneWidget);
     expect(find.textContaining('último grupo usado'), findsNothing);
     expect(find.textContaining('30 segundos'), findsNothing);
     expect(find.textContaining('60 segundos'), findsNothing);
+    expect(find.textContaining('direto pelo navegador'), findsNothing);
 
     // Site
     await pump(tester, NewsApp.site);
     expect(find.text('Versão 1.3.0'), findsOneWidget);
     expect(find.textContaining('60 segundos'), findsOneWidget);
-    expect(find.textContaining('Retrospectiva do ano do grupo.'), findsOneWidget);
+    expect(
+      find.textContaining('Retrospectiva do ano do grupo e de qualquer jogador'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('busca por nome'), findsOneWidget);
+    expect(find.textContaining('sem precisar de login'), findsOneWidget);
+    expect(find.textContaining('botão na tela inicial'), findsOneWidget);
+    expect(find.textContaining('tutorial "Como funciona"'), findsOneWidget);
+    expect(find.textContaining('direto pelo navegador'), findsOneWidget);
     expect(find.textContaining('Google Drive'), findsNothing);
     expect(find.textContaining('Modo placar'), findsNothing);
     expect(find.textContaining('30 segundos'), findsNothing);
