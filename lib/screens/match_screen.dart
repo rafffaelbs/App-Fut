@@ -18,7 +18,10 @@ import '../utils/roster_utils.dart';
 import '../utils/match_lineup_builder.dart';
 import '../services/coringa_config_store.dart';
 import '../services/group_bootstrap.dart';
+import '../domain/repositories/action_logs_repository.dart';
+import '../services/device_id_store.dart';
 import '../services/match_state_store.dart';
+import '../utils/match_conflict_detector.dart';
 import '../services/substitution_store.dart';
 import '../services/team_style_manager.dart';
 import '../services/troca_store.dart';
@@ -278,6 +281,24 @@ class _MatchScreenState extends State<MatchScreen>
   /// silenciosamente (fica só local) se estiver offline -- o cache local
   /// via SharedPreferences continua sendo a fonte imediata de verdade.
   bool _cloudSyncInFlight = false;
+  String? _takenOverByName;
+  String? _myEditorName;
+
+  Future<String> _resolveMyEditorName() async {
+    if (_myEditorName != null && _myEditorName!.isNotEmpty) {
+      return _myEditorName!;
+    }
+    try {
+      final me =
+          await AppServices.instance.members.getMyMembership(widget.groupId);
+      final name = me?.player?.name.trim();
+      if (name != null && name.isNotEmpty) {
+        _myEditorName = name;
+        return name;
+      }
+    } catch (_) {}
+    return 'Admin';
+  }
 
   Future<void> _syncToCloud() async {
     if (widget.groupId.isEmpty || presentPlayers.isEmpty) return;
@@ -288,6 +309,26 @@ class _MatchScreenState extends State<MatchScreen>
     }
     _cloudSyncInFlight = true;
     try {
+      final myDeviceId = await DeviceIdStore.getOrCreate();
+      // SH6 2.1: antes de gravar, conferir se outro aparelho assumiu a anotação.
+      try {
+        final remoteExtras = await AppServices.instance.sessions
+            .getLiveExtras(widget.tournamentId)
+            .timeout(const Duration(seconds: 6));
+        final other = MatchConflictDetector.activeOtherEditor(
+          remoteExtras,
+          myDeviceId: myDeviceId,
+        );
+        if (other != null) {
+          if (mounted && _takenOverByName != other.name) {
+            setState(() => _takenOverByName = other.name);
+          }
+          return;
+        }
+      } catch (_) {
+        // Sem internet: quem já anota continua normal.
+      }
+
       final redIds = teamRed.map((p) => _pid(p)).toSet();
       final whiteIds = teamWhite.map((p) => _pid(p)).toSet();
       final gkRedId = activeGkRed != null ? _pid(activeGkRed!) : null;
@@ -345,9 +386,19 @@ class _MatchScreenState extends State<MatchScreen>
           gkRed: gkRedId,
           gkWhite: gkWhiteId,
         );
+        final editorName = await _resolveMyEditorName();
+        final extrasJson = Map<String, dynamic>.from(liveExtras.toJson());
+        extrasJson['editor'] = {
+          'device_id': myDeviceId,
+          'name': editorName,
+          'at': DateTime.now().toUtc().toIso8601String(),
+        };
         await AppServices.instance.sessions
-            .updateLiveExtras(widget.tournamentId, liveExtras.toJson())
+            .updateLiveExtras(widget.tournamentId, extrasJson)
             .timeout(const Duration(seconds: 10));
+        if (mounted && _takenOverByName != null) {
+          setState(() => _takenOverByName = null);
+        }
       } catch (e) {
         debugPrint('Error syncing session live_extras to Supabase: $e');
       }

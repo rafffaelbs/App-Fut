@@ -259,7 +259,7 @@ class SupabaseSessionsRepository implements SessionsRepository {
         details: {
           'session_id': created.id,
           'title': created.title,
-          'date': created.date.toIso8601String().split('T').first,
+          'date': created.sessionDate.toIso8601String().split('T').first,
         },
       );
       return created;
@@ -314,7 +314,7 @@ class SupabaseSessionsRepository implements SessionsRepository {
       details: {
         'session_id': updated.id,
         'title': updated.title,
-        'date': updated.date.toIso8601String().split('T').first,
+        'date': updated.sessionDate.toIso8601String().split('T').first,
       },
     );
     return updated;

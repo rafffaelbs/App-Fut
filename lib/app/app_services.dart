@@ -1,5 +1,6 @@
 import 'app_features.dart';
 import '../domain/repositories/action_logs_repository.dart';
+import '../domain/repositories/conflicts_repository.dart';
 import '../domain/repositories/custom_badges_repository.dart';
 import '../domain/repositories/groups_repository.dart';
 import '../domain/repositories/match_history_store.dart';
@@ -41,6 +42,7 @@ class AppServices {
     this.backup,
     this.shareLinks,
     this.liveQueue,
+    this.conflicts,
   });
 
   static AppServices? _instance;
@@ -78,4 +80,5 @@ class AppServices {
   final BackupService? backup;
   final ShareLinkRepository? shareLinks;
   final LiveQueueService? liveQueue;
+  final ConflictsRepository? conflicts;
 }

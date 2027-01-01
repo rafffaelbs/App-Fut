@@ -13,8 +13,17 @@ Versão: `1.2.0+15` (inalterada).
 - Tela `ActionLogsScreen` (`lib/screens/action_logs_screen.dart`) ligada em `SettingsScreen` > Grupo (somente admin e `hasAuditLog`).
 - Testes adicionados em `test/utils/action_log_formatter_test.dart` e `test/screens/action_logs_screen_test.dart`.
 
+### Onda 2 — SH6: Conflitos entre admins (só pessoal)
+- `DeviceIdStore` (`device_id_v1`), `MatchConflictDetector` (anotador ativo < 3h, cruzamento > 60s e >= 70% jogadores) e `DuplicateDetector` (nomes normalizados e peladas na mesma data).
+- `GroupConflictModel`, `ConflictsRepository` e `SupabaseConflictsRepository` (com fallback seguro quando a tabela `group_conflicts` ainda não foi criada).
+- `SupabaseMatchOutbox`: checa partidas repetidas antes de enviar; grava em `group_conflicts` e tira da fila local sem perder partida em caso de erro de rede.
+- `MatchScreen` + `MatchStateStore.clearSession`: controle de anotador único em `sessions.live_extras['editor']` (sem e-mail/userId).
+- `ConflictsScreen` (`lib/screens/conflicts_screen.dart`) ligada em `SettingsScreen` > Grupo > "Revisar conflitos" (pendentes, resolvidos e possíveis repetidos), com `AdminActionGate` e `claimDecision`/`revertToPending`.
+- `concurrent_edit_guard.dart` para alertas de edição simultânea.
+- Testes em `test/utils/match_conflict_detector_test.dart` e `test/data/supabase/supabase_match_outbox_conflict_test.dart`.
+
 ## Em andamento
-- Onda 2 — SH6: Conflitos entre admins (só pessoal)
+- Onda 3 — T-B5b: Apagar partida pela metade ao descartar (só pessoal)
 
 ## Próximas ondas
 - Onda 3 — T-B5b: Apagar partida pela metade ao descartar

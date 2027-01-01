@@ -16,6 +16,7 @@ import 'manage_seasons_screen.dart';
 import 'manage_join_requests_screen.dart';
 import 'manage_formations_screen.dart';
 import 'action_logs_screen.dart';
+import 'conflicts_screen.dart';
 import 'share_link_screen.dart';
 import '../services/admin_action_gate.dart';
 
@@ -1061,6 +1062,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           MaterialPageRoute(
                             builder: (context) =>
                                 ActionLogsScreen(groupId: widget.groupId),
+                          ),
+                        );
+                      },
+                    ),
+                  if (AppServices.instance.conflicts != null)
+                    _buildNavigationTile(
+                      icon: Icons.merge_type,
+                      iconColor: tokens.accentText,
+                      title: 'Revisar conflitos',
+                      subtitle:
+                          'Partidas repetidas aguardando decisão e possíveis cadastros duplicados.',
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) =>
+                                ConflictsScreen(groupId: widget.groupId),
                           ),
                         );
                       },

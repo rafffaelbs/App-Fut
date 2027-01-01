@@ -22,6 +22,7 @@ import 'data/supabase/cached_permission_service.dart';
 import 'data/supabase/supabase_permission_service.dart';
 import 'data/supabase/supabase_share_link_repository.dart';
 import 'data/supabase/supabase_live_queue_service.dart';
+import 'data/supabase/supabase_conflicts_repository.dart';
 
 /// Inicializa o Supabase e monta o [AppServices] com as implementações Supabase*.
 Future<void> bootstrapPersonal() async {
@@ -50,10 +51,18 @@ Future<void> bootstrapPersonal() async {
     client: client,
     logsRepo: actionLogs,
   );
+  final conflicts = SupabaseConflictsRepository(client: client);
   // Ordem do envio: jogadores -> peladas -> partidas.
   final outbox = CombinedOutbox(
     setup: setupOutbox,
-    matches: SupabaseMatchOutbox(matchesRepository: matches),
+    matches: SupabaseMatchOutbox(
+      matchesRepository: matches,
+      conflictsRepository: conflicts,
+      uploaderNameResolver: (groupId) async {
+        final m = await members.getMyMembership(groupId);
+        return m?.player?.name;
+      },
+    ),
   );
   final diagnostics = SupabaseDiagnosticsService(client: client);
   final shareLinks = SupabaseShareLinkRepository(
@@ -97,5 +106,6 @@ Future<void> bootstrapPersonal() async {
     diagnostics: diagnostics,
     shareLinks: shareLinks,
     liveQueue: SupabaseLiveQueueService(client: client),
+    conflicts: conflicts,
   );
 }
