@@ -65,6 +65,31 @@ List<AppNews> newsFor(NewsApp app) {
 }
 
 const _releases = <NewsRelease>[
+  NewsRelease(
+    title: 'Atualização de 01/01/2027',
+    items: [
+      NewsItem(
+        'Foto própria do jogador: escolha da galeria e ajuste o recorte quadrado.',
+        _apps,
+      ),
+      NewsItem(
+        'Boas-vindas no primeiro uso com escolha do tema do app.',
+        _apps,
+      ),
+      NewsItem(
+        'Registro de ações para acompanhar o que foi criado, editado ou excluído no grupo.',
+        _pessoal,
+      ),
+      NewsItem(
+        'Proteção contra conflitos entre celulares na mesma pelada e tela para revisar partidas repetidas.',
+        _pessoal,
+      ),
+      NewsItem(
+        'Descarte de partida com erro agora limpa com segurança se ela tiver ficado pela metade.',
+        _pessoal,
+      ),
+    ],
+  ),
   // Identificada pela data (escolha do Enzo), sem número de versão.
   NewsRelease(
     title: 'Atualização de 31/12/2026',

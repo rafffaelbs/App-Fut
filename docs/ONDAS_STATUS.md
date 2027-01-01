@@ -33,8 +33,14 @@ Versão: `1.2.0+15` (inalterada).
 - `PhotoCropDialog` (`lib/widgets/shared/photo_crop_dialog.dart`): recorte quadrado via `InteractiveViewer` + `dart:ui` (saída PNG 512x512 até 512 KB, mantendo transparência e exibindo aviso de PNG transparente).
 - Testes em `test/data/local/local_player_photos_test.dart`.
 
+### Onda 5 — SH4: Extras, acessibilidade e Novidades (os dois apps)
+- `WelcomeStore` (`welcome_seen_v1`) e `WelcomeThemeScreen` (`lib/screens/welcome_theme_screen.dart`) reaproveitando `AppAppearanceSection`.
+- `SubtleEntrance` (`lib/widgets/shared/subtle_entrance.dart`) respeitando `MediaQuery.disableAnimations`.
+- Novidades (`lib/constants/news_data.dart`) e `CHANGELOG.md` atualizados sem alterar a versão (`1.2.0+15`).
+- 5 testes de boas-vindas, animações e acessibilidade (`meetsGuideline`) em `test/accessibility/bloco4_a11y_test.dart`.
+
 ## Em andamento
-- Onda 5 — SH4: Extras, animações, cartão compartilhável, acessibilidade e Novidades
+- Onda 6 — Revisão final (`security-audit`), validação completa e APKs split
 
 ## Próximas ondas
 - Onda 3 — T-B5b: Apagar partida pela metade ao descartar

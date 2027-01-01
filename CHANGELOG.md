@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Sem número] - 2027-01-01
+
+Versão do app mantida em `1.2.0+15`.
+
+### Added
+- **SH7 (pessoal):** Registro de ações administrativas (`group_action_logs`) e tela "Registro de ações" com filtros por admin/tipo e paginação de 50 em 50.
+- **SH6 (pessoal):** Controle de anotador único por pelada (`sessions.live_extras.editor`), detecção de partidas repetidas (`group_conflicts`), tela "Revisar conflitos" (pendentes, resolvidos e possíveis repetidos) e proteção contra edição simultânea.
+- **T-B5b (pessoal):** Descarte seguro de partidas com erro permanente na fila, apagando no servidor apenas se a partida estiver incompleta.
+- **SH3 (pessoal e Peladex):** Foto própria do jogador com recorte quadrado (512×512 PNG até 512 KB), widget unificado `PlayerImage`, armazenamento em nuvem (`player-photos`, limite de 50 por grupo) e tabela local `player_photos` no Peladex (drift `schemaVersion = 3`).
+- **SH4 (pessoal e Peladex):** Boas-vindas com escolha de tema no primeiro uso (`welcome_seen_v1`), animações leves respeitando `disableAnimations`, testes de acessibilidade e Novidades atualizadas.
+
+---
+
 ## [Sem número] - 2026-12-31
 
 Versão do app ainda em `1.2.0+15`. A lista em português para quem joga está na
