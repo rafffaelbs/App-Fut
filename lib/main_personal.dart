@@ -230,12 +230,15 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
-    _loadGroups();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowWelcome());
+    _loadGroups().then((_) => _maybeShowWelcome());
   }
 
   Future<void> _maybeShowWelcome() async {
     if (!mounted) return;
+    if (groups.isNotEmpty) {
+      await WelcomeStore.markSeen();
+      return;
+    }
     final show = await WelcomeStore.shouldShowWelcome();
     if (!show || !mounted) return;
     await Navigator.of(context).push(

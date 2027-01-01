@@ -83,7 +83,7 @@ class _EditMatchScreenState extends State<EditMatchScreen> {
         final remoteMatches = await AppServices.instance.matches
             .getMatchesBySessionFromServer(widget.tournamentId);
         final remote = remoteMatches.where((m) => m.id == id).firstOrNull;
-        if (remote == null) {
+        if (remote == null && remoteMatches.isNotEmpty) {
           if (!mounted) return;
           setState(() => _saving = false);
           await showItemDeletedWhileEditingDialog(
@@ -93,9 +93,10 @@ class _EditMatchScreenState extends State<EditMatchScreen> {
           if (mounted) Navigator.pop(context, false);
           return;
         }
-        final changed = remote.teamAScore != widget.match.scoreRed ||
-            remote.teamBScore != widget.match.scoreWhite ||
-            remote.events.length != widget.match.events.length;
+        final changed = remote != null &&
+            (remote.teamAScore != widget.match.scoreRed ||
+                remote.teamBScore != widget.match.scoreWhite ||
+                remote.events.length != widget.match.events.length);
         if (changed && mounted) {
           final choice = await showConcurrentEditDialog(
             context,

@@ -191,29 +191,21 @@ class _SessionsScreenState extends State<SessionsScreen> {
             if (AppServices.instance.features.hasCloudDraftSync) {
               final remote =
                   await AppServices.instance.sessions.getSessionById(existing.id);
-              if (remote == null) {
-                if (mounted) {
-                  await showItemDeletedWhileEditingDialog(
+              if (remote != null) {
+                final changed = remote.title != existing.title ||
+                    remote.durationMinutes != existing.durationMinutes ||
+                    remote.winLimit != existing.winLimit;
+                if (changed && mounted) {
+                  final choice = await showConcurrentEditDialog(
                     context,
-                    itemLabel: 'Esta pelada',
+                    itemLabel: 'esta pelada',
                   );
-                  await _loadSessions();
-                }
-                return;
-              }
-              final changed = remote.title != existing.title ||
-                  remote.durationMinutes != existing.durationMinutes ||
-                  remote.winLimit != existing.winLimit;
-              if (changed && mounted) {
-                final choice = await showConcurrentEditDialog(
-                  context,
-                  itemLabel: 'esta pelada',
-                );
-                if (choice != ConcurrentEditChoice.overwrite) {
-                  if (choice == ConcurrentEditChoice.reloadNewVersion) {
-                    await _loadSessions();
+                  if (choice != ConcurrentEditChoice.overwrite) {
+                    if (choice == ConcurrentEditChoice.reloadNewVersion) {
+                      await _loadSessions();
+                    }
+                    return;
                   }
-                  return;
                 }
               }
             }
