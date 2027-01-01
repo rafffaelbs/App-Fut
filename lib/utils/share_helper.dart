@@ -18,6 +18,17 @@ Future<void> shareRankingImage(
       text: text,
     );
 
+/// Compartilha múltiplas imagens em uma única ação, com legenda opcional.
+///
+/// No celular/desktop (IO), grava em arquivos temporários e abre o diálogo
+/// nativo via `share_plus` (`Share.shareXFiles`).
+/// Na web, lança [UnsupportedError] caso invocado indevidamente.
+Future<void> shareMultipleImages(
+  List<({Uint8List bytes, String fileName})> images, {
+  String text = '',
+}) =>
+    impl.shareMultipleImages(images, text: text);
+
 /// Compartilha um resumo em texto (ex.: resumo da pelada para o WhatsApp).
 ///
 /// No celular/desktop (IO), abre o diálogo nativo do sistema via `share_plus`.

@@ -908,6 +908,8 @@ class _RankingScreenState extends State<RankingScreen> {
       builder: (_) => SessionShareOptionsSheet(
         onSelected: (option) {
           switch (option) {
+            case SessionShareOption.complete:
+              _shareCompleteBundle();
             case SessionShareOption.whatsappText:
               _shareWhatsAppSummary();
             case SessionShareOption.copyText:
@@ -920,6 +922,81 @@ class _RankingScreenState extends State<RankingScreen> {
         },
       ),
     );
+  }
+
+  Widget _buildFullRankingShareWidget(AppThemeTokens tokens, ThemeData theme) {
+    return Theme(
+      data: theme,
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: Material(
+          color: tokens.bg,
+          child: SessionFullRankingShareImage(
+            sessionName: _sessionTitle.isNotEmpty ? _sessionTitle : 'Pelada',
+            sessionDate: _sessionDate,
+            matchCount: _matchHistory.length,
+            leaderboard: leaderboard,
+            gkLeaderboard: gkLeaderboard,
+            tokens: tokens,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStoriesShareWidget(AppThemeTokens tokens, ThemeData theme) {
+    return Theme(
+      data: theme,
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: Material(
+          color: tokens.bg,
+          child: SessionStoriesShareCard(
+            sessionName: _sessionTitle.isNotEmpty ? _sessionTitle : 'Pelada',
+            sessionDate: _sessionDate,
+            matchCount: _matchHistory.length,
+            totalGoals: totalGoalsFromMatches(_matchHistory),
+            leaderboard: leaderboard,
+            tokens: tokens,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _shareCompleteBundle() async {
+    if (kIsWeb) return;
+    final tokens = context.appTokens;
+    final theme = Theme.of(context);
+    final summaryText = _buildWhatsAppText();
+    setState(() => _isSharingScreenshot = true);
+
+    try {
+      final fullImage = await _screenshotController.captureFromLongWidget(
+        _buildFullRankingShareWidget(tokens, theme),
+        pixelRatio: 2.5,
+        context: context,
+        constraints: const BoxConstraints(maxWidth: 480),
+      );
+      if (!mounted) return;
+      final storiesImage = await _screenshotController.captureFromWidget(
+        _buildStoriesShareWidget(tokens, theme),
+        pixelRatio: 3.0,
+        context: context,
+        targetSize: const Size(360, 640),
+      );
+      await shareMultipleImages(
+        [
+          (bytes: fullImage, fileName: 'ranking_completo_pelada.png'),
+          (bytes: storiesImage, fileName: 'stories_pelada.png'),
+        ],
+        text: summaryText,
+      );
+    } catch (e) {
+      _showShareError(e);
+    } finally {
+      if (mounted) setState(() => _isSharingScreenshot = false);
+    }
   }
 
   Future<void> _shareWhatsAppSummary() async {
@@ -944,29 +1021,12 @@ class _RankingScreenState extends State<RankingScreen> {
     if (kIsWeb) return;
     final tokens = context.appTokens;
     final theme = Theme.of(context);
+    final summaryText = _buildWhatsAppText();
     setState(() => _isSharingScreenshot = true);
 
     try {
-      final widgetToCapture = Theme(
-        data: theme,
-        child: Directionality(
-          textDirection: TextDirection.ltr,
-          child: Material(
-            color: tokens.bg,
-            child: SessionFullRankingShareImage(
-              sessionName: _sessionTitle.isNotEmpty ? _sessionTitle : 'Pelada',
-              sessionDate: _sessionDate,
-              matchCount: _matchHistory.length,
-              leaderboard: leaderboard,
-              gkLeaderboard: gkLeaderboard,
-              tokens: tokens,
-            ),
-          ),
-        ),
-      );
-
       final image = await _screenshotController.captureFromLongWidget(
-        widgetToCapture,
+        _buildFullRankingShareWidget(tokens, theme),
         pixelRatio: 2.5,
         context: context,
         constraints: const BoxConstraints(maxWidth: 480),
@@ -974,7 +1034,7 @@ class _RankingScreenState extends State<RankingScreen> {
       await shareRankingImage(
         image,
         fileName: 'ranking_completo_pelada.png',
-        text: 'Ranking Completo da Pelada 🏆⚽',
+        text: summaryText,
       );
     } catch (e) {
       _showShareError(e);
@@ -987,28 +1047,12 @@ class _RankingScreenState extends State<RankingScreen> {
     if (kIsWeb) return;
     final tokens = context.appTokens;
     final theme = Theme.of(context);
+    final summaryText = _buildWhatsAppText();
     setState(() => _isSharingScreenshot = true);
 
     try {
-      final widgetToCapture = Theme(
-        data: theme,
-        child: Directionality(
-          textDirection: TextDirection.ltr,
-          child: Material(
-            color: tokens.bg,
-            child: SessionStoriesShareCard(
-              sessionName: _sessionTitle.isNotEmpty ? _sessionTitle : 'Pelada',
-              sessionDate: _sessionDate,
-              matchCount: _matchHistory.length,
-              leaderboard: leaderboard,
-              tokens: tokens,
-            ),
-          ),
-        ),
-      );
-
       final image = await _screenshotController.captureFromWidget(
-        widgetToCapture,
+        _buildStoriesShareWidget(tokens, theme),
         pixelRatio: 3.0,
         context: context,
         targetSize: const Size(360, 640),
@@ -1016,7 +1060,7 @@ class _RankingScreenState extends State<RankingScreen> {
       await shareRankingImage(
         image,
         fileName: 'stories_pelada.png',
-        text: 'Resumo da Pelada 🏆⚽',
+        text: summaryText,
       );
     } catch (e) {
       _showShareError(e);
