@@ -6,6 +6,8 @@ import 'models/group_model.dart';
 import 'screens/group_dashboard_screen.dart';
 import 'services/group_bootstrap.dart';
 import 'services/theme_manager.dart';
+import 'services/welcome_store.dart';
+import 'widgets/shared/app_appearance_section.dart';
 import 'theme/app_theme.dart';
 import 'theme/app_theme_tokens.dart';
 import 'theme/neutral_theme.dart';
@@ -281,6 +283,8 @@ class _PublicWelcomeScreenState extends State<PublicWelcomeScreen> {
                         return null;
                       },
                     ),
+                    const SizedBox(height: 20),
+                    const AppAppearanceSection(),
                     const SizedBox(height: 24),
                     FilledButton(
                       key: const Key('public_welcome_submit'),

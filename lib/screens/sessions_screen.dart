@@ -161,7 +161,7 @@ class _SessionsScreenState extends State<SessionsScreen> {
           if (existing == null) {
             final dupSession = DuplicateDetector.findDuplicateSessionDate(
               model.sessionDate,
-              _sessions,
+              sessions,
             );
             if (dupSession != null && mounted) {
               final proceed = await showDialog<bool>(

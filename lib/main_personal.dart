@@ -6,6 +6,8 @@ import 'package:app_do_fut/screens/group_dashboard_screen.dart';
 import 'package:app_do_fut/screens/login_screen.dart';
 import 'package:app_do_fut/screens/complete_profile_screen.dart';
 import 'package:app_do_fut/screens/join_group_screen.dart';
+import 'package:app_do_fut/screens/welcome_theme_screen.dart';
+import 'package:app_do_fut/services/welcome_store.dart';
 import 'package:flutter/material.dart';
 import 'package:app_do_fut/app/app_services.dart';
 import 'package:app_do_fut/bootstrap_personal.dart';
@@ -229,6 +231,20 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     _loadGroups();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowWelcome());
+  }
+
+  Future<void> _maybeShowWelcome() async {
+    if (!mounted) return;
+    final show = await WelcomeStore.shouldShowWelcome();
+    if (!show || !mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (ctx) => WelcomeThemeScreen(
+          onContinue: () => Navigator.of(ctx).pop(),
+        ),
+      ),
+    );
   }
 
   Future<void> _openJoinGroupScreen() async {
