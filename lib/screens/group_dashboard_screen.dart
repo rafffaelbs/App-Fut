@@ -28,6 +28,7 @@ class GroupDashboardScreen extends StatefulWidget {
   final bool fromCache;
   final String? suggestedName;
   final void Function(BuildContext context)? onSwitchGroup;
+  final void Function(GroupModel created)? onGroupCreated;
 
   const GroupDashboardScreen({
     super.key,
@@ -36,6 +37,7 @@ class GroupDashboardScreen extends StatefulWidget {
     this.fromCache = false,
     this.suggestedName,
     this.onSwitchGroup,
+    this.onGroupCreated,
   });
 
   @override
@@ -204,16 +206,20 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
         created.id,
       );
       if (!mounted) return;
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
-          builder: (_) => GroupDashboardScreen(
-            groupId: created.id,
-            groupName: created.name,
-            suggestedName: widget.suggestedName,
-            onSwitchGroup: widget.onSwitchGroup,
+      if (widget.onGroupCreated != null) {
+        widget.onGroupCreated!(created);
+      } else {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (_) => GroupDashboardScreen(
+              groupId: created.id,
+              groupName: created.name,
+              suggestedName: widget.suggestedName,
+              onSwitchGroup: widget.onSwitchGroup,
+            ),
           ),
-        ),
-      );
+        );
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
