@@ -38,9 +38,9 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
       AppServices.instance.features.hasCosmetics && _canAdminister;
   bool get _canEditGoalSounds =>
       AppServices.instance.features.hasGoalSounds && _canAdminister;
-  bool get _showOnlyBadgesTab =>
-      !AppServices.instance.features.hasCosmetics &&
-      !AppServices.instance.features.hasGoalSounds;
+  bool get _showEffectsTab => AppServices.instance.features.hasCosmetics;
+  bool get _showAudiosTab => AppServices.instance.features.hasGoalSounds;
+  bool get _showOnlyBadgesTab => !_showEffectsTab && !_showAudiosTab;
   static const Uuid _uuid = Uuid();
   late final TabController _tabController;
   int _currentTabIndex = 0;
@@ -76,8 +76,9 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
   @override
   void initState() {
     super.initState();
+    final tabCount = 1 + (_showEffectsTab ? 1 : 0) + (_showAudiosTab ? 1 : 0);
     _tabController = TabController(
-      length: _showOnlyBadgesTab ? 1 : 3,
+      length: tabCount,
       vsync: this,
     );
     _tabController.addListener(() {
@@ -1198,7 +1199,11 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
     final sounds = parseGoalSounds(soundRef);
     final soundToPlay = sounds.isNotEmpty ? sounds.first : soundRef;
     if (soundToPlay.startsWith('http://') || soundToPlay.startsWith('https://')) {
-      await player.play(UrlSource(soundToPlay));
+      if (AppServices.instance.features.hasAuth) {
+        await player.play(UrlSource(soundToPlay));
+      } else {
+        await player.play(AssetSource('audio/default_goal.mp3'));
+      }
     } else {
       await player.play(AssetSource('audio/$soundToPlay'));
     }
@@ -1550,7 +1555,11 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
         iconTheme: IconThemeData(color: tokens.headerText),
         title: Text(
           tokens.formatTitle(
-            _showOnlyBadgesTab ? "Troféus e Insígnias" : "Customizações",
+            _showOnlyBadgesTab
+                ? "Troféus e Insígnias"
+                : (!_showEffectsTab && _showAudiosTab)
+                    ? "Troféus e Sons de Gol"
+                    : "Customizações",
           ),
           style: tokens.displayStyle(fontSize: 20, color: tokens.headerText),
         ),
@@ -1564,10 +1573,12 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                     : tokens.accent,
                 labelColor: tokens.headerText,
                 unselectedLabelColor: tokens.headerText.withValues(alpha: 0.65),
-                tabs: const [
-                  Tab(text: "Troféus", icon: Icon(Icons.emoji_events)),
-                  Tab(text: "Efeitos", icon: Icon(Icons.auto_awesome)),
-                  Tab(text: "Áudios", icon: Icon(Icons.music_note)),
+                tabs: [
+                  const Tab(text: "Troféus", icon: Icon(Icons.emoji_events)),
+                  if (_showEffectsTab)
+                    const Tab(text: "Efeitos", icon: Icon(Icons.auto_awesome)),
+                  if (_showAudiosTab)
+                    const Tab(text: "Áudios", icon: Icon(Icons.music_note)),
                 ],
               ),
       ),
@@ -1735,13 +1746,13 @@ class _ManageBadgesScreenState extends State<ManageBadgesScreen>
                     },
                   ),
 
-            if (!_showOnlyBadgesTab) ...[
+            if (_showEffectsTab)
               // ABA 2: Efeitos
               _buildEffectsTab(tokens),
 
+            if (_showAudiosTab)
               // ABA 3: Áudios
               _buildAudiosTab(tokens),
-            ],
           ],
         ),
         floatingActionButton: (_currentTabIndex == 0 && _customBadges.isNotEmpty && !AppServices.instance.features.isReadOnly)

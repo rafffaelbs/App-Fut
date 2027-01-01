@@ -2744,9 +2744,14 @@ class _MatchScreenState extends State<MatchScreen>
         await _goalSoundPlayer.stop();
         if (customSound.startsWith('http://') ||
             customSound.startsWith('https://')) {
-          await _goalSoundPlayer
-              .play(UrlSource(customSound))
-              .timeout(const Duration(seconds: 4));
+          if (AppServices.instance.features.hasAuth) {
+            await _goalSoundPlayer
+                .play(UrlSource(customSound))
+                .timeout(const Duration(seconds: 4));
+          } else {
+            await _audioPlayer.stop();
+            await _audioPlayer.play(AssetSource('audio/default_goal.mp3'));
+          }
         } else {
           await _goalSoundPlayer
               .play(AssetSource('audio/$customSound'))
