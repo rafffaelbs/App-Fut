@@ -5,6 +5,7 @@ import 'package:app_do_fut/app/app_features.dart';
 import 'package:app_do_fut/domain/services/match_outbox.dart';
 import 'package:app_do_fut/main_personal.dart';
 import 'package:app_do_fut/models/group_model.dart';
+import 'package:app_do_fut/services/welcome_store.dart';
 import 'package:flutter/foundation.dart';
 import '../helpers/test_app_services.dart';
 
@@ -51,7 +52,9 @@ void main() {
   final group2 = GroupModel(id: 'group-member', name: 'Futebol de Terça');
 
   setUp(() {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({
+      WelcomeStore.prefsKey: true,
+    });
   });
 
   group('HomePage - Menu ⋮ Editar/Excluir do grupo', () {

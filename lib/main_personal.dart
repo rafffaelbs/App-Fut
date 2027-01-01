@@ -235,20 +235,17 @@ class _HomePageState extends State<HomePage> {
   bool isLoading = true;
   bool _hasConnectionError = false;
   bool _autoOpened = false;
+  GroupModel? _activeGroup;
+  bool _activeGroupFromCache = false;
   Map<String, bool> _groupAdminStatus = {};
 
   @override
   void initState() {
     super.initState();
-    _loadGroups().then((_) {
-      if (!_autoOpened) {
-        _maybeShowWelcome();
-      }
-    });
+    _loadGroups().then((_) => _maybeShowWelcome());
   }
 
-  void _openGroup(GroupModel group, {bool replace = false}) {
-    final suggestedName = widget.suggestedName;
+  void _openGroup(GroupModel group) {
     final fromCache = AppServices.instance.groups.lastLoadFromCache;
     unawaited(
       LastGroupStore.save(
@@ -256,37 +253,14 @@ class _HomePageState extends State<HomePage> {
         group.id,
       ),
     );
-    final route = MaterialPageRoute(
-      builder: (_) => GroupDashboardScreen(
-        groupId: group.id,
-        groupName: group.name,
-        fromCache: fromCache,
-        suggestedName: suggestedName,
-        onSwitchGroup: (navContext) {
-          Navigator.of(navContext).pushReplacement(
-            MaterialPageRoute(
-              builder: (_) => HomePage(
-                suggestedName: suggestedName,
-                autoOpenGroup: false,
-              ),
-            ),
-          );
-        },
-      ),
-    );
-    if (replace) {
-      Navigator.of(context).pushReplacement(route);
-    } else {
-      Navigator.of(context).push(route);
-    }
+    setState(() {
+      _activeGroup = group;
+      _activeGroupFromCache = fromCache;
+    });
   }
 
   Future<void> _maybeShowWelcome() async {
     if (!mounted) return;
-    if (groups.isNotEmpty) {
-      await WelcomeStore.markSeen();
-      return;
-    }
     final show = await WelcomeStore.shouldShowWelcome();
     if (!show || !mounted) return;
     await Navigator.of(context).push(
@@ -358,12 +332,7 @@ class _HomePageState extends State<HomePage> {
         }
         if (target != null && mounted) {
           _autoOpened = true;
-          final chosen = target;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) {
-              _openGroup(chosen, replace: true);
-            }
-          });
+          _openGroup(target);
         }
       }
     } catch (e) {
@@ -503,6 +472,31 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final active = _activeGroup;
+    if (active != null) {
+      return GroupDashboardScreen(
+        key: ValueKey(active.id),
+        groupId: active.id,
+        groupName: active.name,
+        fromCache: _activeGroupFromCache,
+        suggestedName: widget.suggestedName,
+        onSwitchGroup: (_) {
+          setState(() {
+            _activeGroup = null;
+            _autoOpened = true;
+          });
+          unawaited(_loadGroups());
+        },
+        onGroupCreated: (created) {
+          setState(() {
+            _activeGroup = created;
+            _activeGroupFromCache = false;
+            _autoOpened = true;
+          });
+        },
+      );
+    }
+
     final tokens = context.appTokens;
     return Scaffold(
       backgroundColor: tokens.bg,
