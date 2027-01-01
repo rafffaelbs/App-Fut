@@ -375,7 +375,7 @@ class SupabaseSessionsRepository implements SessionsRepository {
     try {
       final row = await _client
           .from('sessions')
-          .select('group_id, title, date')
+          .select('group_id, title, session_date')
           .eq('id', sessionId)
           .maybeSingle();
       if (row != null) existing = Map<String, dynamic>.from(row);
@@ -392,7 +392,8 @@ class SupabaseSessionsRepository implements SessionsRepository {
         details: {
           'session_id': sessionId,
           if (existing?['title'] != null) 'title': existing!['title'],
-          if (existing?['date'] != null) 'date': existing!['date'],
+          if (existing?['session_date'] != null)
+            'date': existing!['session_date'].toString().split('T').first,
         },
       );
     }

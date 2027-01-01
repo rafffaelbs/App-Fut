@@ -229,13 +229,14 @@ class SupabaseSetupOutbox {
         },
       );
     } else if (kind == setupKindCreateSession) {
+      final rawDate = payload['session_date'] ?? payload['date'];
       await logs.log(
         groupId: groupId,
         action: ActionLogsRepository.actionSessionCreate,
         details: {
           if (payload['id'] != null) 'session_id': payload['id'],
           if (payload['title'] != null) 'title': payload['title'],
-          if (payload['date'] != null) 'date': payload['date'],
+          if (rawDate != null) 'date': rawDate.toString().split('T').first,
           'offline': true,
         },
       );
