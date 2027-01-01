@@ -3,6 +3,7 @@ import 'package:app_do_fut/models/match_model.dart';
 import 'package:app_do_fut/models/season_model.dart';
 import 'package:app_do_fut/app/app_services.dart';
 import 'package:app_do_fut/screens/player_detail.dart';
+import 'package:app_do_fut/screens/year_retrospective_screen.dart';
 import 'package:app_do_fut/services/group_bootstrap.dart';
 import 'package:app_do_fut/theme/app_theme_tokens.dart';
 import 'package:app_do_fut/utils/rating_calculator.dart';
@@ -567,6 +568,19 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
     r += teamGoals * 0.1;
     if (conceded == 0) r += 0.2;
     return r;
+  }
+
+  void _openRetrospective() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => YearRetrospectiveScreen(
+          groupId: widget.groupId,
+          initialMatches: _allMatches.isNotEmpty ? _allMatches : null,
+          initialPlayers: _allPlayers.isNotEmpty ? _allPlayers : null,
+        ),
+      ),
+    );
   }
 
   void _openPlayer(PlayerStatsAgg s) {
@@ -1983,6 +1997,11 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
                 subtitle: 'Classificação geral, pódios e histórico',
                 actions: [
                   IconButton(
+                    icon: Icon(Icons.auto_awesome, color: tokens.headerText),
+                    tooltip: 'Retrospectiva do ano',
+                    onPressed: _openRetrospective,
+                  ),
+                  IconButton(
                     icon: Icon(Icons.refresh, color: tokens.headerText),
                     tooltip: 'Recarregar',
                     onPressed: _loadData,
@@ -1999,6 +2018,26 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
                         horizontal: 16, vertical: 12),
                     children: [
                       _buildFilterBar(),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          key: const Key('open_retrospective_button'),
+                          onPressed: _openRetrospective,
+                          icon: Icon(Icons.auto_awesome,
+                              size: 18, color: tokens.accentText),
+                          label: const Text('Retrospectiva do ano'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: tokens.textPrimary,
+                            side: BorderSide(color: tokens.border),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(
+                                tokens.controlRadius,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                       const SizedBox(height: 10),
                       _buildViewTypeToggle(),
                       const SizedBox(height: 12),
