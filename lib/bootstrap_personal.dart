@@ -4,6 +4,7 @@ import 'app/app_features.dart';
 import 'app/app_services.dart';
 import 'data/prefs/prefs_custom_badges_repository.dart';
 import 'data/prefs/prefs_match_history_store.dart';
+import 'data/prefs/prefs_session_payments_repository.dart';
 import 'data/supabase/action_logs_repository.dart';
 import 'data/supabase/group_members_repository.dart';
 import 'data/supabase/groups_repository.dart';
@@ -109,5 +110,6 @@ Future<void> bootstrapPersonal() async {
     liveQueue: SupabaseLiveQueueService(client: client),
     conflicts: conflicts,
     playerPhotos: SupabasePlayerPhotosRepository(client: client),
+    sessionPayments: PrefsSessionPaymentsRepository(),
   );
 }

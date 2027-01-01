@@ -114,7 +114,7 @@ void main() {
 
       final validation = await service.validateBackup(exportedPath);
       expect(validation.isValid, isTrue);
-      expect(validation.schemaVersion, 3);
+      expect(validation.schemaVersion, 4);
 
       // Altera completamente o banco ativo para simular dados diferentes.
       await closeActiveDatabase();
@@ -142,7 +142,7 @@ void main() {
       // Importa o backup exportado.
       final importResult = await service.importBackup(exportedPath);
       expect(await File(importResult.safetyBackupPath).exists(), isTrue);
-      expect(importResult.importedSchemaVersion, 3);
+      expect(importResult.importedSchemaVersion, 4);
       expect(clearCachesCalls, 1);
 
       // Verifica que os dados originais foram restaurados exatamente.

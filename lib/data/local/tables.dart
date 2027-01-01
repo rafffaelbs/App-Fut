@@ -306,3 +306,19 @@ class PlayerPhotos extends Table {
   @override
   Set<Column> get primaryKey => {id};
 }
+
+/// Tabela local `session_payments` (Bloco 5 Item 5 — controle de pagamento
+/// com Pix no Peladex). Entra automaticamente no backup `.db`.
+@DataClassName('SessionPaymentRow')
+class SessionPayments extends Table {
+  @override
+  String get tableName => 'session_payments';
+
+  TextColumn get sessionId =>
+      text().references(Sessions, #id, onDelete: KeyAction.cascade)();
+  TextColumn get dataJson => text()();
+  TextColumn get updatedAt => text()();
+
+  @override
+  Set<Column> get primaryKey => {sessionId};
+}
