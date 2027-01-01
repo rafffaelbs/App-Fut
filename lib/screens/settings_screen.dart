@@ -19,6 +19,7 @@ import 'action_logs_screen.dart';
 import 'conflicts_screen.dart';
 import 'share_link_screen.dart';
 import '../services/admin_action_gate.dart';
+import '../services/screen_wakelock_service.dart';
 
 class SettingsScreen extends StatefulWidget {
   final String groupId;
@@ -41,6 +42,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _showRadar = true;
   bool _confirmTimerEnabled = true;
   bool _queueBalanceEnabled = kDefaultQueueBalanceEnabled;
+  bool _keepScreenOn = kDefaultKeepScreenOn;
 
   // Comportamentos padrão da partida
   bool _pitchHorizontal = true;
@@ -80,6 +82,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _confirmTimerEnabled = prefs.getBool(kPrefConfirmTimerEnabled) ?? true;
       _queueBalanceEnabled =
           prefs.getBool(kPrefQueueBalanceEnabled) ?? kDefaultQueueBalanceEnabled;
+      _keepScreenOn =
+          prefs.getBool(kPrefKeepScreenOn) ?? kDefaultKeepScreenOn;
       _pitchHorizontal = prefs.getBool('pitch_horizontal') ?? true;
       _requireGk = prefs.getBool('require_gk') ?? kDefaultRequireGk;
       _useCards = prefs.getBool('pitch_use_cards') ??
@@ -918,6 +922,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     setState(() => _confirmTimerEnabled = val);
                     final prefs = await SharedPreferences.getInstance();
                     await prefs.setBool(kPrefConfirmTimerEnabled, val);
+                  },
+                ),
+                _buildSwitchCard(
+                  icon: Icons.wb_sunny_outlined,
+                  title: 'Manter tela ligada na partida',
+                  subtitle:
+                      'Ligado: a tela não apaga enquanto a tela da partida ou o modo placar estiverem abertos. Desligado: segue o tempo normal do celular.',
+                  value: _keepScreenOn,
+                  onChanged: (val) async {
+                    setState(() => _keepScreenOn = val);
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setBool(kPrefKeepScreenOn, val);
+                    await ScreenWakelockService.instance.setEnabled(val);
                   },
                 ),
                 _buildSwitchCard(
