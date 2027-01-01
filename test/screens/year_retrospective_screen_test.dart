@@ -152,8 +152,12 @@ void main() {
     bool isAdmin = true,
     List<PlayerModel> myPlayers = const [],
     bool playerAccountsThrow = false,
+    bool tutorialSeen = true,
+    List<PlayerModel>? overridePlayers,
   }) {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({
+      if (tutorialSeen) kRetrospectiveTutorialSeenKey: true,
+    });
     setupTestAppServices(
       features: features,
       permissions: StubPermissionService(adminResult: isAdmin),
@@ -161,7 +165,7 @@ void main() {
         myPlayers: myPlayers,
         shouldThrow: playerAccountsThrow,
       ),
-      players: StubPlayersRepository(players: players),
+      players: StubPlayersRepository(players: overridePlayers ?? players),
       matches: _RetroMatchesRepository(matches),
       sessions: _RetroSessionsRepository(sessions),
     );
@@ -372,28 +376,69 @@ void main() {
       expect(find.byKey(const Key('retro_player_dropdown')), findsNothing);
     });
 
-    testWidgets('site readonly ve so o grupo', (tester) async {
-      configureServices(
-        features: const AppFeatures.webReadonly(),
-        isAdmin: false,
-      );
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: ThemeData.dark(),
-          home: YearRetrospectiveScreen(
-            groupId: 'g1',
-            initialYear: 2026,
-            initialMatches: matches,
-            initialPlayers: players,
-            initialSessions: sessions,
+    testWidgets(
+      'site readonly libera aba Grupo e Jogador com "Escolha seu nome" e busca sem acento',
+      (tester) async {
+        final joao = PlayerModel(id: 'p4', name: 'João Pedro');
+        configureServices(
+          features: const AppFeatures.webReadonly(),
+          isAdmin: false,
+          overridePlayers: [...players, joao],
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark(),
+            home: YearRetrospectiveScreen(
+              groupId: 'g1',
+              initialYear: 2026,
+              initialMatches: matches,
+              initialPlayers: [...players, joao],
+              initialSessions: sessions,
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('retro_scope_segmented')), findsNothing);
-      expect(find.byKey(const Key('retro_player_dropdown')), findsNothing);
-    });
+        expect(find.byKey(const Key('retro_scope_segmented')), findsOneWidget);
+        expect(find.byKey(const Key('retro_appbar_share_button')), findsOneWidget);
+
+        await tester.tap(find.text('Jogador'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Escolha seu nome'), findsOneWidget);
+        expect(find.byKey(const Key('retro_player_dropdown')), findsNothing);
+        expect(find.byKey(const Key('retro_player_search_field')), findsOneWidget);
+
+        // Busca ignorando acentos e maiúsculas
+        await tester.enterText(
+          find.byKey(const Key('retro_player_search_field')),
+          'joao',
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('retro_pick_player_p4')), findsOneWidget);
+        expect(find.byKey(const Key('retro_pick_player_p1')), findsNothing);
+
+        // Limpa busca e escolhe Ana
+        await tester.enterText(
+          find.byKey(const Key('retro_player_search_field')),
+          'ANA',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('retro_pick_player_p1')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Escolha seu nome'), findsNothing);
+        expect(find.text('Ana'), findsWidgets);
+        expect(find.byKey(const Key('retro_change_player_button')), findsOneWidget);
+        expect(find.byKey(const Key('retro_appbar_share_button')), findsOneWidget);
+
+        // Trocar volta para o seletor
+        await tester.tap(find.byKey(const Key('retro_change_player_button')));
+        await tester.pumpAndSettle();
+        expect(find.text('Escolha seu nome'), findsOneWidget);
+      },
+    );
 
     testWidgets('Peladex ve grupo e dropdown de qualquer jogador',
         (tester) async {
@@ -482,7 +527,7 @@ void main() {
       );
     });
 
-    testWidgets('site readonly NAO ve o botao', (tester) async {
+    testWidgets('site readonly VE o botao', (tester) async {
       configureServices(
         features: const AppFeatures.webReadonly(),
         isAdmin: false,
@@ -501,7 +546,7 @@ void main() {
 
       expect(
         find.byKey(const Key('open_player_retrospective_button')),
-        findsNothing,
+        findsOneWidget,
       );
     });
 
@@ -615,6 +660,92 @@ void main() {
 
       expect(capturedWidgets.length, greaterThanOrEqualTo(3));
       expect(sharedImages?.length, capturedWidgets.length);
+    });
+  });
+
+  group('Tutorial Como funciona', () {
+    testWidgets('abre na 1a vez, nao reabre na 2a e reabre pelo botao ?',
+        (tester) async {
+      configureServices(
+        features: const AppFeatures.personal(),
+        isAdmin: true,
+        tutorialSeen: false,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: YearRetrospectiveScreen(
+            groupId: 'g1',
+            initialYear: 2026,
+            initialMatches: matches,
+            initialPlayers: players,
+            initialSessions: sessions,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Abre automaticamente na 1ª visita com texto do app
+      expect(find.text('Como funciona'), findsOneWidget);
+      expect(find.text('Onde abrir'), findsOneWidget);
+      expect(find.text('Pelo link do grupo'), findsNothing);
+
+      await tester.tap(find.byKey(const Key('retro_tutorial_close_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Como funciona'), findsNothing);
+
+      // Na 2ª abertura (mesmas prefs), não abre sozinho
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: YearRetrospectiveScreen(
+            key: const ValueKey('second_open'),
+            groupId: 'g1',
+            initialYear: 2026,
+            initialMatches: matches,
+            initialPlayers: players,
+            initialSessions: sessions,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Como funciona'), findsNothing);
+
+      // Reabre pelo botão de ajuda (?)
+      await tester.tap(find.byKey(const Key('retro_help_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Como funciona'), findsOneWidget);
+      expect(find.text('Onde abrir'), findsOneWidget);
+    });
+
+    testWidgets('exibe texto especifico para o site (isReadOnly)',
+        (tester) async {
+      configureServices(
+        features: const AppFeatures.webReadonly(),
+        isAdmin: false,
+        tutorialSeen: false,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: YearRetrospectiveScreen(
+            groupId: 'g1',
+            initialYear: 2026,
+            initialMatches: matches,
+            initialPlayers: players,
+            initialSessions: sessions,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Como funciona'), findsOneWidget);
+      expect(find.text('Pelo link do grupo'), findsOneWidget);
+      expect(find.text('Sem precisar de login'), findsOneWidget);
+      expect(find.text('Compartilhar ou baixar'), findsOneWidget);
+      expect(find.text('Onde abrir'), findsNothing);
     });
   });
 

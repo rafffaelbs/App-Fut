@@ -1,12 +1,13 @@
 import 'dart:typed_data';
 
 import 'share_helper_stub.dart'
-    if (dart.library.io) 'share_helper_io.dart' as impl;
+    if (dart.library.io) 'share_helper_io.dart'
+    if (dart.library.js_interop) 'share_helper_web.dart' as impl;
 
 /// Compartilha a imagem do ranking renderizada via bytes.
 ///
 /// No celular/desktop (IO), grava em arquivo temporário e abre o diálogo nativo do sistema via `share_plus`.
-/// Na web, lança [UnsupportedError] caso invocado indevidamente (o botão deve ser ocultado na interface).
+/// Na web, usa Web Share API do navegador com download automático quando não suportado.
 Future<void> shareRankingImage(
   Uint8List imageBytes, {
   String fileName = 'ranking_pelada.png',

@@ -1,9 +1,10 @@
 import 'dart:ui' show FontFeature;
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:screenshot/screenshot.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app/app_services.dart';
 import '../models/match_model.dart';
@@ -17,6 +18,22 @@ import '../widgets/shared/app_state_views.dart';
 import '../widgets/shared/player_image.dart';
 
 enum RetrospectiveScope { group, player }
+
+const String kRetrospectiveTutorialSeenKey = 'retrospective_tutorial_seen_v1';
+
+/// Normaliza texto para busca sem diferenciar acentos nem maiúsculas.
+String _normalizeForSearch(String input) {
+  const withAccents = 'àáâãäåèéêëìíîïòóôõöùúûüçñýÿ';
+  const withoutAccents = 'aaaaaaeeeeiiiiooooouuuucnyy';
+  final lower = input.toLowerCase().trim();
+  final buffer = StringBuffer();
+  for (final rune in lower.runes) {
+    final ch = String.fromCharCode(rune);
+    final idx = withAccents.indexOf(ch);
+    buffer.write(idx >= 0 ? withoutAccents[idx] : ch);
+  }
+  return buffer.toString();
+}
 
 typedef RetrospectiveShareCallback = Future<void> Function(
   List<Uint8List> images, {
@@ -45,6 +62,9 @@ class YearRetrospectiveScreen extends StatefulWidget {
   final RetrospectiveShareCallback? onShareImages;
   final RetrospectiveCaptureCallback? onCaptureSlide;
 
+  /// Controla se o tutorial "Como funciona" abre automaticamente na 1ª visita.
+  final bool showTutorialOnFirstOpen;
+
   const YearRetrospectiveScreen({
     super.key,
     required this.groupId,
@@ -57,6 +77,7 @@ class YearRetrospectiveScreen extends StatefulWidget {
     this.clock,
     this.onShareImages,
     this.onCaptureSlide,
+    this.showTutorialOnFirstOpen = true,
   });
 
   @override
@@ -67,14 +88,18 @@ class YearRetrospectiveScreen extends StatefulWidget {
 class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
   final PageController _pageController = PageController();
   final ScreenshotController _screenshotController = ScreenshotController();
+  final TextEditingController _playerSearchController = TextEditingController();
 
   bool _isLoading = true;
   bool _isSharing = false;
   int _currentPage = 0;
 
+  bool _isReadOnlyMode = false;
   bool _canViewPlayerTab = false;
   bool _canChooseAnyPlayer = false;
   Set<String> _allowedPlayerIds = const {};
+  String _playerSearchQuery = '';
+  bool _tutorialScheduled = false;
 
   List<MatchModel> _matches = const [];
   List<PlayerModel> _players = const [];
@@ -101,6 +126,7 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
   @override
   void dispose() {
     _pageController.dispose();
+    _playerSearchController.dispose();
     super.dispose();
   }
 
@@ -141,9 +167,12 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
     final isAdmin = results[3] as bool;
 
     // Resolve permissões de visualização de jogador.
+    _isReadOnlyMode = features.isReadOnly;
     if (features.isReadOnly) {
-      _canChooseAnyPlayer = false;
-      _canViewPlayerTab = false;
+      // Site: aba Grupo e aba Jogador liberadas (sem login).
+      // Se não vier initialPlayerId, começa no seletor "Escolha seu nome".
+      _canChooseAnyPlayer = true;
+      _canViewPlayerTab = true;
       _allowedPlayerIds = const {};
     } else if (!features.hasAuth) {
       // Peladex: dono vê tudo.
@@ -175,6 +204,9 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
     if (!mounted) return;
     _rebuildRetrospective(useInitialYear: true, applyInitialScope: true);
     setState(() => _isLoading = false);
+    if (widget.showTutorialOnFirstOpen) {
+      _maybeShowTutorialOnFirstOpen();
+    }
   }
 
   Future<List<MatchModel>> _loadMatches(AppServices services) async {
@@ -262,6 +294,12 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
       if (_selectedPlayerId == null) {
         _scope = RetrospectiveScope.group;
       }
+    } else if (_isReadOnlyMode) {
+      // Site: se não vier jogador inicial, mantém null para abrir "Escolha seu nome".
+      if (applyInitialScope && widget.initialPlayerId != null) {
+        _scope = RetrospectiveScope.player;
+        _selectedPlayerId = widget.initialPlayerId;
+      }
     } else {
       // Admin pessoal ou Peladex.
       if (applyInitialScope && widget.initialPlayerId != null) {
@@ -306,21 +344,220 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
     });
   }
 
+  Future<void> _maybeShowTutorialOnFirstOpen() async {
+    if (_tutorialScheduled) return;
+    _tutorialScheduled = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final seen = prefs.getBool(kRetrospectiveTutorialSeenKey) ?? false;
+      if (seen || !mounted) return;
+      await prefs.setBool(kRetrospectiveTutorialSeenKey, true);
+      if (!mounted) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _showTutorialSheet();
+      });
+    } catch (_) {
+      // Se falhar o acesso às preferências, não bloqueia a tela.
+    }
+  }
+
+  Future<void> _showTutorialSheet() async {
+    final tokens = context.appTokens;
+    final isSite = _isReadOnlyMode;
+    final subtitle = isSite
+        ? 'Veja a temporada do grupo sem precisar fazer login.'
+        : 'Um resumo do ano em formato story para acompanhar e compartilhar.';
+
+    final items = isSite
+        ? <({IconData icon, String title, String description})>[
+            (
+              icon: Icons.link_rounded,
+              title: 'Pelo link do grupo',
+              description:
+                  'Abra o link público do grupo e toque em Retrospectiva na tela inicial.',
+            ),
+            (
+              icon: Icons.person_search_outlined,
+              title: 'Escolha seu nome',
+              description:
+                  'Na aba Jogador, busque seu nome na lista para ver seus números de $_selectedYear.',
+            ),
+            (
+              icon: Icons.share_outlined,
+              title: 'Compartilhar ou baixar',
+              description:
+                  'No celular, envie pelo menu de compartilhar do navegador. No computador, a imagem é baixada automaticamente.',
+            ),
+            (
+              icon: Icons.lock_open_outlined,
+              title: 'Sem precisar de login',
+              description:
+                  'Todas as retrospectivas deste link ficam liberadas para consulta rápida.',
+            ),
+          ]
+        : const <({IconData icon, String title, String description})>[
+            (
+              icon: Icons.explore_outlined,
+              title: 'Onde abrir',
+              description:
+                  'Pelo Início, pela tela de Estatísticas ou direto no perfil do jogador.',
+            ),
+            (
+              icon: Icons.groups_outlined,
+              title: 'Grupo e jogador',
+              description:
+                  'Alterne entre os destaques do grupo e os números individuais do ano.',
+            ),
+            (
+              icon: Icons.lock_open_outlined,
+              title: 'Quem pode ver',
+              description:
+                  'No app pessoal, membros veem a própria retrospectiva e admins veem todas. No Peladex, o dono vê todas.',
+            ),
+            (
+              icon: Icons.share_outlined,
+              title: 'Como compartilhar',
+              description:
+                  'Toque em Compartilhar para enviar apenas Este slide ou a Retrospectiva completa em imagem.',
+            ),
+          ];
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: tokens.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Center(child: AppSheetDragHandle()),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: tokens.accent.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: tokens.accent.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Icon(
+                        Icons.auto_awesome_rounded,
+                        color: tokens.accentText,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Como funciona',
+                            style: TextStyle(
+                              fontFamily: tokens.bodyFontFamily,
+                              color: tokens.textPrimary,
+                              fontSize: 19,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.3,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            subtitle,
+                            style: TextStyle(
+                              color: tokens.textMuted,
+                              fontSize: 13,
+                              height: 1.3,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                for (var i = 0; i < items.length; i++) ...[
+                  if (i > 0)
+                    Divider(
+                      height: 20,
+                      color: tokens.border.withValues(alpha: 0.45),
+                    ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        items[i].icon,
+                        size: 20,
+                        color: tokens.accentText,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              items[i].title,
+                              style: TextStyle(
+                                color: tokens.textPrimary,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              items[i].description,
+                              style: TextStyle(
+                                color: tokens.textMuted,
+                                fontSize: 13,
+                                height: 1.35,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 22),
+                ElevatedButton(
+                  key: const Key('retro_tutorial_close_button'),
+                  onPressed: () => Navigator.pop(sheetContext),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: tokens.accent,
+                    foregroundColor: tokens.onAccent,
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(tokens.controlRadius),
+                    ),
+                  ),
+                  child: const Text(
+                    'Entendi',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _openShareOptions(
     List<_StorySlideData> slides,
     int currentIndex,
   ) async {
     if (_isSharing || slides.isEmpty) return;
-    if (kIsWeb && widget.onShareImages == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Compartilhar imagem está disponível no app para celular.',
-          ),
-        ),
-      );
-      return;
-    }
 
     final tokens = context.appTokens;
     final choice = await showModalBottomSheet<String>(
@@ -785,14 +1022,232 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
     );
   }
 
+  Widget _buildWebPlayerPicker(AppThemeTokens tokens) {
+    final retro = _retrospective;
+    final retroById = {
+      if (retro != null)
+        for (final p in retro.players) p.playerId: p,
+    };
+
+    // Junta jogadores do grupo (com foto/nome) e eventuais jogadores presentes nas partidas do ano.
+    final entriesMap = <String, ({String id, String name, String? avatarUrl, PlayerYearRetrospective? stats})>{};
+    for (final p in _players) {
+      entriesMap[p.id] = (
+        id: p.id,
+        name: p.name,
+        avatarUrl: p.avatarUrl,
+        stats: retroById[p.id],
+      );
+    }
+    if (retro != null) {
+      for (final r in retro.players) {
+        entriesMap.putIfAbsent(
+          r.playerId,
+          () => (
+            id: r.playerId,
+            name: r.playerName,
+            avatarUrl: r.avatarUrl,
+            stats: r,
+          ),
+        );
+      }
+    }
+
+    final allEntries = entriesMap.values.toList()
+      ..sort((a, b) => _normalizeForSearch(a.name).compareTo(_normalizeForSearch(b.name)));
+    final normalizedQuery = _normalizeForSearch(_playerSearchQuery);
+    final filtered = normalizedQuery.isEmpty
+        ? allEntries
+        : allEntries
+            .where((e) => _normalizeForSearch(e.name).contains(normalizedQuery))
+            .toList();
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Escolha seu nome',
+            style: tokens.displayStyle(
+              fontSize: 26,
+              color: tokens.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Toque no seu nome para ver seus números de $_selectedYear.',
+            style: TextStyle(
+              color: tokens.textMuted,
+              fontSize: 13,
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('retro_player_search_field'),
+            controller: _playerSearchController,
+            onChanged: (value) => setState(() => _playerSearchQuery = value),
+            style: TextStyle(color: tokens.textPrimary, fontSize: 14),
+            decoration: InputDecoration(
+              hintText: 'Buscar jogador...',
+              hintStyle: TextStyle(color: tokens.textMuted),
+              prefixIcon: Icon(Icons.search_rounded, color: tokens.textMuted),
+              suffixIcon: _playerSearchQuery.isNotEmpty
+                  ? IconButton(
+                      tooltip: 'Limpar busca',
+                      icon: Icon(Icons.close_rounded, color: tokens.textMuted),
+                      onPressed: () {
+                        _playerSearchController.clear();
+                        setState(() => _playerSearchQuery = '');
+                      },
+                    )
+                  : null,
+              filled: true,
+              fillColor: tokens.surface,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(tokens.controlRadius),
+                borderSide: BorderSide(color: tokens.border),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(tokens.controlRadius),
+                borderSide: BorderSide(color: tokens.border),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(tokens.controlRadius),
+                borderSide: BorderSide(color: tokens.accent, width: 1.5),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Expanded(
+            child: filtered.isEmpty
+                ? Center(
+                    child: Text(
+                      allEntries.isEmpty
+                          ? 'Nenhum jogador encontrado neste grupo.'
+                          : 'Nenhum jogador corresponde a "$_playerSearchQuery".',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: tokens.textMuted, fontSize: 14),
+                    ),
+                  )
+                : ListView.separated(
+                    key: const Key('retro_player_picker_list'),
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (context, index) {
+                      final entry = filtered[index];
+                      final s = entry.stats;
+                      final summaryText = s != null && s.matches > 0
+                          ? '${s.matches} ${s.matches == 1 ? 'jogo' : 'jogos'}'
+                              '${s.goals > 0 ? ' • ${s.goals} ${s.goals == 1 ? 'gol' : 'gols'}' : ''}'
+                              '${s.assists > 0 ? ' • ${s.assists}A' : ''}'
+                          : 'Sem jogos em $_selectedYear';
+
+                      return InkWell(
+                        key: Key('retro_pick_player_${entry.id}'),
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () {
+                          setState(() {
+                            _selectedPlayerId = entry.id;
+                            _currentPage = 0;
+                            if (_pageController.hasClients) {
+                              _pageController.jumpToPage(0);
+                            }
+                          });
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: tokens.surface,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: tokens.border.withValues(alpha: 0.7),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 42,
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: tokens.accent.withValues(alpha: 0.4),
+                                    width: 1.5,
+                                  ),
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: PlayerImage(
+                                  icon: entry.avatarUrl,
+                                  width: 42,
+                                  height: 42,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      entry.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: tokens.textPrimary,
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      summaryText,
+                                      style: TextStyle(
+                                        color: tokens.textMuted,
+                                        fontSize: 12,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                color: tokens.textMuted,
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = context.appTokens;
-    final slides = _buildSlides(tokens);
+    final needsWebPlayerPick = _isReadOnlyMode &&
+        _scope == RetrospectiveScope.player &&
+        _selectedPlayerId == null;
+    final slides = needsWebPlayerPick ? const <_StorySlideData>[] : _buildSlides(tokens);
     final safePage =
         slides.isEmpty ? 0 : _currentPage.clamp(0, slides.length - 1);
-    final showShareAction =
-        !_isLoading && slides.isNotEmpty && (!kIsWeb || widget.onShareImages != null);
+    final showShareAction = !_isLoading && slides.isNotEmpty;
+    final activePlayer = needsWebPlayerPick ? null : _activePlayerRetro();
 
     return Scaffold(
       backgroundColor: tokens.bg,
@@ -807,6 +1262,12 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
           ),
         ),
         actions: [
+          IconButton(
+            key: const Key('retro_help_button'),
+            icon: const Icon(Icons.help_outline_rounded),
+            tooltip: 'Como funciona',
+            onPressed: _showTutorialSheet,
+          ),
           if (showShareAction)
             IconButton(
               key: const Key('retro_appbar_share_button'),
@@ -912,6 +1373,7 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
                         ),
                         if (_scope == RetrospectiveScope.player &&
                             _canChooseAnyPlayer &&
+                            !_isReadOnlyMode &&
                             (_retrospective?.players.isNotEmpty ?? false)) ...[
                           const SizedBox(height: 8),
                           Align(
@@ -952,100 +1414,176 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
                             ),
                           ),
                         ],
+                        if (_scope == RetrospectiveScope.player &&
+                            _isReadOnlyMode &&
+                            _selectedPlayerId != null &&
+                            activePlayer != null) ...[
+                          const SizedBox(height: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: tokens.surface,
+                              borderRadius: BorderRadius.circular(
+                                tokens.controlRadius,
+                              ),
+                              border: Border.all(color: tokens.border),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 28,
+                                  height: 28,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color:
+                                          tokens.accent.withValues(alpha: 0.4),
+                                    ),
+                                  ),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: PlayerImage(
+                                    icon: activePlayer.avatarUrl,
+                                    width: 28,
+                                    height: 28,
+                                    fit: BoxFit.cover,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    activePlayer.playerName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: tokens.textPrimary,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ),
+                                TextButton.icon(
+                                  key: const Key('retro_change_player_button'),
+                                  style: TextButton.styleFrom(
+                                    visualDensity: VisualDensity.compact,
+                                    foregroundColor: tokens.accentText,
+                                  ),
+                                  onPressed: () {
+                                    setState(() {
+                                      _selectedPlayerId = null;
+                                      _currentPage = 0;
+                                    });
+                                  },
+                                  icon: const Icon(
+                                    Icons.swap_horiz_rounded,
+                                    size: 16,
+                                  ),
+                                  label: const Text('Trocar'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
 
-                  // Indicadores de stories
-                  if (slides.length > 1)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 4,
+                  if (needsWebPlayerPick)
+                    Expanded(child: _buildWebPlayerPicker(tokens))
+                  else ...[
+                    // Indicadores de stories
+                    if (slides.length > 1)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 4,
+                        ),
+                        child: Row(
+                          children: List.generate(slides.length, (i) {
+                            final active = i == safePage;
+                            return Expanded(
+                              child: Container(
+                                height: 3.5,
+                                margin: EdgeInsets.only(
+                                  right: i < slides.length - 1 ? 6 : 0,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: active
+                                      ? tokens.accent
+                                      : tokens.border.withValues(alpha: 0.45),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                              ),
+                            );
+                          }),
+                        ),
                       ),
-                      child: Row(
-                        children: List.generate(slides.length, (i) {
-                          final active = i == safePage;
-                          return Expanded(
-                            child: Container(
-                              height: 3.5,
-                              margin: EdgeInsets.only(
-                                right: i < slides.length - 1 ? 6 : 0,
-                              ),
-                              decoration: BoxDecoration(
-                                color: active
-                                    ? tokens.accent
-                                    : tokens.border.withValues(alpha: 0.45),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
+
+                    // Área dos stories
+                    Expanded(
+                      child: PageView.builder(
+                        key: const Key('retro_story_pageview'),
+                        controller: _pageController,
+                        itemCount: slides.length,
+                        onPageChanged: (i) => setState(() => _currentPage = i),
+                        itemBuilder: (context, index) {
+                          return Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                            child: _StoryCard(
+                              data: slides[index],
+                              pageNumber: index + 1,
+                              totalPages: slides.length,
+                              year: _selectedYear,
                             ),
                           );
-                        }),
+                        },
                       ),
                     ),
 
-                  // Área dos stories
-                  Expanded(
-                    child: PageView.builder(
-                      key: const Key('retro_story_pageview'),
-                      controller: _pageController,
-                      itemCount: slides.length,
-                      onPageChanged: (i) => setState(() => _currentPage = i),
-                      itemBuilder: (context, index) {
-                        return Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                          child: _StoryCard(
-                            data: slides[index],
-                            pageNumber: index + 1,
-                            totalPages: slides.length,
-                            year: _selectedYear,
+                    // Controles inferiores
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          IconButton(
+                            tooltip: 'Slide anterior',
+                            onPressed: safePage > 0
+                                ? () => _goToPage(safePage - 1, slides.length)
+                                : null,
+                            icon: const Icon(Icons.chevron_left),
                           ),
-                        );
-                      },
-                    ),
-                  ),
-
-                  // Controles inferiores
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        IconButton(
-                          tooltip: 'Slide anterior',
-                          onPressed: safePage > 0
-                              ? () => _goToPage(safePage - 1, slides.length)
-                              : null,
-                          icon: const Icon(Icons.chevron_left),
-                        ),
-                        ElevatedButton.icon(
-                          key: const Key('retro_share_button'),
-                          onPressed: _isSharing
-                              ? null
-                              : () => _openShareOptions(slides, safePage),
-                          icon: const Icon(Icons.share, size: 18),
-                          label: Text(
-                            _isSharing ? 'Gerando...' : 'Compartilhar',
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: tokens.accent,
-                            foregroundColor: tokens.onAccent,
-                            shape: RoundedRectangleBorder(
-                              borderRadius:
-                                  BorderRadius.circular(tokens.controlRadius),
+                          ElevatedButton.icon(
+                            key: const Key('retro_share_button'),
+                            onPressed: _isSharing
+                                ? null
+                                : () => _openShareOptions(slides, safePage),
+                            icon: const Icon(Icons.share, size: 18),
+                            label: Text(
+                              _isSharing ? 'Gerando...' : 'Compartilhar',
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: tokens.accent,
+                              foregroundColor: tokens.onAccent,
+                              shape: RoundedRectangleBorder(
+                                borderRadius:
+                                    BorderRadius.circular(tokens.controlRadius),
+                              ),
                             ),
                           ),
-                        ),
-                        IconButton(
-                          tooltip: 'Próximo slide',
-                          onPressed: safePage < slides.length - 1
-                              ? () => _goToPage(safePage + 1, slides.length)
-                              : null,
-                          icon: const Icon(Icons.chevron_right),
-                        ),
-                      ],
+                          IconButton(
+                            tooltip: 'Próximo slide',
+                            onPressed: safePage < slides.length - 1
+                                ? () => _goToPage(safePage + 1, slides.length)
+                                : null,
+                            icon: const Icon(Icons.chevron_right),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),

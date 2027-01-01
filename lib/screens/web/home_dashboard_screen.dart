@@ -4,6 +4,7 @@ import 'package:app_do_fut/screens/news_screen.dart';
 import 'package:app_do_fut/models/player_model.dart';
 import 'package:app_do_fut/screens/player_detail.dart';
 import 'package:app_do_fut/screens/tournament_dashboard_screen.dart';
+import 'package:app_do_fut/screens/year_retrospective_screen.dart';
 import 'package:app_do_fut/services/dashboard_store.dart';
 import 'package:app_do_fut/theme/app_theme_tokens.dart';
 import 'package:app_do_fut/utils/dashboard_highlights.dart';
@@ -113,6 +114,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               padding: const EdgeInsets.all(16),
               children: [
                 _buildWelcomeHero(tokens, data),
+                _retrospectiveEntryCard(tokens),
                 _overviewCards(tokens, data),
                 _updatesCard(tokens, data),
                 _monthCard(
@@ -160,6 +162,68 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           ),
         );
       },
+    );
+  }
+
+  /// Entrada rápida para a Retrospectiva do ano (app e site).
+  Widget _retrospectiveEntryCard(AppThemeTokens tokens) {
+    return AppCard(
+      key: const Key('home_retrospective_button'),
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      borderColor: tokens.accent.withValues(alpha: 0.35),
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => YearRetrospectiveScreen(groupId: widget.groupId),
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(9),
+            decoration: BoxDecoration(
+              color: tokens.accent.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(tokens.controlRadius),
+              border: Border.all(color: tokens.accent.withValues(alpha: 0.3)),
+            ),
+            child: Icon(
+              Icons.auto_awesome_rounded,
+              color: tokens.accentText,
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Retrospectiva',
+                  style: TextStyle(
+                    color: tokens.textPrimary,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Destaques do ano do grupo e de cada jogador',
+                  style: TextStyle(
+                    color: tokens.textMuted,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Icon(
+            Icons.chevron_right_rounded,
+            color: tokens.textMuted,
+            size: 22,
+          ),
+        ],
+      ),
     );
   }
 

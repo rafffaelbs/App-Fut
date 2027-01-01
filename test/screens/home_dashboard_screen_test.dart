@@ -10,6 +10,7 @@ import 'package:app_do_fut/models/player_model.dart';
 import 'package:app_do_fut/models/session_model.dart';
 import 'package:app_do_fut/screens/group_dashboard_screen.dart';
 import 'package:app_do_fut/screens/web/home_dashboard_screen.dart';
+import 'package:app_do_fut/screens/year_retrospective_screen.dart';
 import 'package:app_do_fut/services/dashboard_store.dart';
 import 'package:app_do_fut/services/group_bootstrap.dart';
 import '../helpers/test_app_services.dart';
@@ -135,6 +136,33 @@ void main() {
     expect(find.text('(5/100% participou)'), findsOneWidget);
     expect(find.text('Sessões jogadas'), findsOneWidget);
     expect(find.text('(1/100% participou)'), findsOneWidget);
+  });
+
+  testWidgets('botao Retrospectiva no Inicio abre YearRetrospectiveScreen (app e site)',
+      (tester) async {
+    for (final f in [const AppFeatures.webReadonly(), const AppFeatures.personal()]) {
+      SharedPreferences.setMockInitialValues({
+        kRetrospectiveTutorialSeenKey: true,
+      });
+      DashboardStore.instance.reset();
+      GroupBootstrap.instance.clearMemorySnapshots();
+      setupTestAppServices(features: f);
+      await tester.pumpWidget(
+        MaterialApp(
+          key: ValueKey(f.isReadOnly),
+          home: const Scaffold(body: HomeDashboardScreen(groupId: 'g')),
+        ),
+      );
+      await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 500)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final btn = find.byKey(const Key('home_retrospective_button'));
+      expect(btn, findsOneWidget);
+      await tester.tap(btn);
+      await tester.pumpAndSettle();
+      expect(find.byType(YearRetrospectiveScreen), findsOneWidget);
+    }
   });
 
   testWidgets('aba Início existe em site (isReadOnly) e no app', (tester) async {
