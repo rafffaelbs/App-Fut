@@ -167,6 +167,7 @@ class SessionPaymentCalculator {
     final summary = summarize(data);
     return PixBrCodeGenerator.tryGenerate(
       pixKey: data.pixKey,
+      pixKeyType: data.pixKeyType,
       receiverName: data.receiverName,
       receiverCity: data.receiverCity,
       amountCents:

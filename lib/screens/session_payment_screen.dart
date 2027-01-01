@@ -45,6 +45,7 @@ class _SessionPaymentScreenState extends State<SessionPaymentScreen> {
 
   bool _isLoading = true;
   bool _pixExpanded = false;
+  PixKeyType _pixKeyType = PixKeyType.auto;
   late SessionPaymentData _data;
   List<PlayerModel> _groupPlayers = const [];
 
@@ -88,6 +89,9 @@ class _SessionPaymentScreenState extends State<SessionPaymentScreen> {
     if (saved != null) {
       resolved = saved.copyWith(
         pixKey: saved.pixKey.isNotEmpty ? saved.pixKey : defaults.pixKey,
+        pixKeyType: saved.pixKey.isNotEmpty
+            ? saved.pixKeyType
+            : defaults.pixKeyType,
         receiverName: saved.receiverName.isNotEmpty
             ? saved.receiverName
             : defaults.receiverName,
@@ -104,6 +108,7 @@ class _SessionPaymentScreenState extends State<SessionPaymentScreen> {
         sessionId: widget.session.id,
         headerTitle: widget.session.title,
         pixKey: defaults.pixKey,
+        pixKeyType: defaults.pixKeyType,
         receiverName: defaults.receiverName,
         receiverCity: defaults.receiverCity,
         entries: initialEntries,
@@ -199,6 +204,7 @@ class _SessionPaymentScreenState extends State<SessionPaymentScreen> {
     _amountController.text =
         cents > 0 ? SessionPaymentCalculator.formatCentsBrl(cents) : '';
     _pixKeyController.text = _data.pixKey;
+    _pixKeyType = _data.pixKeyType;
     _receiverNameController.text = _data.receiverName;
     _receiverCityController.text = _data.receiverCity;
   }
@@ -216,6 +222,7 @@ class _SessionPaymentScreenState extends State<SessionPaymentScreen> {
       await PixReceiverDefaultsStore.save(
         PixReceiverDefaults(
           pixKey: next.pixKey.trim(),
+          pixKeyType: next.pixKeyType,
           receiverName: next.receiverName.trim(),
           receiverCity: next.receiverCity.trim(),
         ),
@@ -245,6 +252,7 @@ class _SessionPaymentScreenState extends State<SessionPaymentScreen> {
   Future<void> _savePixFields() async {
     final next = _data.copyWith(
       pixKey: _pixKeyController.text.trim(),
+      pixKeyType: _pixKeyType,
       receiverName: _receiverNameController.text.trim(),
       receiverCity: _receiverCityController.text.trim(),
     );
@@ -483,6 +491,7 @@ class _SessionPaymentScreenState extends State<SessionPaymentScreen> {
     final summary = SessionPaymentCalculator.summarize(_data);
     final canPix = PixBrCodeGenerator.canGenerate(
       pixKey: _data.pixKey,
+      pixKeyType: _data.pixKeyType,
       receiverName: _data.receiverName,
       receiverCity: _data.receiverCity,
     );
@@ -735,6 +744,45 @@ class _SessionPaymentScreenState extends State<SessionPaymentScreen> {
                       hintText: 'E-mail, telefone, CPF/CNPJ ou aleatória',
                       border: OutlineInputBorder(),
                     ),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<PixKeyType>(
+                    initialValue: _pixKeyType,
+                    decoration: const InputDecoration(
+                      labelText: 'Tipo da chave Pix',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: PixKeyType.auto,
+                        child: Text('Automático'),
+                      ),
+                      DropdownMenuItem(
+                        value: PixKeyType.cpf,
+                        child: Text('CPF'),
+                      ),
+                      DropdownMenuItem(
+                        value: PixKeyType.cnpj,
+                        child: Text('CNPJ'),
+                      ),
+                      DropdownMenuItem(
+                        value: PixKeyType.phone,
+                        child: Text('Telefone'),
+                      ),
+                      DropdownMenuItem(
+                        value: PixKeyType.email,
+                        child: Text('E-mail'),
+                      ),
+                      DropdownMenuItem(
+                        value: PixKeyType.random,
+                        child: Text('Aleatória (EVP)'),
+                      ),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) {
+                        setState(() => _pixKeyType = value);
+                      }
+                    },
                   ),
                   const SizedBox(height: 10),
                   TextField(

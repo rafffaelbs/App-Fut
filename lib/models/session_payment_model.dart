@@ -1,3 +1,5 @@
+import '../utils/pix_brcode_generator.dart';
+
 /// Modo de cobrança da pelada.
 enum PaymentBillingMode {
   /// Valor fixo por pessoa (não-isenta).
@@ -28,11 +30,13 @@ enum PaymentBillingMode {
 /// Dados reutilizáveis de quem recebe o Pix.
 class PixReceiverDefaults {
   final String pixKey;
+  final PixKeyType pixKeyType;
   final String receiverName;
   final String receiverCity;
 
   const PixReceiverDefaults({
     this.pixKey = '',
+    this.pixKeyType = PixKeyType.auto,
     this.receiverName = '',
     this.receiverCity = '',
   });
@@ -44,6 +48,7 @@ class PixReceiverDefaults {
 
   Map<String, dynamic> toJson() => {
         'pixKey': pixKey,
+        if (pixKeyType != PixKeyType.auto) 'pixKeyType': pixKeyType.name,
         'receiverName': receiverName,
         'receiverCity': receiverCity,
       };
@@ -51,6 +56,7 @@ class PixReceiverDefaults {
   factory PixReceiverDefaults.fromJson(Map<String, dynamic> json) {
     return PixReceiverDefaults(
       pixKey: (json['pixKey'] ?? '').toString(),
+      pixKeyType: PixKeyType.fromName(json['pixKeyType']?.toString()),
       receiverName: (json['receiverName'] ?? '').toString(),
       receiverCity: (json['receiverCity'] ?? '').toString(),
     );
@@ -119,6 +125,7 @@ class SessionPaymentData {
   final int perPersonCents;
   final int totalCourtCents;
   final String pixKey;
+  final PixKeyType pixKeyType;
   final String receiverName;
   final String receiverCity;
   final String? headerTitle;
@@ -133,6 +140,7 @@ class SessionPaymentData {
     this.perPersonCents = 0,
     this.totalCourtCents = 0,
     this.pixKey = '',
+    this.pixKeyType = PixKeyType.auto,
     this.receiverName = '',
     this.receiverCity = '',
     this.headerTitle,
@@ -148,6 +156,7 @@ class SessionPaymentData {
     int? perPersonCents,
     int? totalCourtCents,
     String? pixKey,
+    PixKeyType? pixKeyType,
     String? receiverName,
     String? receiverCity,
     String? headerTitle,
@@ -162,6 +171,7 @@ class SessionPaymentData {
       perPersonCents: perPersonCents ?? this.perPersonCents,
       totalCourtCents: totalCourtCents ?? this.totalCourtCents,
       pixKey: pixKey ?? this.pixKey,
+      pixKeyType: pixKeyType ?? this.pixKeyType,
       receiverName: receiverName ?? this.receiverName,
       receiverCity: receiverCity ?? this.receiverCity,
       headerTitle: headerTitle ?? this.headerTitle,
@@ -178,6 +188,7 @@ class SessionPaymentData {
         'perPersonCents': perPersonCents,
         'totalCourtCents': totalCourtCents,
         'pixKey': pixKey,
+        if (pixKeyType != PixKeyType.auto) 'pixKeyType': pixKeyType.name,
         'receiverName': receiverName,
         'receiverCity': receiverCity,
         if (headerTitle != null && headerTitle!.trim().isNotEmpty)
@@ -216,6 +227,7 @@ class SessionPaymentData {
       perPersonCents: readInt('perPersonCents'),
       totalCourtCents: readInt('totalCourtCents'),
       pixKey: (json['pixKey'] ?? '').toString(),
+      pixKeyType: PixKeyType.fromName(json['pixKeyType']?.toString()),
       receiverName: (json['receiverName'] ?? '').toString(),
       receiverCity: (json['receiverCity'] ?? '').toString(),
       headerTitle: json['headerTitle']?.toString(),
