@@ -291,3 +291,18 @@ class CustomBadges extends Table {
   @override
   Set<Column> get primaryKey => {id};
 }
+
+/// Tabela local `player_photos` (SH3 — fotos próprias dos jogadores no Peladex).
+/// Entra automaticamente no backup `.db`. Sem limite de 50 fotos.
+@DataClassName('PlayerPhotoRow')
+class PlayerPhotos extends Table {
+  @override
+  String get tableName => 'player_photos';
+
+  TextColumn get id => text()();
+  BlobColumn get bytes => blob()();
+  TextColumn get createdAt => text()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}

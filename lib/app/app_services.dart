@@ -7,6 +7,7 @@ import '../domain/repositories/match_history_store.dart';
 import '../domain/repositories/matches_repository.dart';
 import '../domain/repositories/membership_repository.dart';
 import '../domain/repositories/player_account_repository.dart';
+import '../domain/repositories/player_photos_repository.dart';
 import '../domain/repositories/players_repository.dart';
 import '../domain/repositories/seasons_repository.dart';
 import '../domain/repositories/session_arrivals_repository.dart';
@@ -43,6 +44,7 @@ class AppServices {
     this.shareLinks,
     this.liveQueue,
     this.conflicts,
+    this.playerPhotos,
   });
 
   static AppServices? _instance;
@@ -81,4 +83,5 @@ class AppServices {
   final ShareLinkRepository? shareLinks;
   final LiveQueueService? liveQueue;
   final ConflictsRepository? conflicts;
+  final PlayerPhotosRepository? playerPhotos;
 }

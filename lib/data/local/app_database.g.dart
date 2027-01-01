@@ -7198,6 +7198,266 @@ class CustomBadgesCompanion extends UpdateCompanion<CustomBadgeRow> {
   }
 }
 
+class $PlayerPhotosTable extends PlayerPhotos
+    with TableInfo<$PlayerPhotosTable, PlayerPhotoRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PlayerPhotosTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bytesMeta = const VerificationMeta('bytes');
+  @override
+  late final GeneratedColumn<Uint8List> bytes = GeneratedColumn<Uint8List>(
+    'bytes',
+    aliasedName,
+    false,
+    type: DriftSqlType.blob,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<String> createdAt = GeneratedColumn<String>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, bytes, createdAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'player_photos';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PlayerPhotoRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('bytes')) {
+      context.handle(
+        _bytesMeta,
+        bytes.isAcceptableOrUnknown(data['bytes']!, _bytesMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bytesMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PlayerPhotoRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PlayerPhotoRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      bytes: attachedDatabase.typeMapping.read(
+        DriftSqlType.blob,
+        data['${effectivePrefix}bytes'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $PlayerPhotosTable createAlias(String alias) {
+    return $PlayerPhotosTable(attachedDatabase, alias);
+  }
+}
+
+class PlayerPhotoRow extends DataClass implements Insertable<PlayerPhotoRow> {
+  final String id;
+  final Uint8List bytes;
+  final String createdAt;
+  const PlayerPhotoRow({
+    required this.id,
+    required this.bytes,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['bytes'] = Variable<Uint8List>(bytes);
+    map['created_at'] = Variable<String>(createdAt);
+    return map;
+  }
+
+  PlayerPhotosCompanion toCompanion(bool nullToAbsent) {
+    return PlayerPhotosCompanion(
+      id: Value(id),
+      bytes: Value(bytes),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory PlayerPhotoRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PlayerPhotoRow(
+      id: serializer.fromJson<String>(json['id']),
+      bytes: serializer.fromJson<Uint8List>(json['bytes']),
+      createdAt: serializer.fromJson<String>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'bytes': serializer.toJson<Uint8List>(bytes),
+      'createdAt': serializer.toJson<String>(createdAt),
+    };
+  }
+
+  PlayerPhotoRow copyWith({String? id, Uint8List? bytes, String? createdAt}) =>
+      PlayerPhotoRow(
+        id: id ?? this.id,
+        bytes: bytes ?? this.bytes,
+        createdAt: createdAt ?? this.createdAt,
+      );
+  PlayerPhotoRow copyWithCompanion(PlayerPhotosCompanion data) {
+    return PlayerPhotoRow(
+      id: data.id.present ? data.id.value : this.id,
+      bytes: data.bytes.present ? data.bytes.value : this.bytes,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PlayerPhotoRow(')
+          ..write('id: $id, ')
+          ..write('bytes: $bytes, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, $driftBlobEquality.hash(bytes), createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PlayerPhotoRow &&
+          other.id == this.id &&
+          $driftBlobEquality.equals(other.bytes, this.bytes) &&
+          other.createdAt == this.createdAt);
+}
+
+class PlayerPhotosCompanion extends UpdateCompanion<PlayerPhotoRow> {
+  final Value<String> id;
+  final Value<Uint8List> bytes;
+  final Value<String> createdAt;
+  final Value<int> rowid;
+  const PlayerPhotosCompanion({
+    this.id = const Value.absent(),
+    this.bytes = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PlayerPhotosCompanion.insert({
+    required String id,
+    required Uint8List bytes,
+    required String createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       bytes = Value(bytes),
+       createdAt = Value(createdAt);
+  static Insertable<PlayerPhotoRow> custom({
+    Expression<String>? id,
+    Expression<Uint8List>? bytes,
+    Expression<String>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (bytes != null) 'bytes': bytes,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PlayerPhotosCompanion copyWith({
+    Value<String>? id,
+    Value<Uint8List>? bytes,
+    Value<String>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return PlayerPhotosCompanion(
+      id: id ?? this.id,
+      bytes: bytes ?? this.bytes,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (bytes.present) {
+      map['bytes'] = Variable<Uint8List>(bytes.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<String>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PlayerPhotosCompanion(')
+          ..write('id: $id, ')
+          ..write('bytes: $bytes, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -7213,6 +7473,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $MatchLineupsTable matchLineups = $MatchLineupsTable(this);
   late final $MatchEventsTable matchEvents = $MatchEventsTable(this);
   late final $CustomBadgesTable customBadges = $CustomBadgesTable(this);
+  late final $PlayerPhotosTable playerPhotos = $PlayerPhotosTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -7228,6 +7489,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     matchLineups,
     matchEvents,
     customBadges,
+    playerPhotos,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -13593,6 +13855,177 @@ typedef $$CustomBadgesTableProcessedTableManager =
       CustomBadgeRow,
       PrefetchHooks Function({bool groupId})
     >;
+typedef $$PlayerPhotosTableCreateCompanionBuilder =
+    PlayerPhotosCompanion Function({
+      required String id,
+      required Uint8List bytes,
+      required String createdAt,
+      Value<int> rowid,
+    });
+typedef $$PlayerPhotosTableUpdateCompanionBuilder =
+    PlayerPhotosCompanion Function({
+      Value<String> id,
+      Value<Uint8List> bytes,
+      Value<String> createdAt,
+      Value<int> rowid,
+    });
+
+class $$PlayerPhotosTableFilterComposer
+    extends Composer<_$AppDatabase, $PlayerPhotosTable> {
+  $$PlayerPhotosTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<Uint8List> get bytes => $composableBuilder(
+    column: $table.bytes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PlayerPhotosTableOrderingComposer
+    extends Composer<_$AppDatabase, $PlayerPhotosTable> {
+  $$PlayerPhotosTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<Uint8List> get bytes => $composableBuilder(
+    column: $table.bytes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PlayerPhotosTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PlayerPhotosTable> {
+  $$PlayerPhotosTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<Uint8List> get bytes =>
+      $composableBuilder(column: $table.bytes, builder: (column) => column);
+
+  GeneratedColumn<String> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$PlayerPhotosTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PlayerPhotosTable,
+          PlayerPhotoRow,
+          $$PlayerPhotosTableFilterComposer,
+          $$PlayerPhotosTableOrderingComposer,
+          $$PlayerPhotosTableAnnotationComposer,
+          $$PlayerPhotosTableCreateCompanionBuilder,
+          $$PlayerPhotosTableUpdateCompanionBuilder,
+          (
+            PlayerPhotoRow,
+            BaseReferences<_$AppDatabase, $PlayerPhotosTable, PlayerPhotoRow>,
+          ),
+          PlayerPhotoRow,
+          PrefetchHooks Function()
+        > {
+  $$PlayerPhotosTableTableManager(_$AppDatabase db, $PlayerPhotosTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PlayerPhotosTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PlayerPhotosTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PlayerPhotosTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<Uint8List> bytes = const Value.absent(),
+                Value<String> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PlayerPhotosCompanion(
+                id: id,
+                bytes: bytes,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required Uint8List bytes,
+                required String createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => PlayerPhotosCompanion.insert(
+                id: id,
+                bytes: bytes,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PlayerPhotosTable, PlayerPhotoRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $PlayerPhotosTable,
+                    PlayerPhotoRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PlayerPhotosTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PlayerPhotosTable,
+      PlayerPhotoRow,
+      $$PlayerPhotosTableFilterComposer,
+      $$PlayerPhotosTableOrderingComposer,
+      $$PlayerPhotosTableAnnotationComposer,
+      $$PlayerPhotosTableCreateCompanionBuilder,
+      $$PlayerPhotosTableUpdateCompanionBuilder,
+      (
+        PlayerPhotoRow,
+        BaseReferences<_$AppDatabase, $PlayerPhotosTable, PlayerPhotoRow>,
+      ),
+      PlayerPhotoRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -13617,4 +14050,6 @@ class $AppDatabaseManager {
       $$MatchEventsTableTableManager(_db, _db.matchEvents);
   $$CustomBadgesTableTableManager get customBadges =>
       $$CustomBadgesTableTableManager(_db, _db.customBadges);
+  $$PlayerPhotosTableTableManager get playerPhotos =>
+      $$PlayerPhotosTableTableManager(_db, _db.playerPhotos);
 }

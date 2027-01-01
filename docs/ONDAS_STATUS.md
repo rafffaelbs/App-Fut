@@ -27,8 +27,14 @@ Versão: `1.2.0+15` (inalterada).
 - Integrado em `lib/screens/match/match_summary_and_exit_dialogs.dart` com texto explicando o que vai acontecer e fallback `"Descartar só deste celular (pode sobrar um pedaço no servidor)"`.
 - 5 testes em `test/services/partial_match_discard_helper_test.dart`.
 
+### Onda 4 — SH3: Foto própria do jogador (os dois apps)
+- `PlayerPhotosRepository` (`lib/domain/repositories/player_photos_repository.dart`), `SupabasePlayerPhotosRepository` (bucket `player-photos`, limite 50 por grupo, fallback seguro se o bucket não existir) e `LocalPlayerPhotosRepository` (drift `schemaVersion = 3`, tabela `player_photos`, migração 2 → 3, entra no backup `.db`).
+- `PlayerImage` (`lib/widgets/shared/player_image.dart`) unificando assets, fotos locais (`foto:<id>`) e URLs da nuvem, com fallback seguro; integrado em `ranking_player_bits.dart` e `player_card.dart`.
+- `PhotoCropDialog` (`lib/widgets/shared/photo_crop_dialog.dart`): recorte quadrado via `InteractiveViewer` + `dart:ui` (saída PNG 512x512 até 512 KB, mantendo transparência e exibindo aviso de PNG transparente).
+- Testes em `test/data/local/local_player_photos_test.dart`.
+
 ## Em andamento
-- Onda 4 — SH3: Foto própria do jogador (pessoal e Peladex)
+- Onda 5 — SH4: Extras, animações, cartão compartilhável, acessibilidade e Novidades
 
 ## Próximas ondas
 - Onda 3 — T-B5b: Apagar partida pela metade ao descartar
