@@ -15,6 +15,7 @@ import 'manage_members_screen.dart';
 import 'manage_seasons_screen.dart';
 import 'manage_join_requests_screen.dart';
 import 'manage_formations_screen.dart';
+import 'action_logs_screen.dart';
 import 'share_link_screen.dart';
 import '../services/admin_action_gate.dart';
 
@@ -1043,6 +1044,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           MaterialPageRoute(
                             builder: (context) =>
                                 ShareLinkScreen(groupId: widget.groupId),
+                          ),
+                        );
+                      },
+                    ),
+                  if (features.hasAuditLog)
+                    _buildNavigationTile(
+                      icon: Icons.history,
+                      iconColor: tokens.accentText,
+                      title: 'Registro de ações',
+                      subtitle:
+                          'Veja quem criou, editou ou excluiu itens no grupo.',
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) =>
+                                ActionLogsScreen(groupId: widget.groupId),
                           ),
                         );
                       },

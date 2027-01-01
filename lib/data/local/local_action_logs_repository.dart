@@ -1,4 +1,5 @@
 import '../../domain/repositories/action_logs_repository.dart';
+import '../../models/action_log_entry.dart';
 
 /// Implementação local de [ActionLogsRepository] para o app público offline.
 ///
@@ -13,4 +14,14 @@ class LocalActionLogsRepository implements ActionLogsRepository {
     String? targetPlayerId,
     Map<String, dynamic> details = const {},
   }) async {}
+
+  @override
+  Future<List<ActionLogEntry>> getLogs(
+    String groupId, {
+    int limit = 50,
+    int offset = 0,
+    String? actorId,
+    String? action,
+  }) async =>
+      const [];
 }

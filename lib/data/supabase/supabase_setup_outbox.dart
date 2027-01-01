@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'cached_permission_service.dart';
 import 'supabase_config.dart';
+import '../../domain/repositories/action_logs_repository.dart';
 import '../../domain/services/setup_outbox_info.dart';
 
 export '../../domain/services/setup_outbox_info.dart';
@@ -38,15 +39,18 @@ class SupabaseSetupOutbox {
     SetupSender? sender,
     Future<bool> Function(String groupId)? isAdminCached,
     Duration sendTimeout = const Duration(seconds: 25),
+    ActionLogsRepository? logsRepo,
   }) : _sender = sender ?? _defaultSender,
        _isAdminCached = isAdminCached ?? _defaultIsAdminCached,
-       _sendTimeout = sendTimeout;
+       _sendTimeout = sendTimeout,
+       _logs = logsRepo;
 
   static const prefsKey = 'pending_setup_v1';
 
   final SetupSender _sender;
   final Future<bool> Function(String groupId) _isAdminCached;
   final Duration _sendTimeout;
+  final ActionLogsRepository? _logs;
 
   final ValueNotifier<int> pending = ValueNotifier<int>(0);
   final ValueNotifier<int> failed = ValueNotifier<int>(0);
@@ -156,6 +160,7 @@ class SupabaseSetupOutbox {
           final fresh = _readFromPrefs(prefs)
             ..removeWhere((j) => j['op_id'].toString() == opId);
           await _write(prefs, fresh);
+          await _logOfflineJob(job);
           lastError.value = null;
           _retryDelaySeconds = 5;
         } catch (e) {
@@ -201,6 +206,39 @@ class SupabaseSetupOutbox {
       }
     } finally {
       _flushing = false;
+    }
+  }
+
+  Future<void> _logOfflineJob(Map<String, dynamic> job) async {
+    final logs = _logs;
+    if (logs == null) return;
+    final groupId = job['group_id']?.toString() ?? '';
+    if (groupId.isEmpty) return;
+    final payload = job['payload'] is Map
+        ? Map<String, dynamic>.from(job['payload'] as Map)
+        : const <String, dynamic>{};
+    final kind = job['kind']?.toString();
+    if (kind == setupKindCreatePlayer) {
+      await logs.log(
+        groupId: groupId,
+        action: ActionLogsRepository.actionPlayerCreate,
+        targetPlayerId: payload['id']?.toString(),
+        details: {
+          if (payload['name'] != null) 'name': payload['name'],
+          'offline': true,
+        },
+      );
+    } else if (kind == setupKindCreateSession) {
+      await logs.log(
+        groupId: groupId,
+        action: ActionLogsRepository.actionSessionCreate,
+        details: {
+          if (payload['id'] != null) 'session_id': payload['id'],
+          if (payload['title'] != null) 'title': payload['title'],
+          if (payload['date'] != null) 'date': payload['date'],
+          'offline': true,
+        },
+      );
     }
   }
 

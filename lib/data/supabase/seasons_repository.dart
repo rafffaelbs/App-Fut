@@ -5,6 +5,7 @@ import 'supabase_config.dart';
 import 'cache_store.dart';
 import '../../models/season_model.dart';
 import '../../domain/services/permission_service.dart';
+import '../../domain/repositories/action_logs_repository.dart';
 import '../../domain/repositories/seasons_repository.dart';
 import '../../services/offline_cooldown.dart';
 
@@ -35,14 +36,17 @@ class SupabaseSeasonsRepository implements SeasonsRepository {
   final SupabaseClient _client;
   final PermissionService _permissions;
   final CacheStore _cache;
+  final ActionLogsRepository? _logs;
 
   SupabaseSeasonsRepository({
     SupabaseClient? client,
     PermissionService? permissions,
     CacheStore? cache,
+    ActionLogsRepository? logsRepo,
   })  : _client = client ?? supabase,
         _permissions = permissions ?? SupabasePermissionService(),
-        _cache = cache ?? CacheStore();
+        _cache = cache ?? CacheStore(),
+        _logs = logsRepo;
 
   /// Lê imediatamente o cache local das temporadas do grupo (sem rede).
   @override
@@ -141,7 +145,13 @@ class SupabaseSeasonsRepository implements SeasonsRepository {
         .select()
         .single();
 
-    return SeasonModel.fromMap(Map<String, dynamic>.from(response));
+    final created = SeasonModel.fromMap(Map<String, dynamic>.from(response));
+    await _logs?.log(
+      groupId: groupId,
+      action: ActionLogsRepository.actionSeasonCreate,
+      details: {'season_id': created.id, 'name': created.name},
+    );
+    return created;
   }
 
   /// Updates an existing season.
@@ -165,7 +175,13 @@ class SupabaseSeasonsRepository implements SeasonsRepository {
         .select()
         .single();
 
-    return SeasonModel.fromMap(Map<String, dynamic>.from(response));
+    final updated = SeasonModel.fromMap(Map<String, dynamic>.from(response));
+    await _logs?.log(
+      groupId: season.groupId,
+      action: ActionLogsRepository.actionSeasonUpdate,
+      details: {'season_id': updated.id, 'name': updated.name},
+    );
+    return updated;
   }
 
   /// Deletes a season.
@@ -178,6 +194,24 @@ class SupabaseSeasonsRepository implements SeasonsRepository {
       'Access denied: Only administrators can delete seasons.',
     );
 
+    String? seasonName;
+    try {
+      final existing = await _client
+          .from('seasons')
+          .select('name')
+          .eq('id', seasonId)
+          .maybeSingle();
+      seasonName = existing?['name']?.toString();
+    } catch (_) {}
+
     await _client.from('seasons').delete().eq('id', seasonId);
+    await _logs?.log(
+      groupId: groupId,
+      action: ActionLogsRepository.actionSeasonDelete,
+      details: {
+        'season_id': seasonId,
+        if (seasonName != null && seasonName.isNotEmpty) 'name': seasonName,
+      },
+    );
   }
 }

@@ -4,6 +4,7 @@ import 'supabase_config.dart';
 import '../../models/group_member_model.dart';
 import '../../models/group_model.dart';
 
+import '../../domain/repositories/action_logs_repository.dart';
 import '../../domain/services/permission_service.dart';
 import '../../domain/repositories/membership_repository.dart';
 
@@ -11,12 +12,15 @@ import '../../domain/repositories/membership_repository.dart';
 class SupabaseGroupMembersRepository implements MembershipRepository {
   final SupabaseClient _client;
   final PermissionService _permissions;
+  final ActionLogsRepository? _logs;
 
   SupabaseGroupMembersRepository({
     SupabaseClient? client,
     PermissionService? permissions,
+    ActionLogsRepository? logsRepo,
   })  : _client = client ?? supabase,
-        _permissions = permissions ?? SupabasePermissionService();
+        _permissions = permissions ?? SupabasePermissionService(),
+        _logs = logsRepo;
 
   /// Returns all members of a group, including their Player data.
   Future<List<GroupMemberModel>> getMembers(String groupId) async {
@@ -63,6 +67,13 @@ class SupabaseGroupMembersRepository implements MembershipRepository {
         .update({'role': GroupMemberModel.roleAdmin})
         .eq('group_id', groupId)
         .eq('player_id', playerId);
+
+    await _logs?.log(
+      groupId: groupId,
+      action: ActionLogsRepository.actionRoleChange,
+      targetPlayerId: playerId,
+      details: {'role': GroupMemberModel.roleAdmin},
+    );
   }
 
   /// Demotes a player to a common 'member'.
@@ -80,6 +91,13 @@ class SupabaseGroupMembersRepository implements MembershipRepository {
         .update({'role': GroupMemberModel.roleMember})
         .eq('group_id', groupId)
         .eq('player_id', playerId);
+
+    await _logs?.log(
+      groupId: groupId,
+      action: ActionLogsRepository.actionRoleChange,
+      targetPlayerId: playerId,
+      details: {'role': GroupMemberModel.roleMember},
+    );
   }
 
   /// Adds an existing player as a member of the group.
@@ -167,13 +185,60 @@ class SupabaseGroupMembersRepository implements MembershipRepository {
   /// Approves a request, optionally linking it to an existing "ghost" player
   /// instead of creating a brand new one.
   Future<void> approveRequest(String requestId, {String? existingPlayerId}) async {
+    Map<String, dynamic>? reqInfo;
+    try {
+      final row = await _client
+          .from('group_join_requests')
+          .select('group_id, requested_name')
+          .eq('id', requestId)
+          .maybeSingle();
+      if (row != null) reqInfo = Map<String, dynamic>.from(row);
+    } catch (_) {}
+
     await _client.rpc('approve_join_request', params: {
       'request_id': requestId,
       'existing_player_id': existingPlayerId,
     });
+
+    final gid = reqInfo?['group_id']?.toString();
+    if (gid != null && gid.isNotEmpty) {
+      await _logs?.log(
+        groupId: gid,
+        action: ActionLogsRepository.actionJoinApprove,
+        targetPlayerId: existingPlayerId,
+        details: {
+          'request_id': requestId,
+          if (reqInfo?['requested_name'] != null)
+            'requested_name': reqInfo!['requested_name'],
+        },
+      );
+    }
   }
 
   Future<void> rejectRequest(String requestId) async {
+    Map<String, dynamic>? reqInfo;
+    try {
+      final row = await _client
+          .from('group_join_requests')
+          .select('group_id, requested_name')
+          .eq('id', requestId)
+          .maybeSingle();
+      if (row != null) reqInfo = Map<String, dynamic>.from(row);
+    } catch (_) {}
+
     await _client.rpc('reject_join_request', params: {'request_id': requestId});
+
+    final gid = reqInfo?['group_id']?.toString();
+    if (gid != null && gid.isNotEmpty) {
+      await _logs?.log(
+        groupId: gid,
+        action: ActionLogsRepository.actionJoinReject,
+        details: {
+          'request_id': requestId,
+          if (reqInfo?['requested_name'] != null)
+            'requested_name': reqInfo!['requested_name'],
+        },
+      );
+    }
   }
 }

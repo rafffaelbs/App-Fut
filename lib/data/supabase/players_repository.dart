@@ -252,7 +252,7 @@ class SupabasePlayersRepository implements PlayersRepository, PlayerAccountRepos
     }
 
     try {
-      return await createGhostPlayerFlow<PlayerModel>(
+      final created = await createGhostPlayerFlow<PlayerModel>(
         // Sem .select(): não pede a linha de volta (S1b).
         insertPlayer: () => _client.from('players').insert(insertPayload),
         insertGroupMember: () => _client.from('group_members').insert({
@@ -270,6 +270,14 @@ class SupabasePlayersRepository implements PlayersRepository, PlayerAccountRepos
         },
         invalidateCache: () => _cache.invalidate('players:group:$groupId'),
       ).timeout(const Duration(seconds: 15));
+
+      await _logs.log(
+        groupId: groupId,
+        action: ActionLogsRepository.actionPlayerCreate,
+        targetPlayerId: created.id,
+        details: {'name': created.name},
+      );
+      return created;
     } catch (e) {
       // Só falta de internet vira fila. Erro do servidor (permissão, dado
       // inválido) continua aparecendo para o usuário.
@@ -365,6 +373,11 @@ class SupabasePlayersRepository implements PlayersRepository, PlayerAccountRepos
       getPlayerGroupIds: _getPlayerGroupIds,
     );
 
+    PlayerModel? before;
+    try {
+      before = await getPlayerById(player.id);
+    } catch (_) {}
+
     final updatePayload = <String, dynamic>{
       'name': player.name.trim(),
       'icon': player.icon,
@@ -378,16 +391,57 @@ class SupabasePlayersRepository implements PlayersRepository, PlayerAccountRepos
         .select()
         .single();
 
+    String? resolvedGroupId = groupId;
     if (groupId != null && groupId.isNotEmpty) {
       await _cache.invalidate('players:group:$groupId');
     } else {
       final groupIds = await _getPlayerGroupIds(player.id);
+      if (groupIds.isNotEmpty) resolvedGroupId = groupIds.first;
       for (final gid in groupIds) {
         await _cache.invalidate('players:group:$gid');
       }
     }
 
-    return PlayerModel.fromMap(Map<String, dynamic>.from(response));
+    final updated = PlayerModel.fromMap(Map<String, dynamic>.from(response));
+    if (resolvedGroupId != null && resolvedGroupId.isNotEmpty) {
+      final changedFields = <String>[];
+      if (before == null || before.name.trim() != updated.name.trim()) {
+        changedFields.add('nome');
+      }
+      if (before == null || before.icon != updated.icon) {
+        changedFields.add('foto');
+      }
+      if (changedFields.isNotEmpty) {
+        await _logs.log(
+          groupId: resolvedGroupId,
+          action: ActionLogsRepository.actionPlayerUpdate,
+          targetPlayerId: updated.id,
+          details: {'name': updated.name, 'fields': changedFields},
+        );
+      }
+      if (before != null) {
+        final oldTitles = before.manualBadges.map((b) => b.title).toSet();
+        final newTitles = updated.manualBadges.map((b) => b.title).toSet();
+        for (final added in newTitles.difference(oldTitles)) {
+          await _logs.log(
+            groupId: resolvedGroupId,
+            action: ActionLogsRepository.actionBadgeGrant,
+            targetPlayerId: updated.id,
+            details: {'title': added, 'name': updated.name},
+          );
+        }
+        for (final removed in oldTitles.difference(newTitles)) {
+          await _logs.log(
+            groupId: resolvedGroupId,
+            action: ActionLogsRepository.actionBadgeRevoke,
+            targetPlayerId: updated.id,
+            details: {'title': removed, 'name': updated.name},
+          );
+        }
+      }
+    }
+
+    return updated;
   }
 
   /// Atualiza o ícone de um jogador.
@@ -446,6 +500,12 @@ class SupabasePlayersRepository implements PlayersRepository, PlayerAccountRepos
     required String groupId,
     required String playerId,
   }) async {
+    String? playerName;
+    try {
+      final existing = await getPlayerById(playerId);
+      playerName = existing?.name;
+    } catch (_) {}
+
     await _client
         .from('group_members')
         .delete()
@@ -453,6 +513,15 @@ class SupabasePlayersRepository implements PlayersRepository, PlayerAccountRepos
         .eq('player_id', playerId);
 
     await _cache.invalidate('players:group:$groupId');
+
+    await _logs.log(
+      groupId: groupId,
+      action: ActionLogsRepository.actionMemberRemove,
+      targetPlayerId: playerId,
+      details: {
+        if (playerName != null && playerName.isNotEmpty) 'name': playerName,
+      },
+    );
   }
 
   /// Sets/updates the linking email of a "ghost" player (no login yet).

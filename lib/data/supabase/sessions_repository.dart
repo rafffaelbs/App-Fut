@@ -5,6 +5,7 @@ import 'supabase_config.dart';
 import 'cache_store.dart';
 import 'supabase_setup_outbox.dart';
 import '../../models/session_model.dart';
+import '../../domain/repositories/action_logs_repository.dart';
 import '../../domain/repositories/sessions_repository.dart';
 import '../../services/offline_cooldown.dart';
 
@@ -14,12 +15,15 @@ class SupabaseSessionsRepository implements SessionsRepository {
   final CacheStore _cache;
 
   final SupabaseSetupOutbox? _setupOutbox;
+  final ActionLogsRepository? _logs;
 
   SupabaseSessionsRepository({
     SupabaseClient? client,
     CacheStore? cache,
     SupabaseSetupOutbox? setupOutbox,
+    ActionLogsRepository? logsRepo,
   })  : _setupOutbox = setupOutbox,
+        _logs = logsRepo,
         _client = client ?? supabase,
         _cache = cache ?? CacheStore();
 
@@ -248,7 +252,17 @@ class SupabaseSessionsRepository implements SessionsRepository {
       final row = Map<String, dynamic>.from(response);
       await _cacheRow(row);
       _invalidateGroupSessions();
-      return SessionModel.fromMap(row);
+      final created = SessionModel.fromMap(row);
+      await _logs?.log(
+        groupId: created.groupId,
+        action: ActionLogsRepository.actionSessionCreate,
+        details: {
+          'session_id': created.id,
+          'title': created.title,
+          'date': created.date.toIso8601String().split('T').first,
+        },
+      );
+      return created;
     } catch (e) {
       if (setup != null && OfflineCooldown.isNetworkError(e)) {
         OfflineCooldown.recordError(e);
@@ -293,7 +307,17 @@ class SupabaseSessionsRepository implements SessionsRepository {
     final row = Map<String, dynamic>.from(response);
     await _cacheRow(row);
     _invalidateGroupSessions();
-    return SessionModel.fromMap(row);
+    final updated = SessionModel.fromMap(row);
+    await _logs?.log(
+      groupId: updated.groupId,
+      action: ActionLogsRepository.actionSessionUpdate,
+      details: {
+        'session_id': updated.id,
+        'title': updated.title,
+        'date': updated.date.toIso8601String().split('T').first,
+      },
+    );
+    return updated;
   }
 
   /// Incrementally persists the "live" state of a session that is still
@@ -347,8 +371,31 @@ class SupabaseSessionsRepository implements SessionsRepository {
   /// Deletes a session and its matches in cascade.
   Future<void> deleteSession(String sessionId) async {
     _invalidateGroupSessions();
+    Map<String, dynamic>? existing;
+    try {
+      final row = await _client
+          .from('sessions')
+          .select('group_id, title, date')
+          .eq('id', sessionId)
+          .maybeSingle();
+      if (row != null) existing = Map<String, dynamic>.from(row);
+    } catch (_) {}
+
     await _client.from('sessions').delete().eq('id', sessionId);
     _invalidateGroupSessions();
+
+    final gid = existing?['group_id']?.toString();
+    if (gid != null && gid.isNotEmpty) {
+      await _logs?.log(
+        groupId: gid,
+        action: ActionLogsRepository.actionSessionDelete,
+        details: {
+          'session_id': sessionId,
+          if (existing?['title'] != null) 'title': existing!['title'],
+          if (existing?['date'] != null) 'date': existing!['date'],
+        },
+      );
+    }
   }
 
   @override

@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../domain/repositories/action_logs_repository.dart';
 import '../../domain/repositories/share_link_repository.dart';
 import 'supabase_config.dart';
 
@@ -18,11 +19,14 @@ class SupabaseShareLinkRepository implements ShareLinkRepository {
   SupabaseShareLinkRepository({
     SupabaseClient? client,
     ShareLinkRpcCaller? rpcCaller,
+    ActionLogsRepository? logsRepo,
   })  : _client = client,
-        _rpcCaller = rpcCaller;
+        _rpcCaller = rpcCaller,
+        _logs = logsRepo;
 
   final SupabaseClient? _client;
   final ShareLinkRpcCaller? _rpcCaller;
+  final ActionLogsRepository? _logs;
 
   Future<dynamic> _callRpc(String fnName, String groupId) async {
     final params = <String, dynamic>{'p_group_id': groupId};
@@ -65,11 +69,19 @@ class SupabaseShareLinkRepository implements ShareLinkRepository {
     if (token.isEmpty) {
       throw Exception('Não foi possível gerar um novo link do site.');
     }
+    await _logs?.log(
+      groupId: groupId,
+      action: ActionLogsRepository.actionShareLinkRotate,
+    );
     return token;
   }
 
   @override
   Future<void> revoke(String groupId) async {
     await _callRpc('revoke_group_share_token', groupId);
+    await _logs?.log(
+      groupId: groupId,
+      action: ActionLogsRepository.actionShareLinkRevoke,
+    );
   }
 }
