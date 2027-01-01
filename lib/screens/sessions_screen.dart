@@ -12,6 +12,7 @@ import '../widgets/shared/app_state_views.dart';
 import '../services/admin_action_gate.dart';
 import '../services/coringa_config_store.dart';
 import '../utils/concurrent_edit_guard.dart';
+import '../utils/duplicate_detector.dart';
 import 'live_queue_screen.dart';
 import 'tournament_dashboard_screen.dart';
 
@@ -158,6 +159,32 @@ class _SessionsScreenState extends State<SessionsScreen> {
         try {
           final SessionModel savedSession;
           if (existing == null) {
+            final dupSession = DuplicateDetector.findDuplicateSessionDate(
+              model.sessionDate,
+              _sessions,
+            );
+            if (dupSession != null && mounted) {
+              final proceed = await showDialog<bool>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: const Text('Pelada na mesma data'),
+                  content: Text(
+                    'Já existe uma pelada nesta data (${dupSession.title}). Criar mesmo assim?',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(false),
+                      child: const Text('Cancelar'),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.of(ctx).pop(true),
+                      child: const Text('Criar mesmo assim'),
+                    ),
+                  ],
+                ),
+              );
+              if (proceed != true || !mounted) return;
+            }
             savedSession =
                 await AppServices.instance.sessions.createSession(model);
           } else {
