@@ -23,6 +23,7 @@ import 'live_queue_screen.dart';
 import '../services/device_id_store.dart';
 import '../services/match_state_store.dart';
 import '../services/screen_wakelock_service.dart';
+import '../services/session_confirmed_store.dart';
 import '../utils/match_conflict_detector.dart';
 import '../services/substitution_store.dart';
 import '../services/team_style_manager.dart';
@@ -85,6 +86,7 @@ class _MatchScreenState extends State<MatchScreen>
 
   List<Map<String, dynamic>> allSavedPlayers = [];
   List<Map<String, dynamic>> presentPlayers = [];
+  List<Map<String, dynamic>> confirmedPlayers = [];
   final Map<String, DateTime> _waitingSince = {};
   List<FinishedMatchInfo> _finishedMatches = [];
   DateTime? _sessionStartTime;
@@ -747,9 +749,12 @@ class _MatchScreenState extends State<MatchScreen>
         SubstitutionStore.readByMatch(prefs, widget.tournamentId);
     final loadedTrocas =
         TrocaStore.readCurrent(prefs, widget.tournamentId);
+    final loadedConfirmed =
+        SessionConfirmedStore.readFromPrefs(prefs, widget.tournamentId);
 
     setState(() {
       presentPlayers = snapshot.presentPlayers;
+      confirmedPlayers = loadedConfirmed;
       teamRed = snapshot.teamRed;
       teamWhite = snapshot.teamWhite;
       matchEvents = snapshot.matchEvents;
@@ -1371,12 +1376,61 @@ class _MatchScreenState extends State<MatchScreen>
   }
 
   void _addPlayersToArrivalList(List<Map<String, dynamic>> selected) {
+    final addedIds = <String>{};
     setState(() {
-      for (var p in selected)
-        if (!presentPlayers.any((e) => _pid(e) == _pid(p)))
+      for (var p in selected) {
+        final id = _pid(p);
+        if (id.isEmpty) continue;
+        if (!presentPlayers.any((e) => _pid(e) == id)) {
           presentPlayers.add(p);
+        }
+        addedIds.add(id);
+      }
+      if (addedIds.isNotEmpty) {
+        confirmedPlayers.removeWhere((p) => addedIds.contains(_pid(p)));
+      }
     });
     _saveMatchState();
+    if (addedIds.isNotEmpty) {
+      unawaited(SessionConfirmedStore.removeByIds(widget.tournamentId, addedIds));
+    }
+  }
+
+  void _addPlayersToConfirmedList(List<Map<String, dynamic>> selected) {
+    final presentIds = presentPlayers.map(_pid).toSet();
+    final existingConfirmedIds = confirmedPlayers.map(_pid).toSet();
+    final toAdd = <Map<String, dynamic>>[];
+    for (final p in selected) {
+      final id = _pid(p);
+      if (id.isNotEmpty &&
+          !presentIds.contains(id) &&
+          existingConfirmedIds.add(id)) {
+        toAdd.add(Map<String, dynamic>.from(p));
+      }
+    }
+    if (toAdd.isEmpty) return;
+    setState(() {
+      confirmedPlayers.addAll(toAdd);
+    });
+    unawaited(SessionConfirmedStore.save(widget.tournamentId, confirmedPlayers));
+  }
+
+  void _removeConfirmedPlayer(Map<String, dynamic> player) {
+    final id = _pid(player);
+    setState(() {
+      confirmedPlayers.removeWhere((p) => _pid(p) == id);
+    });
+    unawaited(SessionConfirmedStore.removeByIds(widget.tournamentId, {id}));
+  }
+
+  void _onPlayerCreatedQuick(Map<String, dynamic> created) {
+    final id = _pid(created);
+    if (id.isEmpty) return;
+    setState(() {
+      if (!allSavedPlayers.any((p) => _pid(p) == id)) {
+        allSavedPlayers.add(created);
+      }
+    });
   }
 
   void _clearList() {
@@ -1780,6 +1834,7 @@ class _MatchScreenState extends State<MatchScreen>
   Widget _buildOrderArrivalTab() {
     return OrderArrivalTab(
       presentPlayers: presentPlayers,
+      confirmedPlayers: confirmedPlayers,
       totalPlayersPerTeam: widget.totalPlayers,
       pidOf: _pid,
       onReorder: (reordered) {
@@ -1791,6 +1846,9 @@ class _MatchScreenState extends State<MatchScreen>
       onSwipeAbsent: _swipeAbsent,
       onSwipeArrived: _swipeArrived,
       onTapPlayer: _showChegadaOptions,
+      onMarkConfirmedArrived: (p) => _addPlayersToArrivalList([p]),
+      onMarkMultipleConfirmedArrived: _addPlayersToArrivalList,
+      onRemoveConfirmed: _removeConfirmedPlayer,
     );
   }
 
@@ -2451,8 +2509,12 @@ class _MatchScreenState extends State<MatchScreen>
         context: context,
         allSavedPlayers: cachedPlayers,
         presentPlayers: presentPlayers,
+        confirmedPlayers: confirmedPlayers,
+        groupId: widget.groupId,
         pidOf: _pid,
         onConfirm: _addPlayersToArrivalList,
+        onConfirmAsConfirmed: _addPlayersToConfirmedList,
+        onPlayerCreated: _onPlayerCreatedQuick,
       );
       unawaited(
         _fetchAndSavePlayersSnapshot(prefs).then((fresh) {
@@ -2477,7 +2539,7 @@ class _MatchScreenState extends State<MatchScreen>
         allSavedPlayers = loadedPlayers;
       });
     }
-    if (allSavedPlayers.isEmpty) {
+    if (allSavedPlayers.isEmpty && widget.groupId.isEmpty) {
       if (!mounted) return;
       showNoRegisteredPlayersDialog(context);
       return;
@@ -2488,8 +2550,12 @@ class _MatchScreenState extends State<MatchScreen>
       context: context,
       allSavedPlayers: allSavedPlayers,
       presentPlayers: presentPlayers,
+      confirmedPlayers: confirmedPlayers,
+      groupId: widget.groupId,
       pidOf: _pid,
       onConfirm: _addPlayersToArrivalList,
+      onConfirmAsConfirmed: _addPlayersToConfirmedList,
+      onPlayerCreated: _onPlayerCreatedQuick,
     );
   }
 
