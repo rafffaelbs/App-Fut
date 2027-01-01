@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.3.0] - 2027-01-01
+
+App `1.3.0+16`. Tudo o que mudou no app pessoal e no site desde a release `v3.2.0` (inclui as entradas "Sem número" e `1.2.0` logo abaixo).
+
+### Added
+- **Retrospectiva do ano**, do grupo e de cada jogador, com slide final "Resumo do ano" e imagens no formato stories, no app e no site. No app, o membro vê a própria e a do grupo, e o admin vê todas.
+- **Partida:** troca entre os times em um toque (com Desfazer), troca em um passo, completar time, jogador coringa, modo placar, tela sempre ligada e colar a lista do WhatsApp.
+- **Pelada:** pagamento com Pix Copia e Cola, resumo para o WhatsApp, cartão para stories, opção de evitar duplas repetidas e apagar uma partida só.
+- **Grupo:** abre direto no último grupo, "Fila de agora", foto própria do jogador, aviso de conflito entre admins, registro de ações e importação de notas por `.csv`.
+- **Visual:** 24 temas e telas padronizadas.
+- **Site:** "Fila de agora", temas, tela "Novidades" e retrospectiva sem login.
+
+### Changed
+- Novo histórico com edição, fila equilibrada e uniformes.
+- Pelada e jogadores podem ser criados sem internet; as telas principais abrem mais rápido.
+
+---
+
 ## [Sem número] - 2027-01-01
 
 Versão do app mantida em `1.2.0+15`.
