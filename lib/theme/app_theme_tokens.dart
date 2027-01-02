@@ -9,7 +9,8 @@ enum AppStyle {
   suave('suave', 'Suave', 'Arredondado com sombra leve'),
   varzea('varzea', 'Várzea', 'Cartaz, borda forte e sombra dura'),
   figurinha('figurinha', 'Figurinha', 'Álbum com moldura branca'),
-  jornal('jornal', 'Jornal', 'Caderno de esportes');
+  jornal('jornal', 'Jornal', 'Caderno de esportes'),
+  vidro('vidro', 'Vidro', 'Cartões translúcidos');
 
   final String id;
   final String label;
@@ -350,7 +351,8 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
     return const Color(0xFFB91C1C);
   }
 
-  /// Constrói os tokens para qualquer uma das 24 combinações.
+  /// Constrói os tokens para qualquer uma das 98 combinações
+  /// (7 estilos × 7 cores × 2 modos).
   factory AppThemeTokens.fromSelection(AppThemeSelection selection) {
     final style = selection.style;
     final color = selection.color;
@@ -549,6 +551,54 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
         bodyFontFamily = 'Source Serif 4';
         headerFontWeight = FontWeight.w900;
         highlightFirstPodium = true;
+      case AppStyle.vidro:
+        bg = dark ? const Color(0xFF0A0F16) : const Color(0xFFE9EEF4);
+        bgGradient = LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          stops: const [0.0, 0.5, 1.0],
+          colors: [
+            Color.alphaBlend(
+              p.main.withValues(alpha: dark ? 0.34 : 0.24),
+              bg,
+            ),
+            bg,
+            Color.alphaBlend(
+              (dark ? p.deep : p.light).withValues(alpha: dark ? 0.34 : 0.24),
+              bg,
+            ),
+          ],
+        );
+        surface = dark
+            ? const Color(0x17FFFFFF) // branco 9%
+            : const Color(0x9EFFFFFF); // branco 62%
+        surfaceAlt = dark
+            ? const Color(0x21FFFFFF) // branco 13%
+            : const Color(0xC7FFFFFF); // branco 78%
+        border = dark
+            ? const Color(0x2EFFFFFF) // branco 18%
+            : const Color(0xF2FFFFFF); // branco 95%
+        borderWidth = 1.0;
+        textPrimary = dark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A);
+        textMuted = dark ? const Color(0xFFB3C0D1) : const Color(0xFF334155);
+        headerBg = Colors.transparent;
+        headerText = textPrimary;
+        headerBorderColor = Colors.transparent;
+        headerBorderWidth = 0.0;
+        cardRadius = 18;
+        controlRadius = 14;
+        chipRadius = 14;
+        cardShadow = [
+          BoxShadow(
+            color: dark ? const Color(0x40000000) : const Color(0x140F172A),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ];
+        displayFontFamily = 'Plus Jakarta Sans';
+        bodyFontFamily = 'Plus Jakarta Sans';
+        headerLetterSpacing = -0.3;
+        headerFontWeight = FontWeight.w600;
     }
 
     return AppThemeTokens(

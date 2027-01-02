@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 
 import 'app_theme_tokens.dart';
 
-/// Construtor de temas do App do Fut (SH1 — 4 estilos × 3 cores × 2 modos = 24 combinações).
+/// Construtor de temas do App do Fut (7 estilos × 7 cores × 2 modos = 98 combinações).
 /// Usa fontes empacotadas em `assets/fonts/` (100% offline):
 /// Súmula (Oswald + Inter), Estádio (Barlow Condensed + Inter),
-/// Suave (Plus Jakarta Sans), Várzea (Archivo Black + Space Grotesk).
+/// Suave (Plus Jakarta Sans), Várzea (Archivo Black + Space Grotesk),
+/// Figurinha (Baloo 2 + Nunito Sans), Jornal (Source Serif 4),
+/// Vidro (Plus Jakarta Sans).
 class AppTheme {
   static const uiFont = 'Inter';
   static const numberFont = 'Oswald';

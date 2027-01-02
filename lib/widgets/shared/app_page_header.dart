@@ -31,6 +31,7 @@ class AppPageHeader extends StatelessWidget {
       AppStyle.varzea => 21.0,
       AppStyle.figurinha => 26.0,
       AppStyle.jornal => 26.0,
+      AppStyle.vidro => 26.0,
     };
 
     final bottomRadius = tokens.headerBottomRadius > 0
@@ -124,7 +125,7 @@ class AppPageHeader extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           row,
-          if (bottomBar != null) bottomBar,
+          ?bottomBar,
         ],
       ),
     );
