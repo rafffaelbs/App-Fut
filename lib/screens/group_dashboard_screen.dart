@@ -22,6 +22,8 @@ import 'package:app_do_fut/widgets/shared/group_form_sheet.dart';
 import 'package:app_do_fut/widgets/shared/group_menu_drawer.dart';
 import 'package:app_do_fut/widgets/shared/notifications_sheet.dart';
 import 'package:app_do_fut/widgets/shared/app_appearance_section.dart';
+import 'package:app_do_fut/widgets/shared/app_page_header.dart';
+import 'package:app_do_fut/widgets/shared/app_theme_background.dart';
 import 'package:app_do_fut/widgets/shared/outbox_status_action.dart';
 import 'package:app_do_fut/widgets/shared/web_auth_action.dart';
 
@@ -360,11 +362,9 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
             )
           : null,
       appBar: AppBar(
-        backgroundColor:
-            tokens.headerGradient == null ? tokens.headerBg : Colors.transparent,
-        flexibleSpace: tokens.headerGradient != null
-            ? Container(decoration: BoxDecoration(gradient: tokens.headerGradient))
-            : null,
+        backgroundColor: appHeaderBackgroundColor(tokens),
+        flexibleSpace: appHeaderFlexibleSpace(tokens),
+        shape: appHeaderShape(tokens),
         iconTheme: IconThemeData(color: tokens.headerText),
         title: Text(
           displayTitle,
@@ -376,30 +376,21 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
         centerTitle: true,
         elevation: 0,
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(3),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ValueListenableBuilder<BootstrapStatus>(
-                valueListenable: GroupBootstrap.instance.status,
-                builder: (context, st, child) => st == BootstrapStatus.loading
-                    ? LinearProgressIndicator(
-                        minHeight: 3,
-                        color: tokens.accent,
-                        backgroundColor: Colors.transparent,
-                      )
-                    : st == BootstrapStatus.offline
-                        ? Container(height: 3, color: tokens.warning)
-                        : Container(
-                            height: tokens.headerBorderWidth > 0
-                                ? tokens.headerBorderWidth.clamp(1.0, 3.0)
-                                : 0,
-                            color: tokens.headerBorderWidth > 0
-                                ? tokens.headerBorderColor
-                                : Colors.transparent,
-                          ),
-              ),
-            ],
+          preferredSize: Size.fromHeight(
+            tokens.headerBorderWidth > 0 ? tokens.headerBorderWidth : 3,
+          ),
+          child: ValueListenableBuilder<BootstrapStatus>(
+            valueListenable: GroupBootstrap.instance.status,
+            builder: (context, st, child) => st == BootstrapStatus.loading
+                ? LinearProgressIndicator(
+                    minHeight: 3,
+                    color: tokens.accent,
+                    backgroundColor: Colors.transparent,
+                  )
+                : st == BootstrapStatus.offline
+                    ? Container(height: 3, color: tokens.warning)
+                    : (buildAppHeaderBottomBar(tokens) ??
+                        const SizedBox.shrink()),
           ),
         ),
         actions: [
@@ -467,10 +458,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
         ],
       ),
 
-      body: Container(
-        decoration: tokens.bgGradient != null
-            ? BoxDecoration(gradient: tokens.bgGradient)
-            : BoxDecoration(color: tokens.bg),
+      body: AppThemeBackground(
         child: Column(
           children: [
             if (showGroupMenu &&

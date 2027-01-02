@@ -5,6 +5,7 @@ import '../services/pending_join_store.dart';
 import '../theme/app_theme_tokens.dart';
 import '../widgets/shared/app_card.dart';
 import '../widgets/shared/app_page_header.dart';
+import '../widgets/shared/app_theme_background.dart';
 
 class JoinGroupScreen extends StatefulWidget {
   final String defaultName;
@@ -136,10 +137,7 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
     final tokens = context.appTokens;
     return Scaffold(
       backgroundColor: tokens.bg,
-      body: Container(
-        decoration: tokens.bgGradient != null
-            ? BoxDecoration(gradient: tokens.bgGradient)
-            : null,
+      body: AppThemeBackground(
         child: SafeArea(
           child: Column(
             children: [

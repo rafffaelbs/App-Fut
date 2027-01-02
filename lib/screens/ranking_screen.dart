@@ -15,6 +15,7 @@ import '../widgets/shared/app_page_header.dart';
 import '../widgets/shared/app_segmented_tabs.dart';
 import '../widgets/shared/app_sort_dropdown.dart';
 import '../widgets/shared/app_state_views.dart';
+import '../widgets/shared/app_theme_background.dart';
 import '../widgets/shared/player_image.dart';
 import '../widgets/shared/ranking_player_bits.dart';
 import '../widgets/shared/session_share_widgets.dart';
@@ -1828,7 +1829,12 @@ class _RankingScreenState extends State<RankingScreen> {
               borderRadius: BorderRadius.vertical(
                 top: Radius.circular(tokens.controlRadius),
               ),
-              border: Border(top: BorderSide(color: medal, width: 2)),
+              border: tokens.podiumFrameWidth > 0
+                  ? Border.all(
+                      color: tokens.podiumFrameColor,
+                      width: tokens.podiumFrameWidth,
+                    )
+                  : Border(top: BorderSide(color: medal, width: 2)),
             ),
             alignment: Alignment.topCenter,
             padding: const EdgeInsets.only(top: 8),
@@ -1957,10 +1963,7 @@ class _RankingScreenState extends State<RankingScreen> {
     final tokens = context.appTokens;
     return Scaffold(
       backgroundColor: tokens.bg,
-      body: Container(
-        decoration: tokens.bgGradient != null
-            ? BoxDecoration(gradient: tokens.bgGradient)
-            : null,
+      body: AppThemeBackground(
         child: SafeArea(
           child: Column(
             children: [

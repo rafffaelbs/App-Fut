@@ -87,33 +87,7 @@ class AppPageHeader extends StatelessWidget {
       ),
     );
 
-    final bottomBar = tokens.headerBorderWidth > 0
-        ? (tokens.style == AppStyle.jornal
-            ? SizedBox(
-                width: double.infinity,
-                height: tokens.headerBorderWidth,
-                child: Column(
-                  children: [
-                    Container(
-                      width: double.infinity,
-                      height: 2,
-                      color: tokens.headerBorderColor,
-                    ),
-                    const Spacer(),
-                    Container(
-                      width: double.infinity,
-                      height: 2,
-                      color: tokens.headerBorderColor,
-                    ),
-                  ],
-                ),
-              )
-            : Container(
-                width: double.infinity,
-                height: tokens.headerBorderWidth,
-                color: tokens.headerBorderColor,
-              ))
-        : null;
+    final bottomBar = buildAppHeaderBottomBar(tokens);
 
     final body = Container(
       width: double.infinity,
@@ -139,4 +113,84 @@ class AppPageHeader extends StatelessWidget {
 
     return body;
   }
+}
+
+/// Barra inferior compartilhada de cabeçalho/AppBar:
+/// - Jornal: linha dupla editorial com `tokens.headerBorderWidth` (6dp).
+/// - Figurinha: faixa de moldura `tokens.headerBorderWidth` (6dp).
+/// - Estádio/Várzea/Súmula: barra sólida.
+Widget? buildAppHeaderBottomBar(AppThemeTokens tokens) {
+  if (tokens.headerBorderWidth <= 0) return null;
+  if (tokens.style == AppStyle.jornal) {
+    return SizedBox(
+      width: double.infinity,
+      height: tokens.headerBorderWidth,
+      child: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            height: 2,
+            color: tokens.headerBorderColor,
+          ),
+          const Spacer(),
+          Container(
+            width: double.infinity,
+            height: 2,
+            color: tokens.headerBorderColor,
+          ),
+        ],
+      ),
+    );
+  }
+  return Container(
+    width: double.infinity,
+    height: tokens.headerBorderWidth,
+    color: tokens.headerBorderColor,
+  );
+}
+
+/// `PreferredSizeWidget` pronto para o `bottom` de um `AppBar`.
+PreferredSizeWidget? appHeaderBottomPreferredSize(AppThemeTokens tokens) {
+  final bar = buildAppHeaderBottomBar(tokens);
+  if (bar == null) return null;
+  return PreferredSize(
+    preferredSize: Size.fromHeight(tokens.headerBorderWidth),
+    child: bar,
+  );
+}
+
+/// Formato de borda inferior arredondada do `AppBar` (ex.: Figurinha 18dp).
+ShapeBorder? appHeaderShape(AppThemeTokens tokens) {
+  if (tokens.headerBottomRadius <= 0) return null;
+  return RoundedRectangleBorder(
+    borderRadius: BorderRadius.vertical(
+      bottom: Radius.circular(tokens.headerBottomRadius),
+    ),
+  );
+}
+
+/// Cor de fundo do `AppBar` respeitando `headerGradient` e `headerBg`.
+Color appHeaderBackgroundColor(AppThemeTokens tokens) {
+  if (tokens.headerGradient != null) return Colors.transparent;
+  return tokens.headerBg == Colors.transparent
+      ? tokens.surface
+      : tokens.headerBg;
+}
+
+/// `flexibleSpace` do `AppBar` com suporte a degradê (Estádio) e recorte
+/// inferior arredondado (Figurinha).
+Widget? appHeaderFlexibleSpace(AppThemeTokens tokens) {
+  if (tokens.headerGradient == null) return null;
+  final gradientBox = Container(
+    decoration: BoxDecoration(gradient: tokens.headerGradient),
+  );
+  if (tokens.headerBottomRadius > 0) {
+    return ClipRRect(
+      borderRadius: BorderRadius.vertical(
+        bottom: Radius.circular(tokens.headerBottomRadius),
+      ),
+      child: gradientBox,
+    );
+  }
+  return gradientBox;
 }

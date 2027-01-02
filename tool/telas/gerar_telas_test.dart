@@ -127,6 +127,21 @@ Future<void> _loadFontsAndIcons() async {
     'assets/fonts/SpaceGrotesk-SemiBold.ttf',
     'assets/fonts/SpaceGrotesk-Bold.ttf',
   ]);
+  await loadFamily('Baloo 2', [
+    'assets/fonts/Baloo2-SemiBold.ttf',
+    'assets/fonts/Baloo2-Bold.ttf',
+    'assets/fonts/Baloo2-ExtraBold.ttf',
+  ]);
+  await loadFamily('Nunito Sans', [
+    'assets/fonts/NunitoSans-Regular.ttf',
+    'assets/fonts/NunitoSans-SemiBold.ttf',
+    'assets/fonts/NunitoSans-Bold.ttf',
+  ]);
+  await loadFamily('Source Serif 4', [
+    'assets/fonts/SourceSerif4-Regular.ttf',
+    'assets/fonts/SourceSerif4-SemiBold.ttf',
+    'assets/fonts/SourceSerif4-Black.ttf',
+  ]);
 
   // MaterialIcons do SDK Flutter para evitar quadrados no lugar de ícones
   final materialIconPath = _findMaterialIconsFont();

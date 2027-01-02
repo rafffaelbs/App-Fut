@@ -16,6 +16,7 @@ import '../widgets/history/history_widgets.dart';
 import '../widgets/shared/app_confirm_dialog.dart';
 import '../widgets/shared/app_page_header.dart';
 import '../widgets/shared/app_state_views.dart';
+import '../widgets/shared/app_theme_background.dart';
 
 class HistoryScreen extends StatefulWidget {
   final String tournamentId;
@@ -428,10 +429,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final tokens = context.appTokens;
     return Scaffold(
       backgroundColor: tokens.bg,
-      body: Container(
-        decoration: tokens.bgGradient != null
-            ? BoxDecoration(gradient: tokens.bgGradient)
-            : null,
+      body: AppThemeBackground(
         child: SafeArea(
           child: Column(
             children: [

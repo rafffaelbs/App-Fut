@@ -35,13 +35,7 @@ class AppPodiumCard extends StatelessWidget {
         : tokens.textMuted;
 
     final Gradient? bgGradient =
-        isFirstHighlighted && tokens.style == AppStyle.estadio
-            ? LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [tokens.accent, tokens.accentDeep],
-              )
-            : null;
+        isFirstHighlighted ? tokens.accentGradient : null;
 
     final initial = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : '?';
 

@@ -6,6 +6,7 @@ import '../theme/app_theme_tokens.dart';
 import '../widgets/shared/app_card.dart';
 import '../widgets/shared/app_page_header.dart';
 import '../widgets/shared/app_state_views.dart';
+import '../widgets/shared/app_theme_background.dart';
 
 /// Tela de votação de notas da comunidade (app e site).
 /// Um jogador por vez, 6 notas de 0 a 100, observação opcional até 500 letras,
@@ -384,10 +385,7 @@ class _VoteScreenState extends State<VoteScreen> {
 
     return Scaffold(
       backgroundColor: tokens.bg,
-      body: Container(
-        decoration: tokens.bgGradient != null
-            ? BoxDecoration(gradient: tokens.bgGradient)
-            : null,
+      body: AppThemeBackground(
         child: SafeArea(
           child: Column(
             children: [

@@ -23,6 +23,7 @@ import '../widgets/player/player_compare_dialog.dart';
 import '../widgets/player/player_evolution_chart.dart';
 import '../widgets/player/player_name_dialog.dart';
 import '../widgets/player/player_overall_section.dart';
+import '../widgets/shared/app_theme_background.dart';
 import '../widgets/player/player_radar_chart.dart';
 import '../utils/overall_calculator.dart';
 import '../utils/share_helper.dart';
@@ -2071,10 +2072,7 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
 
     return Scaffold(
       backgroundColor: tokens.bg,
-      body: Container(
-        decoration: tokens.bgGradient != null
-            ? BoxDecoration(gradient: tokens.bgGradient)
-            : null,
+      body: AppThemeBackground(
         child: SafeArea(
           child: Column(
             children: [

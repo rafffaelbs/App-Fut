@@ -146,7 +146,7 @@ class AppTheme {
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
         type: BottomNavigationBarType.fixed,
         backgroundColor: tokens.surface,
-        selectedItemColor: tokens.accent,
+        selectedItemColor: tokens.accentText,
         unselectedItemColor: tokens.textMuted,
         showSelectedLabels: true,
         showUnselectedLabels: true,

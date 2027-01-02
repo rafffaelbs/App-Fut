@@ -260,18 +260,21 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         ? 'Bem-vindo ao $groupTitle, $_myPlayerName!'
         : 'Bem-vindo ao $groupTitle!';
 
+    final isEditorial = tokens.style == AppStyle.jornal;
     return AppCard(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(18),
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          tokens.accentSoft,
-          tokens.surface,
-        ],
-      ),
-      borderColor: tokens.accent.withValues(alpha: 0.35),
+      gradient: isEditorial
+          ? null
+          : LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                tokens.accentSoft,
+                tokens.surface,
+              ],
+            ),
+      borderColor: isEditorial ? tokens.border : tokens.accent.withValues(alpha: 0.35),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

@@ -19,12 +19,18 @@ class AppThemeBackground extends StatelessWidget {
     if (tokens.style == AppStyle.vidro) {
       final p = tokens.themeColor.palette;
       final isDark = tokens.isDark;
+      final isMonoDark =
+          tokens.themeColor == AppThemeColor.pretoBranco && isDark;
       return CustomPaint(
         painter: _GlassBackgroundPainter(
           baseColor: tokens.bg,
-          topRightColor: p.main.withValues(alpha: isDark ? 0.34 : 0.24),
-          bottomLeftColor: (isDark ? p.deep : p.light)
-              .withValues(alpha: isDark ? 0.34 : 0.24),
+          topRightColor: isMonoDark
+              ? p.light.withValues(alpha: 0.14)
+              : p.main.withValues(alpha: isDark ? 0.34 : 0.24),
+          bottomLeftColor: isMonoDark
+              ? p.light.withValues(alpha: 0.10)
+              : (isDark ? p.deep : p.light)
+                  .withValues(alpha: isDark ? 0.34 : 0.24),
           lineColor: isDark
               ? const Color(0x0DFFFFFF) // ~5% branco
               : const Color(0x0F0F172A), // ~6% escuro

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/theme_manager.dart';
 import '../../theme/app_theme_tokens.dart';
+import 'app_card.dart';
 import 'app_sheet_drag_handle.dart';
 
 /// Abre a escolha de aparência numa folha inferior, para quem não tem
@@ -54,18 +55,9 @@ class AppAppearanceSection extends StatelessWidget {
     return ValueListenableBuilder<AppThemeSelection>(
       valueListenable: ThemeManager.instance.listenable,
       builder: (context, selection, _) {
-        return Container(
+        return AppCard(
           margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: tokens.surface,
-            borderRadius: BorderRadius.circular(tokens.cardRadius),
-            border: Border.all(
-              color: tokens.border,
-              width: tokens.borderWidth,
-            ),
-            boxShadow: tokens.cardShadow,
-          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -196,10 +188,27 @@ class AppAppearanceSection extends StatelessWidget {
                             width: 12,
                             height: 12,
                             decoration: BoxDecoration(
-                              color: c.palette.main,
+                              color: c == AppThemeColor.pretoBranco
+                                  ? null
+                                  : c.palette.main,
+                              gradient: c == AppThemeColor.pretoBranco
+                                  ? const LinearGradient(
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                      stops: [0.5, 0.5],
+                                      colors: [
+                                        Color(0xFF111827),
+                                        Color(0xFFFFFFFF),
+                                      ],
+                                    )
+                                  : null,
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.7),
+                                color: c == AppThemeColor.pretoBranco
+                                    ? (tokens.isDark
+                                        ? Colors.white.withValues(alpha: 0.75)
+                                        : const Color(0xFF475569))
+                                    : Colors.white.withValues(alpha: 0.7),
                                 width: 1,
                               ),
                             ),

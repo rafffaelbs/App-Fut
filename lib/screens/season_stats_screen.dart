@@ -14,6 +14,7 @@ import 'package:app_do_fut/widgets/shared/app_period_filter.dart';
 import 'package:app_do_fut/widgets/shared/app_segmented_tabs.dart';
 import 'package:app_do_fut/widgets/shared/app_sort_dropdown.dart';
 import 'package:app_do_fut/widgets/shared/app_state_views.dart';
+import 'package:app_do_fut/widgets/shared/app_theme_background.dart';
 import 'package:app_do_fut/widgets/shared/ranking_player_bits.dart';
 import 'package:app_do_fut/widgets/shared/stars_badge.dart';
 import 'package:app_do_fut/widgets/stats/duos_donut.dart';
@@ -909,7 +910,7 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Cabeçalho compacto em 1 linha: título curto + Linha/Goleiros + ordenação (T2-01, T2-04)
+        // Cabeçalho compacto: título + Linha/Goleiros na 1ª linha, ordenação na 2ª (evita truncamento em 390dp)
         Row(
           children: [
             const Text('🏆', style: TextStyle(fontSize: 18)),
@@ -925,10 +926,10 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
                 fontWeight: FontWeight.w700,
               ),
             ),
-            const SizedBox(width: 8),
-            if (hasGk) ...[
+            const Spacer(),
+            if (hasGk)
               SizedBox(
-                width: 142,
+                width: 176,
                 child: AppSegmentedTabs<bool>(
                   items: const [
                     AppTabItem(value: false, label: 'Linha'),
@@ -938,8 +939,11 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
                   onChanged: (v) => setState(() => _showGkRanking = v),
                 ),
               ),
-              const SizedBox(width: 6),
-            ],
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
             Expanded(
               child: PopupMenuButton<String>(
                 tooltip: 'Ordenar por: $currentSortLabel',
@@ -1240,7 +1244,12 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
               borderRadius: BorderRadius.vertical(
                 top: Radius.circular(tokens.controlRadius),
               ),
-              border: Border(top: BorderSide(color: medal, width: 2)),
+              border: tokens.podiumFrameWidth > 0
+                  ? Border.all(
+                      color: tokens.podiumFrameColor,
+                      width: tokens.podiumFrameWidth,
+                    )
+                  : Border(top: BorderSide(color: medal, width: 2)),
             ),
             alignment: Alignment.topCenter,
             padding: const EdgeInsets.only(top: 8),
@@ -1623,10 +1632,15 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
                       borderRadius: BorderRadius.vertical(
                         top: Radius.circular(tokens.controlRadius),
                       ),
-                      border: Border.all(
-                        color: tokens.border,
-                        width: tokens.borderWidth,
-                      ),
+                      border: tokens.podiumFrameWidth > 0
+                          ? Border.all(
+                              color: tokens.podiumFrameColor,
+                              width: tokens.podiumFrameWidth,
+                            )
+                          : Border.all(
+                              color: tokens.border,
+                              width: tokens.borderWidth,
+                            ),
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
@@ -1985,10 +1999,7 @@ class _SeasonStatsScreenState extends State<SeasonStatsScreen> {
 
     return Scaffold(
       backgroundColor: tokens.bg,
-      body: Container(
-        decoration: tokens.bgGradient != null
-            ? BoxDecoration(gradient: tokens.bgGradient)
-            : null,
+      body: AppThemeBackground(
         child: SafeArea(
           child: Column(
             children: [

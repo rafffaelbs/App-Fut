@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme_tokens.dart';
 import '../widgets/shared/app_card.dart';
+import '../widgets/shared/app_theme_background.dart';
 
 /// Estado fixo exibido depois de enviar um pedido de entrada em um grupo.
 class PendingApprovalScreen extends StatelessWidget {
@@ -26,10 +27,7 @@ class PendingApprovalScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: tokens.bg,
-      body: Container(
-        decoration: tokens.bgGradient != null
-            ? BoxDecoration(gradient: tokens.bgGradient)
-            : null,
+      body: AppThemeBackground(
         child: SafeArea(
           child: Center(
             child: ConstrainedBox(

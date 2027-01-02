@@ -20,8 +20,30 @@ class GoalScorersBar extends StatelessWidget {
     required this.rightStyle,
   });
 
+  static double _contrastRatio(Color a, Color b) {
+    final l1 = a.computeLuminance();
+    final l2 = b.computeLuminance();
+    final lighter = l1 > l2 ? l1 : l2;
+    final darker = l1 > l2 ? l2 : l1;
+    return (lighter + 0.05) / (darker + 0.05);
+  }
+
+  static Color _readableTeamAccent(Color accent, AppThemeTokens tokens) {
+    // Em estilos translúcidos (Vidro), avalia contra o bg composto com surface.
+    final effectiveSurface = tokens.surface.a < 1.0
+        ? Color.alphaBlend(tokens.surface, tokens.bg)
+        : tokens.surface;
+    if (_contrastRatio(accent, effectiveSurface) >= 4.5) {
+      return accent;
+    }
+    return tokens.textPrimary;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
+    final leftTextColor = _readableTeamAccent(leftStyle.accent, tokens);
+    final rightTextColor = _readableTeamAccent(rightStyle.accent, tokens);
     List<Widget> redScorers = [];
     List<Widget> whiteScorers = [];
     for (var ev in matchEvents) {
@@ -31,7 +53,7 @@ class GoalScorersBar extends StatelessWidget {
             Text(
               "⚽ ${ev['player']} (${ev['time']})",
               style: TextStyle(
-                color: leftStyle.accent,
+                color: leftTextColor,
                 fontSize: 13,
                 fontWeight: FontWeight.bold,
               ),
@@ -42,7 +64,7 @@ class GoalScorersBar extends StatelessWidget {
             Text(
               "⚽ ${ev['player']} (${ev['time']})",
               style: TextStyle(
-                color: rightStyle.accent,
+                color: rightTextColor,
                 fontSize: 13,
                 fontWeight: FontWeight.bold,
               ),
@@ -55,7 +77,7 @@ class GoalScorersBar extends StatelessWidget {
             Text(
               "⚽ ${ev['player']} (GC) (${ev['time']})",
               style: TextStyle(
-                color: rightStyle.accent,
+                color: rightTextColor,
                 fontSize: 13,
                 fontStyle: FontStyle.italic,
               ),
@@ -66,7 +88,7 @@ class GoalScorersBar extends StatelessWidget {
             Text(
               "⚽ ${ev['player']} (GC) (${ev['time']})",
               style: TextStyle(
-                color: leftStyle.accent,
+                color: leftTextColor,
                 fontSize: 13,
                 fontStyle: FontStyle.italic,
               ),
@@ -78,7 +100,6 @@ class GoalScorersBar extends StatelessWidget {
     if (redScorers.isEmpty && whiteScorers.isEmpty) {
       return const SizedBox.shrink();
     }
-    final tokens = context.appTokens;
     return Container(
       decoration: BoxDecoration(
         color: tokens.surface,

@@ -14,6 +14,7 @@ import '../utils/stats_calculator.dart';
 import '../widgets/shared/app_card.dart';
 import '../widgets/shared/app_page_header.dart';
 import '../widgets/shared/app_state_views.dart';
+import '../widgets/shared/app_theme_background.dart';
 import '../widgets/shared/player_image.dart';
 
 class PlayerComparisonScreen extends StatefulWidget {
@@ -518,10 +519,7 @@ class _PlayerComparisonScreenState extends State<PlayerComparisonScreen> {
 
     return Scaffold(
       backgroundColor: tokens.bg,
-      body: Container(
-        decoration: tokens.bgGradient != null
-            ? BoxDecoration(gradient: tokens.bgGradient)
-            : null,
+      body: AppThemeBackground(
         child: SafeArea(
           child: Column(
             children: [

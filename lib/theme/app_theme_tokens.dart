@@ -559,12 +559,14 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
           stops: const [0.0, 0.5, 1.0],
           colors: [
             Color.alphaBlend(
-              p.main.withValues(alpha: dark ? 0.34 : 0.24),
+              (isMonoDark ? p.light : p.main)
+                  .withValues(alpha: isMonoDark ? 0.14 : (dark ? 0.34 : 0.24)),
               bg,
             ),
             bg,
             Color.alphaBlend(
-              (dark ? p.deep : p.light).withValues(alpha: dark ? 0.34 : 0.24),
+              (isMonoDark ? p.light : (dark ? p.deep : p.light))
+                  .withValues(alpha: isMonoDark ? 0.10 : (dark ? 0.34 : 0.24)),
               bg,
             ),
           ],

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:app_do_fut/app/app_services.dart';
 import '../theme/app_theme_tokens.dart';
 import '../widgets/shared/app_card.dart';
+import '../widgets/shared/app_theme_background.dart';
 
 /// Shown right after login/signup when the authenticated user has no
 /// player profile yet (i.e. wasn't auto-linked to an existing "ghost"
@@ -48,10 +49,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     final tokens = context.appTokens;
     return Scaffold(
       backgroundColor: tokens.bg,
-      body: Container(
-        decoration: tokens.bgGradient != null
-            ? BoxDecoration(gradient: tokens.bgGradient)
-            : null,
+      body: AppThemeBackground(
         child: SafeArea(
           child: Center(
             child: ConstrainedBox(

@@ -33,6 +33,7 @@ class AppSegmentedTabs<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.appTokens;
+    final isEditorial = tokens.style == AppStyle.jornal;
     final radius = BorderRadius.circular(tokens.controlRadius);
 
     return Container(
@@ -40,11 +41,16 @@ class AppSegmentedTabs<T> extends StatelessWidget {
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: tokens.surface,
-        borderRadius: radius,
-        border: Border.all(
-          color: tokens.border,
-          width: tokens.borderWidth,
-        ),
+        borderRadius: isEditorial ? null : radius,
+        border: isEditorial
+            ? Border(
+                top: BorderSide(color: tokens.border, width: 1),
+                bottom: BorderSide(color: tokens.border, width: 2),
+              )
+            : Border.all(
+                color: tokens.border,
+                width: tokens.borderWidth,
+              ),
       ),
       child: Row(
         children: [

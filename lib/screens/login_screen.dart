@@ -4,6 +4,7 @@ import '../domain/services/auth_service.dart';
 import '../theme/app_theme_tokens.dart';
 import '../widgets/shared/app_card.dart';
 import '../widgets/shared/app_segmented_tabs.dart';
+import '../widgets/shared/app_theme_background.dart';
 import '../widgets/shared/google_auth_helpers.dart';
 import '../widgets/shared/google_g_icon.dart';
 
@@ -162,10 +163,7 @@ class _LoginScreenState extends State<LoginScreen> {
               iconTheme: IconThemeData(color: tokens.textPrimary),
             )
           : null,
-      body: Container(
-        decoration: tokens.bgGradient != null
-            ? BoxDecoration(gradient: tokens.bgGradient)
-            : null,
+      body: AppThemeBackground(
         child: SafeArea(
           child: Center(
             child: ConstrainedBox(

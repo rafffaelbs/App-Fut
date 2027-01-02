@@ -42,6 +42,8 @@ import '../widgets/match/match_finish_confirmation_dialog.dart';
 import '../widgets/match/match_tab.dart';
 import '../widgets/match/next_teams_tab.dart';
 import '../widgets/match/order_arrival_tab.dart';
+import '../widgets/shared/app_page_header.dart';
+import '../widgets/shared/app_theme_background.dart';
 import '../widgets/shared/player_name_text.dart';
 import '../utils/bench_time_calculator.dart';
 import 'draft_screen.dart';
@@ -1664,12 +1666,15 @@ class _MatchScreenState extends State<MatchScreen>
     return Scaffold(
       backgroundColor: tokens.bg,
       appBar: AppBar(
-        backgroundColor: tokens.headerBg,
+        backgroundColor: appHeaderBackgroundColor(tokens),
+        flexibleSpace: appHeaderFlexibleSpace(tokens),
+        shape: appHeaderShape(tokens),
+        bottom: appHeaderBottomPreferredSize(tokens),
         iconTheme: IconThemeData(color: tokens.headerText),
         title: Text(
           tokens.formatTitle(widget.tournamentName),
           style: tokens.displayStyle(
-            fontSize: 20,
+            fontSize: tokens.style == AppStyle.varzea ? 18 : 20,
             color: tokens.headerText,
           ),
         ),
@@ -1726,8 +1731,9 @@ class _MatchScreenState extends State<MatchScreen>
           ),
         ],
       ),
-      body: Column(
-        children: [
+      body: AppThemeBackground(
+        child: Column(
+          children: [
           if (_takenOverByName != null)
             Material(
               color: tokens.warning.withValues(alpha: 0.16),
@@ -1846,6 +1852,7 @@ class _MatchScreenState extends State<MatchScreen>
             ),
           ),
         ],
+      ),
       ),
       floatingActionButton: _tabController.index == 0
           ? FloatingActionButton(

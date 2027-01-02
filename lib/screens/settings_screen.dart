@@ -10,6 +10,9 @@ import '../models/team_style.dart';
 import '../widgets/shared/team_kit_icon.dart';
 import '../constants/support_config.dart';
 import '../widgets/shared/app_appearance_section.dart';
+import '../widgets/shared/app_card.dart';
+import '../widgets/shared/app_page_header.dart';
+import '../widgets/shared/app_theme_background.dart';
 import '../widgets/shared/support_project_section.dart';
 import 'manage_badges_screen.dart';
 import 'admin_debug_screen.dart';
@@ -259,14 +262,9 @@ class _SettingsScreenState extends State<SettingsScreen>
     required VoidCallback onTap,
   }) {
     final tokens = context.appTokens;
-    return Container(
+    return AppCard(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      decoration: BoxDecoration(
-        color: tokens.surface,
-        borderRadius: BorderRadius.circular(tokens.cardRadius),
-        border: Border.all(color: tokens.border, width: tokens.borderWidth),
-        boxShadow: tokens.cardShadow,
-      ),
+      padding: EdgeInsets.zero,
       child: Material(
         color: Colors.transparent,
         child: ListTile(
@@ -305,14 +303,9 @@ class _SettingsScreenState extends State<SettingsScreen>
     required ValueChanged<bool> onChanged,
   }) {
     final tokens = context.appTokens;
-    return Container(
+    return AppCard(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      decoration: BoxDecoration(
-        color: tokens.surface,
-        borderRadius: BorderRadius.circular(tokens.cardRadius),
-        border: Border.all(color: tokens.border, width: tokens.borderWidth),
-        boxShadow: tokens.cardShadow,
-      ),
+      padding: EdgeInsets.zero,
       child: Material(
         color: Colors.transparent,
         child: SwitchListTile(
@@ -345,58 +338,61 @@ class _SettingsScreenState extends State<SettingsScreen>
     final tokens = context.appTokens;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(
-                color: tokens.textPrimary,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
+          Text(
+            label,
+            style: TextStyle(
+              color: tokens.textPrimary,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
             ),
           ),
-          SegmentedButton<AvatarRatingStyle>(
-            segments: const [
-              ButtonSegment(
-                value: AvatarRatingStyle.off,
-                label: Text('Off', style: TextStyle(fontSize: 11)),
-              ),
-              ButtonSegment(
-                value: AvatarRatingStyle.halo,
-                label: Text('Auréola', style: TextStyle(fontSize: 11)),
-              ),
-              ButtonSegment(
-                value: AvatarRatingStyle.background,
-                label: Text('Fundo', style: TextStyle(fontSize: 11)),
-              ),
-            ],
-            selected: {current},
-            onSelectionChanged: (set) {
-              if (set.isNotEmpty) onChanged(set.first);
-            },
-            style: ButtonStyle(
-              visualDensity: VisualDensity.compact,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              shape: WidgetStateProperty.all(
-                RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(tokens.controlRadius),
+          const SizedBox(height: 6),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<AvatarRatingStyle>(
+              segments: const [
+                ButtonSegment(
+                  value: AvatarRatingStyle.off,
+                  label: Text('Off', style: TextStyle(fontSize: 11)),
                 ),
+                ButtonSegment(
+                  value: AvatarRatingStyle.halo,
+                  label: Text('Auréola', style: TextStyle(fontSize: 11)),
+                ),
+                ButtonSegment(
+                  value: AvatarRatingStyle.background,
+                  label: Text('Fundo', style: TextStyle(fontSize: 11)),
+                ),
+              ],
+              selected: {current},
+              onSelectionChanged: (set) {
+                if (set.isNotEmpty) onChanged(set.first);
+              },
+              style: ButtonStyle(
+                visualDensity: VisualDensity.compact,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                shape: WidgetStateProperty.all(
+                  RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(tokens.controlRadius),
+                  ),
+                ),
+                backgroundColor: WidgetStateProperty.resolveWith((states) {
+                  if (states.contains(WidgetState.selected)) {
+                    return tokens.accent;
+                  }
+                  return tokens.surfaceAlt;
+                }),
+                foregroundColor: WidgetStateProperty.resolveWith((states) {
+                  if (states.contains(WidgetState.selected)) {
+                    return tokens.onAccent;
+                  }
+                  return tokens.textMuted;
+                }),
+                side: WidgetStateProperty.all(BorderSide(color: tokens.border)),
               ),
-              backgroundColor: WidgetStateProperty.resolveWith((states) {
-                if (states.contains(WidgetState.selected)) {
-                  return tokens.accent;
-                }
-                return tokens.surfaceAlt;
-              }),
-              foregroundColor: WidgetStateProperty.resolveWith((states) {
-                if (states.contains(WidgetState.selected)) {
-                  return tokens.onAccent;
-                }
-                return tokens.textMuted;
-              }),
-              side: WidgetStateProperty.all(BorderSide(color: tokens.border)),
             ),
           ),
         ],
@@ -406,15 +402,9 @@ class _SettingsScreenState extends State<SettingsScreen>
 
   Widget _buildAvatarStyleSection() {
     final tokens = context.appTokens;
-    return Container(
+    return AppCard(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: tokens.surface,
-        borderRadius: BorderRadius.circular(tokens.cardRadius),
-        border: Border.all(color: tokens.border, width: tokens.borderWidth),
-        boxShadow: tokens.cardShadow,
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -604,14 +594,9 @@ class _SettingsScreenState extends State<SettingsScreen>
     final isDevice = _adminGateMode == AdminGatePrefs.modeDevice;
     final isPassword = _adminGateMode == AdminGatePrefs.modePassword;
 
-    return Container(
+    return AppCard(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      decoration: BoxDecoration(
-        color: tokens.surface,
-        borderRadius: BorderRadius.circular(tokens.cardRadius),
-        border: Border.all(color: tokens.border, width: tokens.borderWidth),
-        boxShadow: tokens.cardShadow,
-      ),
+      padding: EdgeInsets.zero,
       child: Material(
         color: Colors.transparent,
         child: Column(
@@ -951,15 +936,10 @@ class _SettingsScreenState extends State<SettingsScreen>
   Widget _buildGoogleAccountTile() {
     final tokens = context.appTokens;
     final linked = AppServices.instance.auth.hasGoogleIdentity;
-    return Container(
+    return AppCard(
       key: const Key('settings_connect_google_tile'),
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      decoration: BoxDecoration(
-        color: tokens.surface,
-        borderRadius: BorderRadius.circular(tokens.cardRadius),
-        border: Border.all(color: tokens.border, width: tokens.borderWidth),
-        boxShadow: tokens.cardShadow,
-      ),
+      padding: EdgeInsets.zero,
       child: Material(
         color: Colors.transparent,
         child: ListTile(
@@ -1014,9 +994,10 @@ class _SettingsScreenState extends State<SettingsScreen>
     return Scaffold(
       backgroundColor: tokens.bg,
       appBar: AppBar(
-        backgroundColor: tokens.headerBg == Colors.transparent
-            ? tokens.surface
-            : tokens.headerBg,
+        backgroundColor: appHeaderBackgroundColor(tokens),
+        flexibleSpace: appHeaderFlexibleSpace(tokens),
+        shape: appHeaderShape(tokens),
+        bottom: appHeaderBottomPreferredSize(tokens),
         iconTheme: IconThemeData(color: tokens.headerText),
         title: Text(
           tokens.formatTitle('Configurações'),
@@ -1027,20 +1008,6 @@ class _SettingsScreenState extends State<SettingsScreen>
         ),
         centerTitle: true,
         elevation: 0,
-        flexibleSpace: tokens.headerGradient != null
-            ? Container(
-                decoration: BoxDecoration(gradient: tokens.headerGradient),
-              )
-            : null,
-        bottom: tokens.headerBorderWidth > 0
-            ? PreferredSize(
-                preferredSize: Size.fromHeight(tokens.headerBorderWidth),
-                child: Container(
-                  height: tokens.headerBorderWidth,
-                  color: tokens.headerBorderColor,
-                ),
-              )
-            : null,
         actions: [
           IconButton(
             key: const ValueKey('settings_help_button'),
@@ -1053,9 +1020,10 @@ class _SettingsScreenState extends State<SettingsScreen>
           ),
         ],
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
+      body: AppThemeBackground(
+        child: _isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : ListView(
               padding: const EdgeInsets.only(bottom: 32),
               children: [
                 // ── 1. PARTIDA (C1, C2, C5) ──────────────────────────────
@@ -1374,6 +1342,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                 ],
               ],
             ),
+      ),
     );
   }
 
@@ -1424,15 +1393,9 @@ class _SettingsScreenState extends State<SettingsScreen>
         final tokens = context.appTokens;
         final left = mgr.left;
         final right = mgr.right;
-        return Container(
+        return AppCard(
           margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: tokens.surface,
-            borderRadius: BorderRadius.circular(tokens.cardRadius),
-            border: Border.all(color: tokens.border, width: tokens.borderWidth),
-            boxShadow: tokens.cardShadow,
-          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1595,6 +1558,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                 label: Text(kit.label, style: const TextStyle(fontSize: 12)),
                 selected: current.kit == kit,
                 selectedColor: tokens.accent,
+                checkmarkColor: tokens.onAccent,
                 backgroundColor: tokens.surfaceAlt,
                 side: BorderSide(
                   color: current.kit == kit ? tokens.accent : tokens.border,
@@ -1668,15 +1632,9 @@ class _SettingsScreenState extends State<SettingsScreen>
 
   Widget _buildPitchDisplayFormatCard() {
     final tokens = context.appTokens;
-    return Container(
+    return AppCard(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: tokens.surface,
-        borderRadius: BorderRadius.circular(tokens.cardRadius),
-        border: Border.all(color: tokens.border, width: tokens.borderWidth),
-        boxShadow: tokens.cardShadow,
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

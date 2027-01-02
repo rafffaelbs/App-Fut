@@ -5,6 +5,7 @@ import '../constants/news_data.dart';
 import '../theme/app_theme_tokens.dart';
 import '../utils/open_link.dart';
 import '../widgets/shared/app_card.dart';
+import '../widgets/shared/app_theme_background.dart';
 
 /// "Novidades": o que mudou em cada versão, da mais nova para a mais antiga.
 class NewsScreen extends StatelessWidget {
@@ -36,10 +37,7 @@ class NewsScreen extends StatelessWidget {
         centerTitle: true,
         elevation: 0,
       ),
-      body: Container(
-        decoration: tokens.bgGradient != null
-            ? BoxDecoration(gradient: tokens.bgGradient)
-            : BoxDecoration(color: tokens.bg),
+      body: AppThemeBackground(
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
