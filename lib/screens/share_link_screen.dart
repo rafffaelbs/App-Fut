@@ -114,7 +114,7 @@ class _ShareLinkScreenState extends State<ShareLinkScreen> {
             FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: isDestructive ? tokens.error : tokens.accent,
-                foregroundColor: Colors.white,
+                foregroundColor: isDestructive ? Colors.white : tokens.onAccent,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(tokens.controlRadius),
                 ),

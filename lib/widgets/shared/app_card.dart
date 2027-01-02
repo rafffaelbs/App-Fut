@@ -36,14 +36,22 @@ class AppCard extends StatelessWidget {
     final effectiveRadius = radius ?? tokens.cardRadius;
     final borderRadius = BorderRadius.circular(effectiveRadius);
 
+    final isEditorial = tokens.style == AppStyle.jornal;
     final decoration = BoxDecoration(
       color: gradient == null ? (color ?? tokens.surface) : null,
       gradient: gradient,
-      borderRadius: borderRadius,
-      border: Border.all(
-        color: borderColor ?? tokens.border,
-        width: borderWidth ?? tokens.borderWidth,
-      ),
+      borderRadius: isEditorial ? null : borderRadius,
+      border: isEditorial
+          ? Border(
+              top: BorderSide(
+                color: borderColor ?? tokens.border,
+                width: borderWidth ?? 2.0,
+              ),
+            )
+          : Border.all(
+              color: borderColor ?? tokens.border,
+              width: borderWidth ?? tokens.borderWidth,
+            ),
       boxShadow: boxShadow ?? tokens.cardShadow,
     );
 

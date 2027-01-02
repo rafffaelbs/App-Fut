@@ -50,7 +50,7 @@ Future<bool> showAppConfirmDialog(
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: destructive ? tokens.error : tokens.accent,
-              foregroundColor: Colors.white,
+              foregroundColor: destructive ? Colors.white : tokens.onAccent,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(tokens.controlRadius),
               ),

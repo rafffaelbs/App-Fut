@@ -106,7 +106,7 @@ class AppPlayerListRow extends StatelessWidget {
                 style: tokens.numberStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  color: Colors.white,
+                  color: pillColor != null ? Colors.white : tokens.onAccent,
                 ),
               ),
             ),
@@ -115,6 +115,10 @@ class AppPlayerListRow extends StatelessWidget {
       ),
     );
 
+    final isEditorial = tokens.style == AppStyle.jornal;
+    final dividerColor = isEditorial
+        ? (tokens.isDark ? const Color(0xFF333333) : const Color(0xFFD9D9D4))
+        : tokens.border;
     final decoration = BoxDecoration(
       color: tokens.surface,
       borderRadius: radius,
@@ -123,7 +127,7 @@ class AppPlayerListRow extends StatelessWidget {
           : showDivider
               ? Border(
                   bottom: BorderSide(
-                    color: tokens.border,
+                    color: dividerColor,
                     width: tokens.borderWidth,
                   ),
                 )

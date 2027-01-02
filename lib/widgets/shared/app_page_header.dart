@@ -29,23 +29,19 @@ class AppPageHeader extends StatelessWidget {
       AppStyle.estadio => 30.0,
       AppStyle.suave => 26.0,
       AppStyle.varzea => 21.0,
+      AppStyle.figurinha => 26.0,
+      AppStyle.jornal => 26.0,
+      AppStyle.vidro => 26.0,
     };
 
-    return Container(
-      width: double.infinity,
+    final bottomRadius = tokens.headerBottomRadius > 0
+        ? BorderRadius.vertical(
+            bottom: Radius.circular(tokens.headerBottomRadius),
+          )
+        : null;
+
+    final row = Padding(
       padding: padding,
-      decoration: BoxDecoration(
-        color: tokens.headerGradient == null ? tokens.headerBg : null,
-        gradient: tokens.headerGradient,
-        border: tokens.headerBorderWidth > 0
-            ? Border(
-                bottom: BorderSide(
-                  color: tokens.headerBorderColor,
-                  width: tokens.headerBorderWidth,
-                ),
-              )
-            : null,
-      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -90,5 +86,57 @@ class AppPageHeader extends StatelessWidget {
         ],
       ),
     );
+
+    final bottomBar = tokens.headerBorderWidth > 0
+        ? (tokens.style == AppStyle.jornal
+            ? SizedBox(
+                width: double.infinity,
+                height: tokens.headerBorderWidth,
+                child: Column(
+                  children: [
+                    Container(
+                      width: double.infinity,
+                      height: 2,
+                      color: tokens.headerBorderColor,
+                    ),
+                    const Spacer(),
+                    Container(
+                      width: double.infinity,
+                      height: 2,
+                      color: tokens.headerBorderColor,
+                    ),
+                  ],
+                ),
+              )
+            : Container(
+                width: double.infinity,
+                height: tokens.headerBorderWidth,
+                color: tokens.headerBorderColor,
+              ))
+        : null;
+
+    final body = Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: tokens.headerGradient == null ? tokens.headerBg : null,
+        gradient: tokens.headerGradient,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          row,
+          ?bottomBar,
+        ],
+      ),
+    );
+
+    if (bottomRadius != null) {
+      return ClipRRect(
+        borderRadius: bottomRadius,
+        child: body,
+      );
+    }
+
+    return body;
   }
 }

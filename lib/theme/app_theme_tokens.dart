@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 
-/// Os 4 estilos visuais do App do Fut (SH1).
+/// Os estilos visuais do App do Fut.
 /// A estrutura das telas é sempre a mesma; o estilo muda cantos, bordas,
 /// sombras, degradês e voz tipográfica.
 enum AppStyle {
   sumula('sumula', 'Súmula', 'Limpo, estilo placar'),
   estadio('estadio', 'Estádio', 'Degradê e títulos de transmissão'),
   suave('suave', 'Suave', 'Arredondado com sombra leve'),
-  varzea('varzea', 'Várzea', 'Cartaz, borda forte e sombra dura');
+  varzea('varzea', 'Várzea', 'Cartaz, borda forte e sombra dura'),
+  figurinha('figurinha', 'Figurinha', 'Álbum com moldura branca'),
+  jornal('jornal', 'Jornal', 'Caderno de esportes'),
+  vidro('vidro', 'Vidro', 'Cartões translúcidos');
 
   final String id;
   final String label;
@@ -23,11 +26,15 @@ enum AppStyle {
   }
 }
 
-/// As 3 cores de destaque disponíveis (fácil adicionar novas no futuro).
+/// As 7 cores de destaque disponíveis (fácil adicionar novas no futuro).
 enum AppThemeColor {
   azul('azul', 'Azul'),
   verde('verde', 'Verde'),
-  vermelho('vermelho', 'Vermelho');
+  vermelho('vermelho', 'Vermelho'),
+  pretoBranco('preto_branco', 'Preto e branco'),
+  petroleo('petroleo', 'Petróleo'),
+  dourado('dourado', 'Dourado'),
+  laranja('laranja', 'Laranja');
 
   final String id;
   final String label;
@@ -71,6 +78,38 @@ enum AppThemeColor {
           light: Color(0xFFFDA4AF),
           pale: Color(0xFFFFE4E6),
           ink: Color(0xFF3F0A1A),
+        );
+      case AppThemeColor.pretoBranco:
+        return const AppAccentPalette(
+          main: Color(0xFF111827),
+          deep: Color(0xFF000000),
+          light: Color(0xFFF1F5F9),
+          pale: Color(0xFFE5E7EB),
+          ink: Color(0xFF2A303B),
+        );
+      case AppThemeColor.petroleo:
+        return const AppAccentPalette(
+          main: Color(0xFF0E7490),
+          deep: Color(0xFF155E75),
+          light: Color(0xFF67E8F9),
+          pale: Color(0xFFCFFAFE),
+          ink: Color(0xFF083344),
+        );
+      case AppThemeColor.dourado:
+        return const AppAccentPalette(
+          main: Color(0xFF7C5E0A),
+          deep: Color(0xFF5C4505),
+          light: Color(0xFFFCD34D),
+          pale: Color(0xFFFBF0C4),
+          ink: Color(0xFF332704),
+        );
+      case AppThemeColor.laranja:
+        return const AppAccentPalette(
+          main: Color(0xFFC2410C),
+          deep: Color(0xFF9A3412),
+          light: Color(0xFFFDBA74),
+          pale: Color(0xFFFFEDD5),
+          ink: Color(0xFF431407),
         );
     }
   }
@@ -188,12 +227,17 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
   final Color headerText;
   final Color headerBorderColor;
   final double headerBorderWidth;
+  final double headerBottomRadius;
 
   // Raios e sombras
   final double cardRadius;
   final double controlRadius;
   final double chipRadius;
   final List<BoxShadow> cardShadow;
+
+  // Moldura do pódio (Figurinha)
+  final double podiumFrameWidth;
+  final Color podiumFrameColor;
 
   // Tipografia
   final String displayFontFamily;
@@ -234,10 +278,13 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
     required this.headerText,
     required this.headerBorderColor,
     required this.headerBorderWidth,
+    this.headerBottomRadius = 0,
     required this.cardRadius,
     required this.controlRadius,
     required this.chipRadius,
     required this.cardShadow,
+    this.podiumFrameWidth = 0,
+    this.podiumFrameColor = Colors.transparent,
     required this.displayFontFamily,
     required this.bodyFontFamily,
     required this.headerUppercase,
@@ -254,8 +301,12 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
 
   bool get isDark => brightness == Brightness.dark;
 
-  /// Raio de borda padrão das pílulas de nota (COM-05: 0 no Várzea, 6 nos demais).
-  double get ratingPillRadius => style == AppStyle.varzea ? 0 : 6;
+  /// Raio de borda padrão das pílulas de nota (COM-05: 0 no Várzea, 2 no Jornal, 6 nos demais).
+  double get ratingPillRadius => switch (style) {
+        AppStyle.varzea => 0,
+        AppStyle.jornal => 2,
+        _ => 6,
+      };
 
   /// Formata título de página / AppBar respeitando [headerUppercase] (ES-03).
   String formatTitle(String text) =>
@@ -300,7 +351,8 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
     return const Color(0xFFB91C1C);
   }
 
-  /// Constrói os tokens para qualquer uma das 24 combinações.
+  /// Constrói os tokens para qualquer uma das 98 combinações
+  /// (7 estilos × 7 cores × 2 modos).
   factory AppThemeTokens.fromSelection(AppThemeSelection selection) {
     final style = selection.style;
     final color = selection.color;
@@ -326,9 +378,13 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
     Color textPrimary = dark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A);
     Color textMuted = dark ? const Color(0xFF9AA8BC) : const Color(0xFF475569);
 
+    final isMonoDark = color == AppThemeColor.pretoBranco && dark;
+    final accent = isMonoDark ? const Color(0xFFF1F5F9) : p.main;
     final accentSoft = dark ? p.ink : p.pale;
     final accentText = dark ? p.light : p.deep;
-    const onAccent = Color(0xFFFFFFFF);
+    final onAccent =
+        isMonoDark ? const Color(0xFF0F172A) : const Color(0xFFFFFFFF);
+    const onColoredHeader = Color(0xFFFFFFFF);
     Gradient? accentGradient;
 
     Color headerBg = surface;
@@ -336,11 +392,14 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
     Color headerText = textPrimary;
     Color headerBorderColor = border;
     double headerBorderWidth = 1.0;
+    double headerBottomRadius = 0.0;
 
     double cardRadius = 12;
     double controlRadius = 8;
     double chipRadius = 8;
     List<BoxShadow> cardShadow = const [];
+    double podiumFrameWidth = 0.0;
+    Color podiumFrameColor = Colors.transparent;
 
     String displayFontFamily = 'Oswald';
     String bodyFontFamily = 'Inter';
@@ -360,13 +419,15 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
           end: Alignment.bottomRight,
           colors: [p.deep, p.main],
         );
-        headerText = onAccent;
+        headerText = onColoredHeader;
         headerBorderColor = p.light;
         headerBorderWidth = 3.0;
         accentGradient = LinearGradient(
           begin: Alignment.centerLeft,
           end: Alignment.centerRight,
-          colors: [p.main, p.deep],
+          colors: isMonoDark
+              ? const [Color(0xFFF1F5F9), Color(0xFFCBD5E1)]
+              : [p.main, p.deep],
         );
         cardRadius = 4;
         controlRadius = 2;
@@ -418,7 +479,7 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
         textPrimary = dark ? const Color(0xFFF5EFE0) : const Color(0xFF1C1917);
         textMuted = dark ? const Color(0xFFC3BAA6) : const Color(0xFF57534E);
         headerBg = p.main;
-        headerText = onAccent;
+        headerText = onColoredHeader;
         headerBorderColor = border;
         headerBorderWidth = 3.0;
         cardRadius = 0;
@@ -437,6 +498,107 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
         headerLetterSpacing = 1.0;
         headerFontWeight = FontWeight.w400;
         highlightFirstPodium = true;
+      case AppStyle.figurinha:
+        final frameColor =
+            dark ? const Color(0xFFE8E4DA) : const Color(0xFFFFFFFF);
+        bg = dark ? const Color(0xFF191B22) : const Color(0xFFECE5D6);
+        surface = dark ? const Color(0xFF252833) : const Color(0xFFFFFFFF);
+        surfaceAlt = dark ? const Color(0xFF303443) : const Color(0xFFE2D8C3);
+        border = dark ? const Color(0xFF3A3F4F) : const Color(0xFFD6CCB5);
+        borderWidth = 1.0;
+        textPrimary = dark ? const Color(0xFFF1F5F9) : const Color(0xFF1E1B16);
+        textMuted = dark ? const Color(0xFFB3BAC9) : const Color(0xFF524B3F);
+        headerBg = p.main;
+        headerText = onColoredHeader;
+        headerBorderColor = frameColor;
+        headerBorderWidth = 6.0;
+        headerBottomRadius = 18.0;
+        cardRadius = 10;
+        controlRadius = 10;
+        chipRadius = 10;
+        cardShadow = [
+          BoxShadow(
+            color: dark ? const Color(0x59000000) : const Color(0x29463719),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ];
+        podiumFrameWidth = 5.0;
+        podiumFrameColor = frameColor;
+        displayFontFamily = 'Baloo 2';
+        bodyFontFamily = 'Nunito Sans';
+        headerFontWeight = FontWeight.w800;
+        highlightFirstPodium = true;
+      case AppStyle.jornal:
+        final inkRule =
+            dark ? const Color(0xFFEDEDED) : const Color(0xFF161616);
+        bg = dark ? const Color(0xFF121212) : const Color(0xFFFBFBF8);
+        surface = bg;
+        surfaceAlt = dark ? const Color(0xFF1D1D1D) : const Color(0xFFF1F1EC);
+        border = inkRule;
+        borderWidth = 1.0;
+        textPrimary = dark ? const Color(0xFFF2F2F2) : const Color(0xFF161616);
+        textMuted = dark ? const Color(0xFFB4B4B4) : const Color(0xFF4A4A4A);
+        headerBg = bg;
+        headerText = textPrimary;
+        headerBorderColor = inkRule;
+        headerBorderWidth = 6.0;
+        cardRadius = 0;
+        controlRadius = 0;
+        chipRadius = 0;
+        cardShadow = const [];
+        displayFontFamily = 'Source Serif 4';
+        bodyFontFamily = 'Source Serif 4';
+        headerFontWeight = FontWeight.w900;
+        highlightFirstPodium = true;
+      case AppStyle.vidro:
+        bg = dark ? const Color(0xFF0A0F16) : const Color(0xFFE9EEF4);
+        bgGradient = LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          stops: const [0.0, 0.5, 1.0],
+          colors: [
+            Color.alphaBlend(
+              p.main.withValues(alpha: dark ? 0.34 : 0.24),
+              bg,
+            ),
+            bg,
+            Color.alphaBlend(
+              (dark ? p.deep : p.light).withValues(alpha: dark ? 0.34 : 0.24),
+              bg,
+            ),
+          ],
+        );
+        surface = dark
+            ? const Color(0x17FFFFFF) // branco 9%
+            : const Color(0x9EFFFFFF); // branco 62%
+        surfaceAlt = dark
+            ? const Color(0x21FFFFFF) // branco 13%
+            : const Color(0xC7FFFFFF); // branco 78%
+        border = dark
+            ? const Color(0x2EFFFFFF) // branco 18%
+            : const Color(0xF2FFFFFF); // branco 95%
+        borderWidth = 1.0;
+        textPrimary = dark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A);
+        textMuted = dark ? const Color(0xFFB3C0D1) : const Color(0xFF334155);
+        headerBg = Colors.transparent;
+        headerText = textPrimary;
+        headerBorderColor = Colors.transparent;
+        headerBorderWidth = 0.0;
+        cardRadius = 18;
+        controlRadius = 14;
+        chipRadius = 14;
+        cardShadow = [
+          BoxShadow(
+            color: dark ? const Color(0x40000000) : const Color(0x140F172A),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ];
+        displayFontFamily = 'Plus Jakarta Sans';
+        bodyFontFamily = 'Plus Jakarta Sans';
+        headerLetterSpacing = -0.3;
+        headerFontWeight = FontWeight.w600;
     }
 
     return AppThemeTokens(
@@ -451,7 +613,7 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
       borderWidth: borderWidth,
       textPrimary: textPrimary,
       textMuted: textMuted,
-      accent: p.main,
+      accent: accent,
       accentDeep: p.deep,
       accentSoft: accentSoft,
       accentText: accentText,
@@ -462,10 +624,13 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
       headerText: headerText,
       headerBorderColor: headerBorderColor,
       headerBorderWidth: headerBorderWidth,
+      headerBottomRadius: headerBottomRadius,
       cardRadius: cardRadius,
       controlRadius: controlRadius,
       chipRadius: chipRadius,
       cardShadow: cardShadow,
+      podiumFrameWidth: podiumFrameWidth,
+      podiumFrameColor: podiumFrameColor,
       displayFontFamily: displayFontFamily,
       bodyFontFamily: bodyFontFamily,
       headerUppercase: headerUppercase,
@@ -512,10 +677,13 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
     Color? headerText,
     Color? headerBorderColor,
     double? headerBorderWidth,
+    double? headerBottomRadius,
     double? cardRadius,
     double? controlRadius,
     double? chipRadius,
     List<BoxShadow>? cardShadow,
+    double? podiumFrameWidth,
+    Color? podiumFrameColor,
     String? displayFontFamily,
     String? bodyFontFamily,
     bool? headerUppercase,
@@ -552,10 +720,13 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
       headerText: headerText ?? this.headerText,
       headerBorderColor: headerBorderColor ?? this.headerBorderColor,
       headerBorderWidth: headerBorderWidth ?? this.headerBorderWidth,
+      headerBottomRadius: headerBottomRadius ?? this.headerBottomRadius,
       cardRadius: cardRadius ?? this.cardRadius,
       controlRadius: controlRadius ?? this.controlRadius,
       chipRadius: chipRadius ?? this.chipRadius,
       cardShadow: cardShadow ?? this.cardShadow,
+      podiumFrameWidth: podiumFrameWidth ?? this.podiumFrameWidth,
+      podiumFrameColor: podiumFrameColor ?? this.podiumFrameColor,
       displayFontFamily: displayFontFamily ?? this.displayFontFamily,
       bodyFontFamily: bodyFontFamily ?? this.bodyFontFamily,
       headerUppercase: headerUppercase ?? this.headerUppercase,
@@ -599,10 +770,15 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
           Color.lerp(headerBorderColor, other.headerBorderColor, t)!,
       headerBorderWidth:
           _lerpDouble(headerBorderWidth, other.headerBorderWidth, t),
+      headerBottomRadius:
+          _lerpDouble(headerBottomRadius, other.headerBottomRadius, t),
       cardRadius: _lerpDouble(cardRadius, other.cardRadius, t),
       controlRadius: _lerpDouble(controlRadius, other.controlRadius, t),
       chipRadius: _lerpDouble(chipRadius, other.chipRadius, t),
       cardShadow: t < 0.5 ? cardShadow : other.cardShadow,
+      podiumFrameWidth:
+          _lerpDouble(podiumFrameWidth, other.podiumFrameWidth, t),
+      podiumFrameColor: Color.lerp(podiumFrameColor, other.podiumFrameColor, t)!,
       displayFontFamily:
           t < 0.5 ? displayFontFamily : other.displayFontFamily,
       bodyFontFamily: t < 0.5 ? bodyFontFamily : other.bodyFontFamily,

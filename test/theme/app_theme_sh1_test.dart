@@ -28,8 +28,8 @@ void main() {
     ThemeManager.instance.resetForTest();
   });
 
-  group('SH1 — Motor de Temas (24 combinações)', () {
-    test('gera todas as 24 combinações com tokens e contraste >= 4.5:1', () {
+  group('SH1 + Onda 1 — Motor de Temas (98 combinações)', () {
+    test('gera todas as 98 combinações com tokens e contraste >= 4.5:1', () {
       var count = 0;
       for (final style in AppStyle.values) {
         for (final color in AppThemeColor.values) {
@@ -50,6 +50,10 @@ void main() {
               mode == ThemeMode.dark ? Brightness.dark : Brightness.light,
             );
 
+            // Para superfícies translúcidas (ex.: Vidro), compõe sobre o fundo.
+            final effectiveSurface =
+                Color.alphaBlend(tokens.surface, tokens.bg);
+
             // Contraste mínimo >= 4.5:1 para leitura confortável.
             expect(
               _contrastRatio(tokens.textPrimary, tokens.bg),
@@ -57,12 +61,12 @@ void main() {
               reason: 'textPrimary vs bg em $selection',
             );
             expect(
-              _contrastRatio(tokens.textPrimary, tokens.surface),
+              _contrastRatio(tokens.textPrimary, effectiveSurface),
               greaterThanOrEqualTo(4.5),
               reason: 'textPrimary vs surface em $selection',
             );
             expect(
-              _contrastRatio(tokens.textMuted, tokens.surface),
+              _contrastRatio(tokens.textMuted, effectiveSurface),
               greaterThanOrEqualTo(4.5),
               reason: 'textMuted vs surface em $selection',
             );
@@ -84,10 +88,35 @@ void main() {
                 reason: 'headerText vs headerBg em $selection',
               );
             }
+
+            // No Vidro, valida contraste sobre os pontos mais intensos do degradê.
+            if (style == AppStyle.vidro) {
+              final p = color.palette;
+              final dark = mode == ThemeMode.dark;
+              final blobAlpha = dark ? 0.34 : 0.24;
+              for (final spotColor in [p.main, dark ? p.deep : p.light]) {
+                final spotBg = Color.alphaBlend(
+                  spotColor.withValues(alpha: blobAlpha),
+                  tokens.bg,
+                );
+                final glassOverSpot =
+                    Color.alphaBlend(tokens.surface, spotBg);
+                expect(
+                  _contrastRatio(tokens.textPrimary, glassOverSpot),
+                  greaterThanOrEqualTo(4.5),
+                  reason: 'Vidro textPrimary sobre mancha em $selection',
+                );
+                expect(
+                  _contrastRatio(tokens.textMuted, glassOverSpot),
+                  greaterThanOrEqualTo(4.5),
+                  reason: 'Vidro textMuted sobre mancha em $selection',
+                );
+              }
+            }
           }
         }
       }
-      expect(count, 24);
+      expect(count, 98);
     });
 
     test('vermelho do tema é distinto do vermelho de erro', () {
@@ -252,7 +281,7 @@ void main() {
       }
     });
 
-    test('COM-05: ratingPillRadius é 0 no Várzea e 6 nos demais estilos', () {
+    test('COM-05: ratingPillRadius é 0 no Várzea, 2 no Jornal e 6 nos demais', () {
       for (final style in AppStyle.values) {
         final tokens = AppThemeTokens.fromSelection(
           AppThemeSelection(
@@ -261,9 +290,14 @@ void main() {
             mode: ThemeMode.dark,
           ),
         );
+        final expected = switch (style) {
+          AppStyle.varzea => 0.0,
+          AppStyle.jornal => 2.0,
+          _ => 6.0,
+        };
         expect(
           tokens.ratingPillRadius,
-          style == AppStyle.varzea ? 0.0 : 6.0,
+          expected,
           reason: 'ratingPillRadius incorreto em ${style.id}',
         );
       }
@@ -337,6 +371,166 @@ void main() {
           reason: 'StarsBadge claro sobre $bg abaixo de 4.5:1',
         );
       }
+    });
+  });
+
+  group('Onda 1 / 1B / 1C / 1D — 4 cores e 3 estilos novos', () {
+    test('4 cores novas têm paletas corretas', () {
+      expect(AppThemeColor.pretoBranco.id, 'preto_branco');
+      expect(AppThemeColor.pretoBranco.palette.main, const Color(0xFF111827));
+      expect(AppThemeColor.pretoBranco.palette.deep, const Color(0xFF000000));
+      expect(AppThemeColor.pretoBranco.palette.light, const Color(0xFFF1F5F9));
+      expect(AppThemeColor.pretoBranco.palette.pale, const Color(0xFFE5E7EB));
+      expect(AppThemeColor.pretoBranco.palette.ink, const Color(0xFF2A303B));
+
+      expect(AppThemeColor.petroleo.palette.main, const Color(0xFF0E7490));
+      expect(AppThemeColor.petroleo.palette.deep, const Color(0xFF155E75));
+      expect(AppThemeColor.petroleo.palette.light, const Color(0xFF67E8F9));
+      expect(AppThemeColor.petroleo.palette.pale, const Color(0xFFCFFAFE));
+      expect(AppThemeColor.petroleo.palette.ink, const Color(0xFF083344));
+
+      expect(AppThemeColor.dourado.palette.main, const Color(0xFF7C5E0A));
+      expect(AppThemeColor.dourado.palette.deep, const Color(0xFF5C4505));
+      expect(AppThemeColor.dourado.palette.light, const Color(0xFFFCD34D));
+      expect(AppThemeColor.dourado.palette.pale, const Color(0xFFFBF0C4));
+      expect(AppThemeColor.dourado.palette.ink, const Color(0xFF332704));
+
+      expect(AppThemeColor.laranja.palette.main, const Color(0xFFC2410C));
+      expect(AppThemeColor.laranja.palette.deep, const Color(0xFF9A3412));
+      expect(AppThemeColor.laranja.palette.light, const Color(0xFFFDBA74));
+      expect(AppThemeColor.laranja.palette.pale, const Color(0xFFFFEDD5));
+      expect(AppThemeColor.laranja.palette.ink, const Color(0xFF431407));
+    });
+
+    test('Preto e branco no modo escuro inverte accent/onAccent e mantém cabeçalho #111827', () {
+      final sumulaDark = AppThemeTokens.fromSelection(
+        const AppThemeSelection(
+          style: AppStyle.sumula,
+          color: AppThemeColor.pretoBranco,
+          mode: ThemeMode.dark,
+        ),
+      );
+      expect(sumulaDark.accent, const Color(0xFFF1F5F9));
+      expect(sumulaDark.onAccent, const Color(0xFF0F172A));
+
+      final estadioDark = AppThemeTokens.fromSelection(
+        const AppThemeSelection(
+          style: AppStyle.estadio,
+          color: AppThemeColor.pretoBranco,
+          mode: ThemeMode.dark,
+        ),
+      );
+      expect(estadioDark.headerBg, const Color(0xFF111827));
+      expect(estadioDark.headerText, const Color(0xFFFFFFFF));
+      expect(
+        (estadioDark.accentGradient as LinearGradient).colors,
+        const [Color(0xFFF1F5F9), Color(0xFFCBD5E1)],
+      );
+
+      for (final style in [
+        AppStyle.estadio,
+        AppStyle.varzea,
+        AppStyle.figurinha,
+      ]) {
+        for (final mode in [ThemeMode.dark, ThemeMode.light]) {
+          final tokens = AppThemeTokens.fromSelection(
+            AppThemeSelection(
+              style: style,
+              color: AppThemeColor.pretoBranco,
+              mode: mode,
+            ),
+          );
+          expect(tokens.headerBg, const Color(0xFF111827));
+          expect(tokens.headerText, const Color(0xFFFFFFFF));
+        }
+      }
+    });
+
+    test('Figurinha aplica tokens de álbum com moldura branca', () {
+      final light = AppThemeTokens.fromSelection(
+        const AppThemeSelection(
+          style: AppStyle.figurinha,
+          color: AppThemeColor.azul,
+          mode: ThemeMode.light,
+        ),
+      );
+      expect(light.bg, const Color(0xFFECE5D6));
+      expect(light.surface, const Color(0xFFFFFFFF));
+      expect(light.border, const Color(0xFFD6CCB5));
+      expect(light.headerBorderWidth, 6.0);
+      expect(light.headerBorderColor, const Color(0xFFFFFFFF));
+      expect(light.headerBottomRadius, 18.0);
+      expect(light.cardRadius, 10.0);
+      expect(light.controlRadius, 10.0);
+      expect(light.podiumFrameWidth, 5.0);
+      expect(light.podiumFrameColor, const Color(0xFFFFFFFF));
+      expect(light.displayFontFamily, 'Baloo 2');
+      expect(light.bodyFontFamily, 'Nunito Sans');
+      expect(light.highlightFirstPodium, isTrue);
+
+      final dark = AppThemeTokens.fromSelection(
+        const AppThemeSelection(
+          style: AppStyle.figurinha,
+          color: AppThemeColor.azul,
+          mode: ThemeMode.dark,
+        ),
+      );
+      expect(dark.bg, const Color(0xFF191B22));
+      expect(dark.surface, const Color(0xFF252833));
+      expect(dark.border, const Color(0xFF3A3F4F));
+      expect(dark.podiumFrameColor, const Color(0xFFE8E4DA));
+    });
+
+    test('Jornal aplica tokens editoriais sem caixas e sem sombra', () {
+      final light = AppThemeTokens.fromSelection(
+        const AppThemeSelection(
+          style: AppStyle.jornal,
+          color: AppThemeColor.laranja,
+          mode: ThemeMode.light,
+        ),
+      );
+      expect(light.bg, const Color(0xFFFBFBF8));
+      expect(light.surface, light.bg);
+      expect(light.textPrimary, const Color(0xFF161616));
+      expect(light.textMuted, const Color(0xFF4A4A4A));
+      expect(light.cardRadius, 0.0);
+      expect(light.controlRadius, 0.0);
+      expect(light.ratingPillRadius, 2.0);
+      expect(light.cardShadow, isEmpty);
+      expect(light.headerBg, light.bg);
+      expect(light.headerBorderWidth, 6.0);
+      expect(light.displayFontFamily, 'Source Serif 4');
+      expect(light.bodyFontFamily, 'Source Serif 4');
+      expect(light.highlightFirstPodium, isTrue);
+    });
+
+    test('Vidro aplica tokens translúcidos sem backdrop em cartões', () {
+      final light = AppThemeTokens.fromSelection(
+        const AppThemeSelection(
+          style: AppStyle.vidro,
+          color: AppThemeColor.petroleo,
+          mode: ThemeMode.light,
+        ),
+      );
+      expect(light.bg, const Color(0xFFE9EEF4));
+      expect(light.surface, const Color(0x9EFFFFFF));
+      expect(light.border, const Color(0xF2FFFFFF));
+      expect(light.cardRadius, 18.0);
+      expect(light.controlRadius, 14.0);
+      expect(light.headerBg, Colors.transparent);
+      expect(light.displayFontFamily, 'Plus Jakarta Sans');
+      expect(light.bodyFontFamily, 'Plus Jakarta Sans');
+
+      final dark = AppThemeTokens.fromSelection(
+        const AppThemeSelection(
+          style: AppStyle.vidro,
+          color: AppThemeColor.dourado,
+          mode: ThemeMode.dark,
+        ),
+      );
+      expect(dark.bg, const Color(0xFF0A0F16));
+      expect(dark.surface, const Color(0x17FFFFFF));
+      expect(dark.border, const Color(0x2EFFFFFF));
     });
   });
 }
