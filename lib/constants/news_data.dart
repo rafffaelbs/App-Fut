@@ -94,13 +94,8 @@ const _releases = <NewsRelease>[
         _pessoal,
       ),
       NewsItem(
-        'Botão "Entrar" no topo do site para votar nas notas, pedir entrada '
-        'com código e ver sua retrospectiva individual.',
-        _site,
-      ),
-      NewsItem(
-        'Retrospectiva no site: a do grupo continua aberta pelo link; ao '
-        'entrar, cada membro vê a própria retrospectiva e admins veem todas.',
+        'Botão "Entrar" no topo do site para votar nas notas e pedir entrada '
+        'com código, mantendo a tela inicial e a retrospectiva abertas pelo link.',
         _site,
       ),
     ],

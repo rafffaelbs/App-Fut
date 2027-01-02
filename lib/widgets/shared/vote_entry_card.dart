@@ -25,9 +25,12 @@ class _VoteEntryCardState extends State<VoteEntryCard> {
   void initState() {
     super.initState();
     _load();
-    _authSub = AppServices.instance.auth.signedInChanges.listen((_) {
-      _load();
-    });
+    _authSub = AppServices.instance.auth.signedInChanges.listen(
+      (_) {
+        _load();
+      },
+      onError: (Object _, StackTrace _) {},
+    );
   }
 
   @override

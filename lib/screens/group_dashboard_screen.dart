@@ -12,6 +12,7 @@ import 'package:app_do_fut/models/group_model.dart';
 import 'package:app_do_fut/services/admin_action_gate.dart';
 import 'package:app_do_fut/services/group_bootstrap.dart';
 import 'package:app_do_fut/services/last_group_store.dart';
+import 'package:app_do_fut/services/pending_join_store.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:app_do_fut/services/dashboard_store.dart';
@@ -194,6 +195,43 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
     );
   }
 
+  Future<void> _createGroup() async {
+    if (AppServices.instance.features.isReadOnly) return;
+    final name = await showGroupFormSheet(context);
+    if (name == null || !mounted) return;
+    try {
+      final created = await AppServices.instance.groups.createGroup(
+        name: name,
+        adminPlayerName: widget.suggestedName,
+      );
+      await LastGroupStore.save(
+        AppServices.instance.auth.currentUserId,
+        created.id,
+      );
+      if (!mounted) return;
+      if (widget.onGroupCreated != null) {
+        widget.onGroupCreated!(created);
+      } else {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (_) => GroupDashboardScreen(
+              groupId: created.id,
+              groupName: created.name,
+              suggestedName: widget.suggestedName,
+              onSwitchGroup: widget.onSwitchGroup,
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erro: ${e.toString()}')),
+        );
+      }
+    }
+  }
+
   Future<void> _editGroup() async {
     if (!AppServices.instance.features.canAdminister(_isAdmin)) return;
     final confirmed = await confirmAdminAction(
@@ -278,9 +316,14 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
               isAdmin: _isAdmin,
               onSwitchGroup: _switchGroup,
               onJoinWithCode: _openJoinWithCode,
+              onCreateGroup: _createGroup,
               onEditGroup: _editGroup,
               onDeleteGroup: _deleteGroup,
-              onSignOut: () => AppServices.instance.auth.signOut(),
+              onSignOut: () async {
+                final userId = AppServices.instance.auth.currentUserId;
+                await PendingJoinStore.clear(userId);
+                await AppServices.instance.auth.signOut();
+              },
             )
           : null,
       appBar: AppBar(

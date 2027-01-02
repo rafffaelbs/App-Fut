@@ -16,6 +16,11 @@ abstract class AuthService {
   bool get isSignedIn;
   bool get hasGoogleIdentity;
   Stream<bool> get signedInChanges;
+
+  /// Emite um evento sempre que o estado de autenticação ou as identidades
+  /// da conta mudam (inclusive após retorno de OAuth / linkIdentity).
+  /// Erros de retorno OAuth chegam traduzidos em português como [AppAuthException].
+  Stream<void> get authStateUpdates;
   Future<void> signIn(String email, String password);
   Future<void> signUp(String email, String password);
   Future<void> signInWithGoogle({String? redirectTo});

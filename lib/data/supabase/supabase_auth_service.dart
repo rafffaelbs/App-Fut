@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'supabase_config.dart';
 import '../../domain/services/auth_service.dart';
+import '../../services/pending_join_store.dart';
 
 class SupabaseAuthService implements AuthService {
   final SupabaseClient? _providedClient;
@@ -41,18 +43,33 @@ class SupabaseAuthService implements AuthService {
 
   @override
   Stream<bool> get signedInChanges => _client.auth.onAuthStateChange
+      .handleError((_) {})
       .map((data) => data.session != null)
       .distinct();
 
-  String _translateAuthError(String raw, {bool isLinking = false}) {
+  @override
+  Stream<void> get authStateUpdates => _client.auth.onAuthStateChange.transform(
+        StreamTransformer<AuthState, void>.fromHandlers(
+          handleData: (data, sink) => sink.add(null),
+          handleError: (error, stackTrace, sink) {
+            final raw = error is AuthException ? error.message : error.toString();
+            sink.addError(
+              AppAuthException(translateAuthError(raw, isLinking: true)),
+              stackTrace,
+            );
+          },
+        ),
+      );
+
+  static String translateAuthError(String raw, {bool isLinking = false}) {
     final lower = raw.toLowerCase();
-    if (isLinking &&
-        (lower.contains('identity_already_exists') ||
-            lower.contains('already linked') ||
-            lower.contains('already exists') ||
-            lower.contains('already registered') ||
-            lower.contains('already associated') ||
-            lower.contains('identity is already linked'))) {
+    if (lower.contains('identity_already_exists') ||
+        lower.contains('identity is already linked') ||
+        lower.contains('already linked') ||
+        (isLinking &&
+            (lower.contains('already exists') ||
+                lower.contains('already registered') ||
+                lower.contains('already associated')))) {
       return 'Essa conta Google já está em outro cadastro. Fale com o organizador.';
     }
     if (lower.contains('invalid login credentials') ||
@@ -93,7 +110,7 @@ class SupabaseAuthService implements AuthService {
         password: password.trim(),
       );
     } on AuthException catch (e) {
-      throw AppAuthException(_translateAuthError(e.message));
+      throw AppAuthException(translateAuthError(e.message));
     }
   }
 
@@ -105,7 +122,7 @@ class SupabaseAuthService implements AuthService {
         password: password.trim(),
       );
     } on AuthException catch (e) {
-      throw AppAuthException(_translateAuthError(e.message));
+      throw AppAuthException(translateAuthError(e.message));
     }
   }
 
@@ -122,7 +139,7 @@ class SupabaseAuthService implements AuthService {
             : LaunchMode.externalApplication,
       );
     } on AuthException catch (e) {
-      throw AppAuthException(_translateAuthError(e.message));
+      throw AppAuthException(translateAuthError(e.message));
     }
   }
 
@@ -140,7 +157,7 @@ class SupabaseAuthService implements AuthService {
       );
     } on AuthException catch (e) {
       throw AppAuthException(
-        _translateAuthError(e.message, isLinking: true),
+        translateAuthError(e.message, isLinking: true),
       );
     }
   }
@@ -157,9 +174,11 @@ class SupabaseAuthService implements AuthService {
   @override
   Future<void> signOut() async {
     try {
+      final userId = currentUserId;
+      await PendingJoinStore.clear(userId);
       await _client.auth.signOut();
     } on AuthException catch (e) {
-      throw AppAuthException(_translateAuthError(e.message));
+      throw AppAuthException(translateAuthError(e.message));
     }
   }
 }

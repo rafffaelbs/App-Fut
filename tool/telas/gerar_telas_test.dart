@@ -536,6 +536,8 @@ class _FakeAuthService implements AuthService {
   @override
   Stream<bool> get signedInChanges => Stream.value(true);
   @override
+  Stream<void> get authStateUpdates => const Stream<void>.empty();
+  @override
   Future<void> signIn(String email, String password) async {}
   @override
   Future<void> signUp(String email, String password) async {}

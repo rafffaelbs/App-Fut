@@ -11,6 +11,7 @@ import 'package:app_do_fut/models/player_model.dart';
 import 'package:app_do_fut/models/session_model.dart';
 import 'package:app_do_fut/screens/group_dashboard_screen.dart';
 import 'package:app_do_fut/screens/year_retrospective_screen.dart';
+import 'package:app_do_fut/services/pending_join_store.dart';
 import 'package:app_do_fut/services/web_token_return_store.dart';
 import 'package:app_do_fut/theme/app_theme.dart';
 
@@ -91,7 +92,7 @@ void main() {
         home: home,
       );
 
-  group('Onda 4 — Site: retorno OAuth, botão Entrar e Retrospectiva Opção A', () {
+  group('Onda 4 — Site: retorno OAuth, botão Entrar, Sair e Retrospectiva aberta', () {
     test('WebTokenReturnStore salva, consome e monta URL com #/g/<token>', () async {
       await WebTokenReturnStore.saveForOAuthReturn('tok-abc-123');
       expect(await WebTokenReturnStore.consumeAfterOAuthReturn(), 'tok-abc-123');
@@ -151,7 +152,39 @@ void main() {
     );
 
     testWidgets(
-      'Retrospectiva no site (Opção A): visitante vê só Grupo + convite Entre para ver a sua',
+      'Site (webReadonly): Sair no menu de conta limpa PendingJoinStore',
+      (tester) async {
+        await PendingJoinStore.save('u-site', 'Grupo Errado');
+        setupTestAppServices(
+          features: const AppFeatures.webReadonly(),
+          auth: StubAuthService(userId: 'u-site', userEmail: 'joao@ex.com'),
+          members: StubMembershipRepository(),
+        );
+
+        await tester.pumpWidget(
+          wrap(
+            const GroupDashboardScreen(
+              key: ValueKey('site-signout-pending'),
+              groupId: 'grp-1',
+              groupName: 'Pelada de Quinta',
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('web_header_account_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('Aguardando aprovação'), findsAtLeastNWidgets(1));
+        await tester.tap(find.byKey(const Key('web_account_signout_button')));
+        await tester.pumpAndSettle();
+
+        expect(await PendingJoinStore.read('u-site'), isNull);
+      },
+    );
+
+    testWidgets(
+      'Retrospectiva no site: visitante sem login vê Grupo e pode escolher qualquer jogador',
       (tester) async {
         setupTestAppServices(
           features: const AppFeatures.webReadonly(),
@@ -174,45 +207,17 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byKey(const Key('retro_scope_segmented')), findsNothing);
-        expect(
-          find.byKey(const Key('retrospective_web_login_cta')),
-          findsOneWidget,
-        );
-      },
-    );
-
-    testWidgets(
-      'Retrospectiva no site (Opção A): logado não-membro vê só Grupo (igual visitante)',
-      (tester) async {
-        setupTestAppServices(
-          features: const AppFeatures.webReadonly(),
-          auth: StubAuthService(userId: 'u-stranger', userEmail: 'outro@ex.com'),
-          permissions: StubPermissionService(adminResult: false),
-          playerAccounts: _FakePlayerAccounts(const []),
-        );
-
-        await tester.pumpWidget(
-          wrap(
-            YearRetrospectiveScreen(
-              groupId: 'grp-1',
-              initialGroupName: 'Pelada de Quinta',
-              initialYear: 2026,
-              initialMatches: matches,
-              initialPlayers: players,
-              initialSessions: sessions,
-              showTutorialOnFirstOpen: false,
-            ),
-          ),
-        );
+        expect(find.byKey(const Key('retro_scope_segmented')), findsOneWidget);
+        await tester.tap(find.text('Jogador'));
         await tester.pumpAndSettle();
 
-        expect(find.byKey(const Key('retro_scope_segmented')), findsNothing);
+        expect(find.text('Carlos Silva'), findsAtLeastNWidgets(1));
+        expect(find.text('Mateus Costa'), findsAtLeastNWidgets(1));
       },
     );
 
     testWidgets(
-      'Retrospectiva no site (Opção A): logado membro vê Grupo e sua própria aba Jogador (sem escolher outro)',
+      'Retrospectiva no site: usuário logado (mesmo não-admin) também pode escolher qualquer jogador',
       (tester) async {
         setupTestAppServices(
           features: const AppFeatures.webReadonly(),
@@ -240,41 +245,6 @@ void main() {
         await tester.tap(find.text('Jogador'));
         await tester.pumpAndSettle();
 
-        // Membro comum vê apenas o próprio jogador, sem seletor de outros jogadores
-        expect(find.byKey(const Key('retro_player_dropdown')), findsNothing);
-      },
-    );
-
-    testWidgets(
-      'Retrospectiva no site (Opção A): logado admin vê Grupo e pode escolher qualquer jogador',
-      (tester) async {
-        setupTestAppServices(
-          features: const AppFeatures.webReadonly(),
-          auth: StubAuthService(userId: 'u-admin', userEmail: 'admin@ex.com'),
-          permissions: StubPermissionService(adminResult: true),
-          playerAccounts: _FakePlayerAccounts([players.first]),
-        );
-
-        await tester.pumpWidget(
-          wrap(
-            YearRetrospectiveScreen(
-              groupId: 'grp-1',
-              initialGroupName: 'Pelada de Quinta',
-              initialYear: 2026,
-              initialMatches: matches,
-              initialPlayers: players,
-              initialSessions: sessions,
-              showTutorialOnFirstOpen: false,
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.byKey(const Key('retro_scope_segmented')), findsOneWidget);
-        await tester.tap(find.text('Jogador'));
-        await tester.pumpAndSettle();
-
-        // Admin no site vê o seletor de nomes para escolher qualquer jogador
         expect(find.text('Carlos Silva'), findsAtLeastNWidgets(1));
         expect(find.text('Mateus Costa'), findsAtLeastNWidgets(1));
       },

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:app_do_fut/app/app_services.dart';
@@ -20,18 +21,63 @@ class _ConnectGoogleBannerState extends State<ConnectGoogleBanner>
     with WidgetsBindingObserver {
   bool _visible = false;
   bool _connecting = false;
+  bool _wasLinked = false;
+  StreamSubscription<void>? _authSub;
 
   @override
   void initState() {
     super.initState();
+    _wasLinked = AppServices.instance.auth.hasGoogleIdentity;
     WidgetsBinding.instance.addObserver(this);
+    _authSub = AppServices.instance.auth.authStateUpdates.listen(
+      (_) => _handleAuthStateUpdate(),
+      onError: _handleAuthStateError,
+    );
     _evaluateVisibility();
   }
 
   @override
   void dispose() {
+    _authSub?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  bool get _isCurrentRoute => ModalRoute.of(context)?.isCurrent ?? true;
+
+  Future<void> _handleAuthStateUpdate() async {
+    final nowLinked = AppServices.instance.auth.hasGoogleIdentity;
+    await _evaluateVisibility();
+    if (!mounted) return;
+    if (nowLinked && !_wasLinked) {
+      _wasLinked = true;
+      setState(() {
+        _connecting = false;
+        _visible = false;
+      });
+      if (_isCurrentRoute) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Conta Google conectada!')),
+        );
+      }
+    } else if (_connecting) {
+      setState(() => _connecting = false);
+    }
+  }
+
+  void _handleAuthStateError(Object error, StackTrace _) {
+    if (!mounted) return;
+    setState(() => _connecting = false);
+    if (!_isCurrentRoute) return;
+    final tokens = context.appTokens;
+    final message =
+        error is AppAuthException ? error.message : error.toString();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: tokens.error,
+      ),
+    );
   }
 
   @override
@@ -43,7 +89,7 @@ class _ConnectGoogleBannerState extends State<ConnectGoogleBanner>
 
   Future<void> _refreshAfterReturn() async {
     await AppServices.instance.auth.refreshSession();
-    await _evaluateVisibility();
+    await _handleAuthStateUpdate();
   }
 
   Future<void> _evaluateVisibility() async {
@@ -69,12 +115,7 @@ class _ConnectGoogleBannerState extends State<ConnectGoogleBanner>
     try {
       await AppServices.instance.auth.linkGoogleIdentity();
       await AppServices.instance.auth.refreshSession();
-      await _evaluateVisibility();
-      if (mounted && AppServices.instance.auth.hasGoogleIdentity) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Conta Google conectada!')),
-        );
-      }
+      await _handleAuthStateUpdate();
     } on AppAuthException catch (e) {
       if (!mounted) return;
       final tokens = context.appTokens;

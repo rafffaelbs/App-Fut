@@ -54,6 +54,9 @@ class FakeAuthService implements AuthService {
   @override
   Stream<bool> get signedInChanges => _controller.stream;
 
+  @override
+  Stream<void> get authStateUpdates => const Stream<void>.empty();
+
   void emitSignedIn(bool value) {
     signedIn = value;
     _controller.add(value);

@@ -9,13 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.4.0] - 2027-01-01
 
-App `1.4.0+17`. Login com Google, migração de contas existentes, telas novas de entrada, votação de notas no app e no site, e Retrospectiva no site com opção A.
+App `1.4.0+17`. Login com Google, migração de contas existentes, telas novas de entrada e votação de notas no app e no site.
 
 ### Added
-- **Login com Google e migração (app pessoal):** entrar/criar conta com Google (`signInWithOAuth`), deep link `io.github.enzzodani.appdofut://login-callback` restrito ao flavor `personal`, aviso "Conectar com o Google" na tela inicial (Conectar / Mais tarde 7 dias / Não exibir mais) e item fixo em Configurações (`linkIdentity`).
-- **Telas de entrada redesenhadas:** login e cadastro separados em abas, completar o nome com aviso de conta existente, sem grupo (somente entrada por código), entrar com código e tela fixa "Aguardando aprovação" com Atualizar e Sair.
-- **Votação de notas (app pessoal e site):** cartão na tela inicial quando aberta e elegível, tela Votar (um jogador por vez, 6 notas de 0 a 100, observação até 500 caracteres, pular, editar/apagar até fechar, resiliência offline) e tela "Gerenciar votação" em Configurações para o responsável (abrir, acompanhar andamento sem notas, fechar e baixar um `.csv` UTF-8 com BOM por votante).
-- **Site:** botão "Entrar" no topo preservando a tela inicial somente leitura, login com Google/e-mail com restauração automática de `#/g/<token>`, entrada com código / aguardando aprovação, votação para membros logados e Retrospectiva opção A (visitante vê aba Grupo + convite "Entre para ver a sua"; membro vê a própria e a do grupo; admin vê todas).
+- **Login com Google e migração (app pessoal):** entrar/criar conta com Google (`signInWithOAuth`), deep link `io.github.enzzodani.appdofut://login-callback` restrito ao flavor `personal` (`flutter_deeplinking_enabled=false`), aviso "Conectar com o Google" na tela inicial (Conectar / Mais tarde 7 dias / Não exibir mais), item fixo em Configurações (`linkIdentity`) e escuta de retorno/erros pelo stream `onAuthStateChange`.
+- **Telas de entrada redesenhadas:** login e cadastro separados em abas, completar o nome com aviso de conta existente, sem grupo (entrar com código ou criar grupo), entrar com código e tela fixa "Aguardando aprovação" com Atualizar e Sair (limpando o pedido salvo ao sair).
+- **Votação de notas (app pessoal e site):** cartão na tela inicial quando aberta e elegível, tela Votar (um jogador por vez, 6 notas de 0 a 100, observação até 500 caracteres, pular, editar/apagar até fechar, resiliência offline) e tela "Gerenciar votação" em Configurações para o responsável (abrir, acompanhar andamento sem notas, fechar e baixar um `.csv` UTF-8 com BOM por votante com paginação `.range()`).
+- **Site:** botão "Entrar" no topo preservando a tela inicial somente leitura e a retrospectiva aberta sem login, login com Google/e-mail com restauração automática de `#/g/<token>`, entrada com código / aguardando aprovação e votação para membros logados.
 
 ### Fixed
 - App pessoal: botão Voltar do Android após tocar num grupo da lista agora retorna para a lista de grupos.

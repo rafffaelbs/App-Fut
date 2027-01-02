@@ -26,6 +26,9 @@ class NullAuthService implements AuthService {
   Stream<bool> get signedInChanges => const Stream.empty();
 
   @override
+  Stream<void> get authStateUpdates => const Stream.empty();
+
+  @override
   Future<void> signIn(String email, String password) {
     throw UnsupportedError('Site somente leitura');
   }

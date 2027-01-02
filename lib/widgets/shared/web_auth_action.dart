@@ -144,6 +144,7 @@ class _WebAuthActionState extends State<WebAuthAction> {
                 key: const Key('web_account_signout_button'),
                 onPressed: () async {
                   Navigator.of(ctx).pop();
+                  await PendingJoinStore.clear(userId);
                   await services.auth.signOut();
                   widget.onAuthChanged?.call();
                   if (mounted) setState(() {});
@@ -212,6 +213,8 @@ class _WebAuthActionState extends State<WebAuthAction> {
           },
           onSignOut: () async {
             final nav = Navigator.of(pageCtx);
+            final userId = AppServices.instance.auth.currentUserId;
+            await PendingJoinStore.clear(userId);
             await AppServices.instance.auth.signOut();
             widget.onAuthChanged?.call();
             nav.pop();

@@ -96,18 +96,37 @@ class SupabaseVotingRepository implements VotingRepository {
     );
   }
 
+  static const int exportPageSize = 1000;
+
   @override
   Future<List<ExportedVoteRow>> exportVotes(String periodId) async {
-    final res = await _client.rpc(
-      'export_votes',
-      params: {'p_period_id': periodId},
-    );
-    if (res is List) {
-      return res
+    final allRows = <ExportedVoteRow>[];
+    var offset = 0;
+
+    while (true) {
+      final res = await _client
+          .rpc(
+            'export_votes',
+            params: {'p_period_id': periodId},
+          )
+          .range(offset, offset + exportPageSize - 1);
+
+      if (res is! List || res.isEmpty) {
+        break;
+      }
+
+      final page = res
           .whereType<Map>()
           .map((m) => ExportedVoteRow.fromJson(Map<String, dynamic>.from(m)))
           .toList();
+      allRows.addAll(page);
+
+      if (res.length < exportPageSize) {
+        break;
+      }
+      offset += exportPageSize;
     }
-    return const [];
+
+    return allRows;
   }
 }

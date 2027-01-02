@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../theme/app_theme_tokens.dart';
@@ -46,7 +47,8 @@ class SettingsScreen extends StatefulWidget {
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+class _SettingsScreenState extends State<SettingsScreen>
+    with WidgetsBindingObserver {
   bool _isLoading = true;
 
   // Preferências simples
@@ -71,14 +73,69 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _hasAdminPassword = false;
   int _pendingConflictsCount = 0;
   bool _linkingGoogle = false;
+  bool _wasGoogleLinked = false;
+  StreamSubscription<void>? _authSub;
   bool _isVoteManager = false;
 
   @override
   void initState() {
     super.initState();
+    _wasGoogleLinked = AppServices.instance.auth.hasGoogleIdentity;
+    WidgetsBinding.instance.addObserver(this);
+    _authSub = AppServices.instance.auth.authStateUpdates.listen(
+      (_) => _handleAuthStateUpdate(),
+      onError: _handleAuthStateError,
+    );
     _loadPendingConflicts();
     _loadVoteManagerStatus();
     _loadPreferences();
+  }
+
+  @override
+  void dispose() {
+    _authSub?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_refreshGoogleLinkStatus());
+    }
+  }
+
+  bool get _isCurrentRoute => ModalRoute.of(context)?.isCurrent ?? true;
+
+  Future<void> _refreshGoogleLinkStatus() async {
+    await AppServices.instance.auth.refreshSession();
+    _handleAuthStateUpdate();
+  }
+
+  void _handleAuthStateUpdate() {
+    if (!mounted) return;
+    final nowLinked = AppServices.instance.auth.hasGoogleIdentity;
+    setState(() => _linkingGoogle = false);
+    if (nowLinked && !_wasGoogleLinked) {
+      _wasGoogleLinked = true;
+      if (_isCurrentRoute) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Conta Google conectada!')),
+        );
+      }
+    }
+  }
+
+  void _handleAuthStateError(Object error, StackTrace _) {
+    if (!mounted) return;
+    setState(() => _linkingGoogle = false);
+    if (!_isCurrentRoute) return;
+    final tokens = context.appTokens;
+    final message =
+        error is AppAuthException ? error.message : error.toString();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: tokens.error),
+    );
   }
 
   Future<void> _loadVoteManagerStatus() async {
@@ -863,11 +920,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       await AppServices.instance.auth.linkGoogleIdentity();
       await AppServices.instance.auth.refreshSession();
-      if (mounted && AppServices.instance.auth.hasGoogleIdentity) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Conta Google conectada!')),
-        );
-      }
+      _handleAuthStateUpdate();
     } on AppAuthException catch (e) {
       if (mounted) {
         final tokens = context.appTokens;

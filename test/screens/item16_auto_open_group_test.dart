@@ -42,6 +42,9 @@ class _FakeAuth implements AuthService {
   Stream<bool> get signedInChanges => _controller.stream;
 
   @override
+  Stream<void> get authStateUpdates => const Stream<void>.empty();
+
+  @override
   Future<void> signIn(String email, String password) async {}
 
   @override
@@ -279,7 +282,7 @@ void main() {
 
       expect(find.text('Trocar de grupo'), findsOneWidget);
       expect(find.text('Entrar com código'), findsOneWidget);
-      expect(find.text('Criar grupo'), findsNothing);
+      expect(find.text('Criar grupo'), findsOneWidget);
       expect(find.text('Editar grupo'), findsOneWidget);
       expect(find.text('Excluir grupo'), findsOneWidget);
 
@@ -320,7 +323,7 @@ void main() {
 
       expect(find.text('Trocar de grupo'), findsOneWidget);
       expect(find.text('Entrar com código'), findsOneWidget);
-      expect(find.text('Criar grupo'), findsNothing);
+      expect(find.text('Criar grupo'), findsOneWidget);
       expect(find.text('Editar grupo'), findsNothing);
       expect(find.text('Excluir grupo'), findsNothing);
       expect(find.text('Sair'), findsOneWidget);
@@ -456,7 +459,7 @@ void main() {
       expect(find.byType(AuthGate), findsOneWidget);
       expect(find.byType(GroupDashboardScreen), findsOneWidget);
 
-      // 2. Excluir grupo mantém AuthGate na árvore (Criar grupo não aparece mais)
+      // 2. Criar grupo
       scaffoldState = tester.state<ScaffoldState>(
         find.descendant(
           of: find.byType(GroupDashboardScreen),
@@ -465,7 +468,29 @@ void main() {
       );
       scaffoldState.openDrawer();
       await tester.pumpAndSettle();
-      expect(find.text('Criar grupo'), findsNothing);
+      await tester.tap(find.text('Criar grupo'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'Grupo Novo');
+      await tester.tap(find.text('CRIAR GRUPO'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AuthGate), findsOneWidget);
+      expect(find.byType(GroupDashboardScreen), findsOneWidget);
+      final createdDashboard = tester.widget<GroupDashboardScreen>(
+        find.byType(GroupDashboardScreen),
+      );
+      expect(createdDashboard.groupName, 'Grupo Novo');
+
+      // 3. Excluir grupo
+      scaffoldState = tester.state<ScaffoldState>(
+        find.descendant(
+          of: find.byType(GroupDashboardScreen),
+          matching: find.byType(Scaffold),
+        ),
+      );
+      scaffoldState.openDrawer();
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Excluir grupo'));
       await tester.pumpAndSettle();
 
@@ -474,8 +499,8 @@ void main() {
 
       expect(find.byType(AuthGate), findsOneWidget);
       expect(find.byType(HomePage), findsOneWidget);
-      expect(find.text('Grupo Alfa'), findsNothing);
-      expect(find.text('Grupo Beta'), findsOneWidget);
+      expect(find.text('Grupo Novo'), findsNothing);
+      expect(find.text('Grupo Alfa'), findsOneWidget);
     });
   });
 }

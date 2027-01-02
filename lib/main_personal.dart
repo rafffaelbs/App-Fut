@@ -287,6 +287,15 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  Future<void> _signOut() async {
+    final userId = AppServices.instance.auth.currentUserId;
+    await PendingJoinStore.clear(userId);
+    if (mounted && _pendingApprovalGroupName != null) {
+      setState(() => _pendingApprovalGroupName = null);
+    }
+    await AppServices.instance.auth.signOut();
+  }
+
   Future<void> _openJoinGroupScreen() async {
     final requestedGroupName = await Navigator.push<String?>(
       context,
@@ -621,7 +630,7 @@ class _HomePageState extends State<HomePage> {
                     subtitle: AppServices.instance.auth.currentUserEmail ?? '',
                     onTap: () async {
                       Navigator.pop(context);
-                      await AppServices.instance.auth.signOut();
+                      await _signOut();
                     },
                   ),
                 ],
@@ -674,7 +683,7 @@ class _HomePageState extends State<HomePage> {
                   );
                 }
               },
-              onSignOut: () => AppServices.instance.auth.signOut(),
+              onSignOut: _signOut,
             )
           : groups.isEmpty
           ? Center(
@@ -724,7 +733,7 @@ class _HomePageState extends State<HomePage> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              'Peça o código de convite ao organizador da sua pelada para solicitar entrada.',
+                              'Peça o código de convite ao organizador ou crie um novo grupo para a sua pelada.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontFamily: tokens.bodyFontFamily,
@@ -768,9 +777,42 @@ class _HomePageState extends State<HomePage> {
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: tokens.accent,
-                                    foregroundColor: tokens.onAccent,
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: tokens.accent,
+                                      foregroundColor: tokens.onAccent,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(
+                                          tokens.controlRadius,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            if (!AppServices.instance.features.isReadOnly) ...[
+                              const SizedBox(height: 10),
+                              SizedBox(
+                                height: 48,
+                                child: OutlinedButton.icon(
+                                  key: const Key('empty_create_group_button'),
+                                  onPressed: () => _showGroupDialog(),
+                                  icon: Icon(
+                                    Icons.add_rounded,
+                                    size: 20,
+                                    color: tokens.accentText,
+                                  ),
+                                  label: Text(
+                                    'Criar meu grupo',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: tokens.accentText,
+                                    ),
+                                  ),
+                                  style: OutlinedButton.styleFrom(
+                                    side: BorderSide(
+                                      color: tokens.border,
+                                      width: tokens.borderWidth,
+                                    ),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(
                                         tokens.controlRadius,
@@ -779,6 +821,7 @@ class _HomePageState extends State<HomePage> {
                                   ),
                                 ),
                               ),
+                            ],
                           ],
                         ),
                       ),
@@ -913,6 +956,17 @@ class _HomePageState extends State<HomePage> {
               ],
             ),
 
+      floatingActionButton: AppServices.instance.features.isReadOnly ||
+              (groups.isEmpty && _pendingApprovalGroupName != null)
+          ? null
+          : FloatingActionButton(
+              backgroundColor: tokens.accent,
+              foregroundColor: tokens.onAccent,
+              elevation: 4,
+              shape: const CircleBorder(),
+              onPressed: () => _showGroupDialog(),
+              child: Icon(Icons.add, color: tokens.onAccent, size: 30),
+            ),
     );
   }
 }

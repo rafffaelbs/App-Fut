@@ -60,6 +60,9 @@ class StubAuthService implements AuthService {
   Stream<bool> get signedInChanges => Stream.value(isSignedIn);
 
   @override
+  Stream<void> get authStateUpdates => const Stream<void>.empty();
+
+  @override
   Future<void> signIn(String email, String password) async {}
 
   @override

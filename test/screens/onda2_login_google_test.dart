@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -15,6 +16,7 @@ import 'package:app_do_fut/services/pending_join_store.dart';
 import 'package:app_do_fut/services/welcome_store.dart';
 import 'package:app_do_fut/theme/app_theme.dart';
 import 'package:app_do_fut/widgets/shared/connect_google_banner.dart';
+import 'package:app_do_fut/widgets/shared/vote_entry_card.dart';
 
 import '../helpers/test_app_services.dart';
 
@@ -30,6 +32,25 @@ class _TrackingAuthService extends StubAuthService {
   int signOutCalls = 0;
   AppAuthException? linkError;
   bool linkSucceedsAndMarksLinked = false;
+  final StreamController<bool> signedInController =
+      StreamController<bool>.broadcast();
+  final StreamController<void> authUpdatesController =
+      StreamController<void>.broadcast();
+
+  @override
+  Stream<bool> get signedInChanges => signedInController.stream;
+
+  @override
+  Stream<void> get authStateUpdates => authUpdatesController.stream;
+
+  void emitAuthUpdate({bool? linked}) {
+    if (linked != null) googleLinked = linked;
+    authUpdatesController.add(null);
+  }
+
+  void emitAuthError(Object error) {
+    authUpdatesController.addError(error);
+  }
 
   @override
   Future<void> signInWithGoogle({String? redirectTo}) async {
@@ -140,7 +161,7 @@ void main() {
     );
 
     testWidgets(
-      'HomePage sem grupo não permite criar grupo e após pedido mostra Aguardando aprovação',
+      'HomePage sem grupo permite criar grupo, mostra Aguardando aprovação após pedido e Sair limpa PendingJoinStore',
       (tester) async {
         final auth = _TrackingAuthService();
         final members = _FakeJoinMembershipRepo(
@@ -158,9 +179,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Sem FAB e sem opção de criar grupo
-        expect(find.byType(FloatingActionButton), findsNothing);
-        expect(find.textContaining('Criar meu grupo'), findsNothing);
+        // Com FAB e opção de criar grupo + entrar com código
+        expect(find.byType(FloatingActionButton), findsOneWidget);
+        expect(find.byKey(const Key('empty_create_group_button')), findsOneWidget);
+        expect(find.text('Criar meu grupo'), findsOneWidget);
         expect(find.text('Entrar com código de convite'), findsOneWidget);
 
         // Abre tela de código e solicita entrada
@@ -172,7 +194,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(members.requested, isTrue);
-        // Estado fixo "Aguardando aprovação" com Atualizar e Sair
+        // Estado fixo "Aguardando aprovação" com Atualizar e Sair (e sem FAB por cima)
+        expect(find.byType(FloatingActionButton), findsNothing);
         expect(find.text('Aguardando aprovação'), findsOneWidget);
         expect(find.textContaining('Pelada de Quinta'), findsAtLeastNWidgets(1));
         expect(find.text('Atualizar'), findsOneWidget);
@@ -180,6 +203,13 @@ void main() {
 
         final savedPending = await PendingJoinStore.read('u-1');
         expect(savedPending, 'Pelada de Quinta');
+
+        // Tocar em Sair limpa o PendingJoinStore para não ficar preso
+        await tester.tap(find.byKey(const Key('pending_approval_signout_button')));
+        await tester.pumpAndSettle();
+
+        expect(auth.signOutCalls, 1);
+        expect(await PendingJoinStore.read('u-1'), isNull);
       },
     );
 
@@ -290,7 +320,101 @@ void main() {
     );
 
     testWidgets(
-      'GroupDashboardScreen drawer não mostra Criar grupo nem para admin',
+      'ConnectGoogleBanner e SettingsScreen reagem a erro e sucesso vindos pelo stream authStateUpdates',
+      (tester) async {
+        final auth = _TrackingAuthService(googleLinked: false);
+        setupTestAppServices(
+          features: const AppFeatures.personal(),
+          auth: auth,
+          permissions: StubPermissionService(adminResult: true),
+        );
+
+        // 1) Banner na tela inicial recebe erro pelo stream (retorno OAuth)
+        await tester.pumpWidget(
+          wrap(const Scaffold(body: ConnectGoogleBanner())),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('connect_google_banner')), findsOneWidget);
+
+        auth.emitAuthError(
+          const AppAuthException(
+            'Essa conta Google já está em outro cadastro. Fale com o organizador.',
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            'Essa conta Google já está em outro cadastro. Fale com o organizador.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('connect_google_banner')), findsOneWidget);
+
+        // Sucesso pelo stream esconde o banner
+        auth.emitAuthUpdate(linked: true);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('connect_google_banner')), findsNothing);
+
+        // 2) SettingsScreen recebe erro e depois sucesso pelo stream
+        final auth2 = _TrackingAuthService(googleLinked: false);
+        setupTestAppServices(
+          features: const AppFeatures.personal(),
+          auth: auth2,
+          permissions: StubPermissionService(adminResult: true),
+        );
+        await tester.pumpWidget(
+          wrap(const SettingsScreen(groupId: 'grp-1', isAdmin: true)),
+        );
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('settings_connect_google_tile')),
+          300,
+        );
+        expect(find.text('Conectar com o Google'), findsOneWidget);
+
+        auth2.emitAuthError(
+          const AppAuthException(
+            'Essa conta Google já está em outro cadastro. Fale com o organizador.',
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            'Essa conta Google já está em outro cadastro. Fale com o organizador.',
+          ),
+          findsOneWidget,
+        );
+
+        auth2.emitAuthUpdate(linked: true);
+        await tester.pumpAndSettle();
+        expect(find.text('Conta Google conectada'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'VoteEntryCard ignora erro no stream signedInChanges sem quebrar',
+      (tester) async {
+        final auth = _TrackingAuthService(googleLinked: false);
+        setupTestAppServices(
+          features: const AppFeatures.personal(),
+          auth: auth,
+        );
+
+        await tester.pumpWidget(
+          wrap(const Scaffold(body: VoteEntryCard(groupId: 'grp-1'))),
+        );
+        await tester.pumpAndSettle();
+
+        auth.signedInController.addError(
+          const AppAuthException('identity_already_exists'),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'GroupDashboardScreen drawer mostra Criar grupo no app pessoal',
       (tester) async {
         setupTestAppServices(
           features: const AppFeatures.personal(),
@@ -314,7 +438,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Entrar com código'), findsOneWidget);
-        expect(find.text('Criar grupo'), findsNothing);
+        expect(find.text('Criar grupo'), findsOneWidget);
       },
     );
   });
