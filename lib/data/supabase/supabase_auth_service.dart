@@ -7,30 +7,44 @@ import '../../services/pending_join_store.dart';
 
 class SupabaseAuthService implements AuthService {
   final SupabaseClient? _providedClient;
+  final Stream<AuthState>? _authStateStreamOverride;
   final StreamController<void> _updatesController =
       StreamController<void>.broadcast();
   StreamSubscription<AuthState>? _authStateSub;
   Object? _lastForwardedError;
 
-  SupabaseAuthService({SupabaseClient? client}) : _providedClient = client;
+  SupabaseAuthService({
+    SupabaseClient? client,
+    Stream<AuthState>? authStateStreamOverride,
+  })  : _providedClient = client,
+        _authStateStreamOverride = authStateStreamOverride;
 
   SupabaseClient get _client => _providedClient ?? SupabaseConfig.client;
 
+  Stream<AuthState> get _rawAuthStream =>
+      _authStateStreamOverride ?? _client.auth.onAuthStateChange;
+
   void _ensureUpdatesSubscription() {
     if (_authStateSub != null) return;
-    _authStateSub = _client.auth.onAuthStateChange.listen(
+    _authStateSub = _rawAuthStream.listen(
       (_) {
         if (!_updatesController.isClosed) {
           _updatesController.add(null);
         }
       },
       onError: (Object error, StackTrace stackTrace) {
+        // Falha de rede ao renovar a sessão enviada pelo gotrue no stream:
+        // ignorar para não mostrar SnackBar indevido.
+        if (error is AuthRetryableFetchException) return;
+        // Só repassar erros de autenticação (ex.: retorno OAuth do Google).
+        if (error is! AuthException) return;
         if (identical(error, _lastForwardedError)) return;
         _lastForwardedError = error;
-        final raw = error is AuthException ? error.message : error.toString();
         if (!_updatesController.isClosed) {
           _updatesController.addError(
-            AppAuthException(translateAuthError(raw, isLinking: true)),
+            AppAuthException(
+              translateAuthError(error.message, isLinking: true),
+            ),
             stackTrace,
           );
         }
