@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/team_style.dart';
 import '../../theme/app_theme_tokens.dart';
 
-/// Ícone do uniforme do time (camisa, colete, sem camisa, sem colete).
+/// Ícone do uniforme do time (camisa, colete, sem camisa, sem colete, com camisa).
 /// Desenhado em código: não precisa de imagens.
 class TeamKitIcon extends StatelessWidget {
   final TeamStyle style;
@@ -15,7 +15,15 @@ class TeamKitIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = context.appTokens;
     final isLightKit = style.color.computeLuminance() > 0.82;
-    final outlineColor = isLightKit ? tokens.whiteTeamBorder : null;
+    final Color? outlineColor;
+    if (style.kit == TeamKit.any) {
+      outlineColor =
+          tokens.isDark ? const Color(0xff64748b) : const Color(0xff475569);
+    } else if (isLightKit) {
+      outlineColor = tokens.whiteTeamBorder;
+    } else {
+      outlineColor = null;
+    }
     return SizedBox(
       width: size,
       height: size,
@@ -112,6 +120,11 @@ class TeamKitPainter extends CustomPainter {
             ..strokeJoin = StrokeJoin.round
             ..color = outlineOverride ?? style.color,
         );
+        break;
+      case TeamKit.any:
+        // Camisa cheia em cinza claro com contorno = qualquer camisa.
+        canvas.drawPath(shirtPath(), fill);
+        canvas.drawPath(shirtPath(), line);
         break;
     }
     canvas.restore();

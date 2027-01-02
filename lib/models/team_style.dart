@@ -12,7 +12,8 @@ enum TeamKit {
   shirt, // time de camisa (com cor)
   vest, // time de colete (com cor)
   bare, // time sem camisa
-  plain; // time sem colete (roupa livre)
+  plain, // time sem colete (roupa livre)
+  any; // time com camisa (qualquer cor)
 
   String get id => name;
 
@@ -29,6 +30,8 @@ enum TeamKit {
         return 'Sem camisa';
       case TeamKit.plain:
         return 'Sem colete';
+      case TeamKit.any:
+        return 'Com camisa';
     }
   }
 
@@ -74,6 +77,7 @@ class TeamStyle {
 
   static const Color _skin = Color(0xffe0a97d);
   static const Color _plain = Color(0xff94a3b8);
+  static const Color _anyShirt = Color(0xffcbd5e1);
 
   /// Cor de destaque usada nos placares, bolinhas, bordas, etc.
   Color get color {
@@ -85,6 +89,8 @@ class TeamStyle {
         return _skin;
       case TeamKit.plain:
         return _plain;
+      case TeamKit.any:
+        return _anyShirt;
     }
   }
 
@@ -96,6 +102,7 @@ class TeamStyle {
 
   /// Cor de borda (cores claras precisam de contorno no fundo escuro).
   Color get outline {
+    if (kit == TeamKit.any) return const Color(0xff475569);
     final lum = color.computeLuminance();
     if (lum > 0.7) return AppColors.whiteTeamBorder;
     if (lum < 0.12) return Colors.white54;
@@ -107,7 +114,7 @@ class TeamStyle {
   Color get accent =>
       color.computeLuminance() < 0.12 ? const Color(0xff9ca3af) : color;
 
-  /// Nome curto: "Vermelho", "Colete Azul", "Sem camisa".
+  /// Nome curto: "Vermelho", "Colete Azul", "Sem camisa", "Com camisa".
   String get shortLabel {
     switch (kit) {
       case TeamKit.shirt:
@@ -118,10 +125,12 @@ class TeamStyle {
         return 'Sem camisa';
       case TeamKit.plain:
         return 'Sem colete';
+      case TeamKit.any:
+        return 'Com camisa';
     }
   }
 
-  /// Sigla de 3 letras para etiquetas pequenas ("VER", "BRA", "S/C").
+  /// Sigla curta para etiquetas pequenas ("VER", "BRA", "S/C", "C/C").
   String get abbr {
     switch (kit) {
       case TeamKit.shirt:
@@ -131,6 +140,8 @@ class TeamStyle {
         return 'S/C';
       case TeamKit.plain:
         return 'S/COL';
+      case TeamKit.any:
+        return 'C/C';
     }
   }
 
@@ -144,6 +155,8 @@ class TeamStyle {
         return 'Time sem camisa';
       case TeamKit.plain:
         return 'Time sem colete';
+      case TeamKit.any:
+        return 'Time com camisa';
     }
   }
 
