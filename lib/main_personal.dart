@@ -117,16 +117,41 @@ class AuthGate extends StatefulWidget {
 }
 
 class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
+  StreamSubscription<void>? _authErrorSub;
+  Object? _lastShownAuthError;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _authErrorSub = AppServices.instance.auth.authStateUpdates.listen(
+      (_) {},
+      onError: _handleAuthStreamError,
+    );
   }
 
   @override
   void dispose() {
+    _authErrorSub?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  void _handleAuthStreamError(Object error, StackTrace _) {
+    if (!mounted) return;
+    if (identical(error, _lastShownAuthError)) return;
+    _lastShownAuthError = error;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    final tokens = context.appTokens;
+    final message =
+        error is AppAuthException ? error.message : error.toString();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: tokens.error,
+      ),
+    );
   }
 
   @override

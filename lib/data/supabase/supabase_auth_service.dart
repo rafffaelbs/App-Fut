@@ -7,10 +7,36 @@ import '../../services/pending_join_store.dart';
 
 class SupabaseAuthService implements AuthService {
   final SupabaseClient? _providedClient;
+  final StreamController<void> _updatesController =
+      StreamController<void>.broadcast();
+  StreamSubscription<AuthState>? _authStateSub;
+  Object? _lastForwardedError;
 
   SupabaseAuthService({SupabaseClient? client}) : _providedClient = client;
 
   SupabaseClient get _client => _providedClient ?? SupabaseConfig.client;
+
+  void _ensureUpdatesSubscription() {
+    if (_authStateSub != null) return;
+    _authStateSub = _client.auth.onAuthStateChange.listen(
+      (_) {
+        if (!_updatesController.isClosed) {
+          _updatesController.add(null);
+        }
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        if (identical(error, _lastForwardedError)) return;
+        _lastForwardedError = error;
+        final raw = error is AuthException ? error.message : error.toString();
+        if (!_updatesController.isClosed) {
+          _updatesController.addError(
+            AppAuthException(translateAuthError(raw, isLinking: true)),
+            stackTrace,
+          );
+        }
+      },
+    );
+  }
 
   @override
   String? get currentUserId => _client.auth.currentUser?.id;
@@ -48,18 +74,10 @@ class SupabaseAuthService implements AuthService {
       .distinct();
 
   @override
-  Stream<void> get authStateUpdates => _client.auth.onAuthStateChange.transform(
-        StreamTransformer<AuthState, void>.fromHandlers(
-          handleData: (data, sink) => sink.add(null),
-          handleError: (error, stackTrace, sink) {
-            final raw = error is AuthException ? error.message : error.toString();
-            sink.addError(
-              AppAuthException(translateAuthError(raw, isLinking: true)),
-              stackTrace,
-            );
-          },
-        ),
-      );
+  Stream<void> get authStateUpdates {
+    _ensureUpdatesSubscription();
+    return _updatesController.stream;
+  }
 
   static String translateAuthError(String raw, {bool isLinking = false}) {
     final lower = raw.toLowerCase();

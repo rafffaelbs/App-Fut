@@ -25,6 +25,7 @@ import 'share_link_screen.dart';
 import '../domain/services/auth_service.dart';
 import '../services/admin_action_gate.dart';
 import '../services/screen_wakelock_service.dart';
+import '../widgets/shared/google_auth_helpers.dart';
 import '../widgets/shared/google_g_icon.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -127,15 +128,12 @@ class _SettingsScreenState extends State<SettingsScreen>
   }
 
   void _handleAuthStateError(Object error, StackTrace _) {
+    // Erros vindos do stream são exibidos uma única vez na raiz do app (AuthGate)
+    // para evitar reexibição de erros antigos do ReplaySubject.
     if (!mounted) return;
-    setState(() => _linkingGoogle = false);
-    if (!_isCurrentRoute) return;
-    final tokens = context.appTokens;
-    final message =
-        error is AppAuthException ? error.message : error.toString();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: tokens.error),
-    );
+    if (_linkingGoogle) {
+      setState(() => _linkingGoogle = false);
+    }
   }
 
   Future<void> _loadVoteManagerStatus() async {
@@ -916,6 +914,11 @@ class _SettingsScreenState extends State<SettingsScreen>
 
   Future<void> _handleLinkGoogle() async {
     if (_linkingGoogle) return;
+    final confirmed = await confirmConnectGoogle(
+      context,
+      email: AppServices.instance.auth.currentUserEmail,
+    );
+    if (!confirmed || !mounted) return;
     setState(() => _linkingGoogle = true);
     try {
       await AppServices.instance.auth.linkGoogleIdentity();
@@ -1151,9 +1154,13 @@ class _SettingsScreenState extends State<SettingsScreen>
                 ),
 
                 // ── CONTA (Onda 2: Conectar com o Google) ────────────────
-                if (features.hasAuth && !features.isReadOnly) ...[
+                if (features.hasAuth &&
+                    !features.isReadOnly &&
+                    (isGoogleAuthSupported ||
+                        (_isVoteManager &&
+                            AppServices.instance.voting != null))) ...[
                   _buildSectionHeader('Conta'),
-                  _buildGoogleAccountTile(),
+                  if (isGoogleAuthSupported) _buildGoogleAccountTile(),
                   if (_isVoteManager && AppServices.instance.voting != null)
                     _buildNavigationTile(
                       icon: Icons.how_to_vote_rounded,

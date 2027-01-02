@@ -4,6 +4,7 @@ import '../domain/services/auth_service.dart';
 import '../theme/app_theme_tokens.dart';
 import '../widgets/shared/app_card.dart';
 import '../widgets/shared/app_segmented_tabs.dart';
+import '../widgets/shared/google_auth_helpers.dart';
 import '../widgets/shared/google_g_icon.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -150,6 +151,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final tokens = context.appTokens;
     final busy = _isLoading || _isGoogleLoading;
+    final showGoogle = isGoogleAuthSupported;
 
     return Scaffold(
       backgroundColor: tokens.bg,
@@ -255,7 +257,9 @@ class _LoginScreenState extends State<LoginScreen> {
                           const SizedBox(height: 4),
                           Text(
                             _isSignUp
-                                ? 'Use o Google ou um e-mail para entrar em um grupo.'
+                                ? (showGoogle
+                                    ? 'Use o Google ou um e-mail para entrar em um grupo.'
+                                    : 'Use seu e-mail e senha para criar uma conta e entrar em um grupo.')
                                 : 'Entre para ver seus grupos, sua carta e votar nas notas.',
                             style: TextStyle(
                               fontFamily: tokens.bodyFontFamily,
@@ -266,86 +270,97 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           const SizedBox(height: 18),
 
-                          SizedBox(
-                            width: double.infinity,
-                            height: 48,
-                            child: OutlinedButton(
-                              key: const Key('login_google_button'),
-                              onPressed: busy ? null : _handleGoogleSignIn,
-                              style: OutlinedButton.styleFrom(
-                                backgroundColor: tokens.surfaceAlt,
-                                foregroundColor: tokens.textPrimary,
-                                side: BorderSide(
-                                  color: tokens.border,
-                                  width: tokens.borderWidth,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    tokens.controlRadius,
+                          if (showGoogle) ...[
+                            SizedBox(
+                              width: double.infinity,
+                              height: 48,
+                              child: OutlinedButton(
+                                key: const Key('login_google_button'),
+                                onPressed: busy ? null : _handleGoogleSignIn,
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor: tokens.surfaceAlt,
+                                  foregroundColor: tokens.textPrimary,
+                                  side: BorderSide(
+                                    color: tokens.border,
+                                    width: tokens.borderWidth,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      tokens.controlRadius,
+                                    ),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
                                   ),
                                 ),
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 16),
-                              ),
-                              child: _isGoogleLoading
-                                  ? SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: tokens.accent,
-                                      ),
-                                    )
-                                  : Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        const GoogleGIcon(size: 18),
-                                        const SizedBox(width: 12),
-                                        Flexible(
-                                          child: Text(
-                                            _isSignUp
-                                                ? 'Criar conta com Google'
-                                                : 'Entrar com Google',
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontFamily: tokens.bodyFontFamily,
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600,
-                                              color: tokens.textPrimary,
+                                child: _isGoogleLoading
+                                    ? SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: tokens.accent,
+                                        ),
+                                      )
+                                    : Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          const GoogleGIcon(size: 18),
+                                          const SizedBox(width: 12),
+                                          Flexible(
+                                            child: Text(
+                                              _isSignUp
+                                                  ? 'Criar conta com Google'
+                                                  : 'Entrar com Google',
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontFamily:
+                                                    tokens.bodyFontFamily,
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w600,
+                                                color: tokens.textPrimary,
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                      ],
-                                    ),
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Divider(color: tokens.border, height: 1),
+                                        ],
+                                      ),
                               ),
-                              Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 12),
-                                child: Text(
-                                  'ou com e-mail',
-                                  style: TextStyle(
-                                    fontFamily: tokens.bodyFontFamily,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                    color: tokens.textMuted,
+                            ),
+                            const SizedBox(height: 16),
+
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Divider(
+                                    color: tokens.border,
+                                    height: 1,
                                   ),
                                 ),
-                              ),
-                              Expanded(
-                                child: Divider(color: tokens.border, height: 1),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
+                                  child: Text(
+                                    'ou com e-mail',
+                                    style: TextStyle(
+                                      fontFamily: tokens.bodyFontFamily,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                      color: tokens.textMuted,
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Divider(
+                                    color: tokens.border,
+                                    height: 1,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+                          ],
 
                           TextField(
                             key: const Key('login_email_field'),
@@ -474,19 +489,21 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
 
-                    const SizedBox(height: 14),
-                    Text(
-                      _isSignUp
-                          ? 'Se você já jogava em um grupo com o mesmo e-mail, seu perfil é ligado automaticamente.'
-                          : 'Já usava e-mail e senha? Você pode conectar o Google depois em Configurações.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontFamily: tokens.bodyFontFamily,
-                        fontSize: 12,
-                        height: 1.4,
-                        color: tokens.textMuted,
+                    if (_isSignUp || showGoogle) ...[
+                      const SizedBox(height: 14),
+                      Text(
+                        _isSignUp
+                            ? 'Se você já jogava em um grupo com o mesmo e-mail, seu perfil é ligado automaticamente.'
+                            : 'Já usava e-mail e senha? Você pode conectar o Google depois em Configurações.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: tokens.bodyFontFamily,
+                          fontSize: 12,
+                          height: 1.4,
+                          color: tokens.textMuted,
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),

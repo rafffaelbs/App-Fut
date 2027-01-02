@@ -6,6 +6,7 @@ import '../../domain/services/auth_service.dart';
 import '../../services/google_link_prompt_store.dart';
 import '../../theme/app_theme_tokens.dart';
 import 'app_card.dart';
+import 'google_auth_helpers.dart';
 import 'google_g_icon.dart';
 
 /// Aviso na tela inicial para contas que ainda não conectaram o Google.
@@ -66,18 +67,12 @@ class _ConnectGoogleBannerState extends State<ConnectGoogleBanner>
   }
 
   void _handleAuthStateError(Object error, StackTrace _) {
+    // Erros vindos do stream são exibidos uma única vez na raiz do app (AuthGate)
+    // para evitar reexibição de erros antigos do ReplaySubject.
     if (!mounted) return;
-    setState(() => _connecting = false);
-    if (!_isCurrentRoute) return;
-    final tokens = context.appTokens;
-    final message =
-        error is AppAuthException ? error.message : error.toString();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: tokens.error,
-      ),
-    );
+    if (_connecting) {
+      setState(() => _connecting = false);
+    }
   }
 
   @override
@@ -96,6 +91,7 @@ class _ConnectGoogleBannerState extends State<ConnectGoogleBanner>
     final features = AppServices.instance.features;
     final auth = AppServices.instance.auth;
     if (kIsWeb ||
+        !isGoogleAuthSupported ||
         !features.hasAuth ||
         features.isReadOnly ||
         !auth.isSignedIn ||
@@ -111,6 +107,11 @@ class _ConnectGoogleBannerState extends State<ConnectGoogleBanner>
   }
 
   Future<void> _connect() async {
+    final confirmed = await confirmConnectGoogle(
+      context,
+      email: AppServices.instance.auth.currentUserEmail,
+    );
+    if (!confirmed || !mounted) return;
     setState(() => _connecting = true);
     try {
       await AppServices.instance.auth.linkGoogleIdentity();

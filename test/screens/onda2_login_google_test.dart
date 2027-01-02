@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -69,6 +71,41 @@ class _TrackingAuthService extends StubAuthService {
   @override
   Future<void> signOut() async {
     signOutCalls++;
+  }
+}
+
+/// Simula um ReplaySubject (como o `onAuthStateChange` do gotrue):
+/// todo novo assinante recebe imediatamente o último erro emitido.
+class _ReplayErrorAuthService extends _TrackingAuthService {
+  _ReplayErrorAuthService({
+    super.googleLinked = false,
+  });
+
+  Object? _lastError;
+
+  @override
+  void emitAuthError(Object error) {
+    _lastError = error;
+    super.emitAuthError(error);
+  }
+
+  @override
+  Stream<void> get authStateUpdates {
+    late StreamController<void> controller;
+    StreamSubscription<void>? sub;
+    controller = StreamController<void>(
+      onListen: () {
+        if (_lastError != null) {
+          controller.addError(_lastError!);
+        }
+        sub = authUpdatesController.stream.listen(
+          controller.add,
+          onError: controller.addError,
+        );
+      },
+      onCancel: () => sub?.cancel(),
+    );
+    return controller.stream;
   }
 }
 
@@ -214,7 +251,7 @@ void main() {
     );
 
     testWidgets(
-      'ConnectGoogleBanner: aparece sem Google, trata erro de conta já usada, Mais tarde e some após conectar',
+      'ConnectGoogleBanner: pede confirmação com e-mail, respeita Cancelar/Continuar, trata erro e some após conectar',
       (tester) async {
         final auth = _TrackingAuthService(googleLinked: false)
           ..linkError = const AppAuthException(
@@ -232,8 +269,24 @@ void main() {
 
         expect(find.byKey(const Key('connect_google_banner')), findsOneWidget);
 
-        // Tenta conectar e recebe erro de conta já usada
+        // Toca em Conectar -> mostra confirmação com e-mail -> Cancelar não chama linkGoogleIdentity
         await tester.tap(find.byKey(const Key('connect_google_banner_connect')));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Conectar o Google à conta lucas@exemplo.com?'),
+          findsOneWidget,
+        );
+        expect(find.text('Cancelar'), findsOneWidget);
+        expect(find.text('Continuar'), findsOneWidget);
+
+        await tester.tap(find.text('Cancelar'));
+        await tester.pumpAndSettle();
+        expect(auth.linkGoogleCalls, 0);
+
+        // Toca de novo -> Continuar chama linkGoogleIdentity e mostra erro
+        await tester.tap(find.byKey(const Key('connect_google_banner_connect')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Continuar'));
         await tester.pumpAndSettle();
         expect(auth.linkGoogleCalls, 1);
         expect(
@@ -247,6 +300,8 @@ void main() {
         auth.linkError = null;
         auth.linkSucceedsAndMarksLinked = true;
         await tester.tap(find.byKey(const Key('connect_google_banner_connect')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Continuar'));
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('connect_google_banner')), findsNothing);
       },
@@ -320,7 +375,7 @@ void main() {
     );
 
     testWidgets(
-      'ConnectGoogleBanner e SettingsScreen reagem a erro e sucesso vindos pelo stream authStateUpdates',
+      'SettingsScreen: pede confirmação com e-mail antes de conectar e atualiza quando stream sinaliza sucesso',
       (tester) async {
         final auth = _TrackingAuthService(googleLinked: false);
         setupTestAppServices(
@@ -329,39 +384,6 @@ void main() {
           permissions: StubPermissionService(adminResult: true),
         );
 
-        // 1) Banner na tela inicial recebe erro pelo stream (retorno OAuth)
-        await tester.pumpWidget(
-          wrap(const Scaffold(body: ConnectGoogleBanner())),
-        );
-        await tester.pumpAndSettle();
-        expect(find.byKey(const Key('connect_google_banner')), findsOneWidget);
-
-        auth.emitAuthError(
-          const AppAuthException(
-            'Essa conta Google já está em outro cadastro. Fale com o organizador.',
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(
-          find.text(
-            'Essa conta Google já está em outro cadastro. Fale com o organizador.',
-          ),
-          findsOneWidget,
-        );
-        expect(find.byKey(const Key('connect_google_banner')), findsOneWidget);
-
-        // Sucesso pelo stream esconde o banner
-        auth.emitAuthUpdate(linked: true);
-        await tester.pumpAndSettle();
-        expect(find.byKey(const Key('connect_google_banner')), findsNothing);
-
-        // 2) SettingsScreen recebe erro e depois sucesso pelo stream
-        final auth2 = _TrackingAuthService(googleLinked: false);
-        setupTestAppServices(
-          features: const AppFeatures.personal(),
-          auth: auth2,
-          permissions: StubPermissionService(adminResult: true),
-        );
         await tester.pumpWidget(
           wrap(const SettingsScreen(groupId: 'grp-1', isAdmin: true)),
         );
@@ -372,11 +394,53 @@ void main() {
         );
         expect(find.text('Conectar com o Google'), findsOneWidget);
 
-        auth2.emitAuthError(
-          const AppAuthException(
-            'Essa conta Google já está em outro cadastro. Fale com o organizador.',
-          ),
+        // Cancelar não chama linkGoogleIdentity
+        await tester.tap(find.byKey(const Key('settings_connect_google_tile')));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Conectar o Google à conta lucas@exemplo.com?'),
+          findsOneWidget,
         );
+        await tester.tap(find.text('Cancelar'));
+        await tester.pumpAndSettle();
+        expect(auth.linkGoogleCalls, 0);
+
+        // Continuar chama linkGoogleIdentity
+        await tester.tap(find.byKey(const Key('settings_connect_google_tile')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Continuar'));
+        await tester.pumpAndSettle();
+        expect(auth.linkGoogleCalls, 1);
+
+        // Sucesso pelo stream atualiza o item das Configurações
+        auth.emitAuthUpdate(linked: true);
+        await tester.pumpAndSettle();
+        expect(find.text('Conta Google conectada'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'AuthGate (raiz) mostra cada erro do ReplaySubject uma única vez e abrir Configurações não reexibe erro antigo',
+      (tester) async {
+        final auth = _ReplayErrorAuthService(googleLinked: false);
+        setupTestAppServices(
+          features: const AppFeatures.personal(),
+          auth: auth,
+          groups: StubGroupsRepository(
+            groups: [GroupModel(id: 'grp-1', name: 'Pelada de Quinta')],
+          ),
+          permissions: StubPermissionService(adminResult: true),
+        );
+
+        await tester.pumpWidget(wrap(const AuthGate()));
+        await tester.pumpAndSettle();
+
+        const reusedError = AppAuthException(
+          'Essa conta Google já está em outro cadastro. Fale com o organizador.',
+        );
+
+        // 1) Erro chega pelo stream -> AuthGate exibe uma única vez
+        auth.emitAuthError(reusedError);
         await tester.pumpAndSettle();
         expect(
           find.text(
@@ -385,9 +449,83 @@ void main() {
           findsOneWidget,
         );
 
-        auth2.emitAuthUpdate(linked: true);
+        // Limpa o SnackBar atual
+        ScaffoldMessenger.of(
+          tester.element(find.byType(AuthGate)),
+        ).clearSnackBars();
         await tester.pumpAndSettle();
-        expect(find.text('Conta Google conectada'), findsOneWidget);
+        expect(
+          find.text(
+            'Essa conta Google já está em outro cadastro. Fale com o organizador.',
+          ),
+          findsNothing,
+        );
+
+        // 2) Abre Configurações (nova assinatura no ReplaySubject que reemite o erro antigo)
+        // NÃO pode reexibir o aviso antigo!
+        Navigator.of(tester.element(find.byType(AuthGate))).push(
+          MaterialPageRoute(
+            builder: (_) => const SettingsScreen(groupId: 'grp-1', isAdmin: true),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            'Essa conta Google já está em outro cadastro. Fale com o organizador.',
+          ),
+          findsNothing,
+        );
+
+        // 3) Novo erro distinto depois volta a ser exibido uma vez pela raiz
+        auth.emitAuthError(const AppAuthException('Novo erro de autenticação.'));
+        await tester.pumpAndSettle();
+        expect(find.text('Novo erro de autenticação.'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Computador (Linux/Windows/macOS): esconde botões de entrar e conectar Google',
+      (tester) async {
+        for (final desktop in const [
+          TargetPlatform.linux,
+          TargetPlatform.windows,
+          TargetPlatform.macOS,
+        ]) {
+          debugDefaultTargetPlatformOverride = desktop;
+          try {
+            final auth = _TrackingAuthService(googleLinked: false);
+            setupTestAppServices(
+              features: const AppFeatures.personal(),
+              auth: auth,
+              permissions: StubPermissionService(adminResult: true),
+            );
+
+            // LoginScreen sem botão Google
+            await tester.pumpWidget(wrap(const LoginScreen()));
+            await tester.pumpAndSettle();
+            expect(find.byKey(const Key('login_google_button')), findsNothing);
+            expect(find.text('ou com e-mail'), findsNothing);
+
+            // ConnectGoogleBanner escondido
+            await tester.pumpWidget(
+              wrap(const Scaffold(body: ConnectGoogleBanner())),
+            );
+            await tester.pumpAndSettle();
+            expect(find.byKey(const Key('connect_google_banner')), findsNothing);
+
+            // SettingsScreen sem item Conectar com o Google
+            await tester.pumpWidget(
+              wrap(const SettingsScreen(groupId: 'grp-1', isAdmin: true)),
+            );
+            await tester.pumpAndSettle();
+            expect(
+              find.byKey(const Key('settings_connect_google_tile')),
+              findsNothing,
+            );
+          } finally {
+            debugDefaultTargetPlatformOverride = null;
+          }
+        }
       },
     );
 
