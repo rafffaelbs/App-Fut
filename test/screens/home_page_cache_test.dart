@@ -29,6 +29,20 @@ class FakeGroupsRepo implements GroupsRepository {
   Future<GroupModel> updateGroup(GroupModel group) async => group;
 
   @override
+  Future<GroupModel> updateGroupTeamStyles(
+    String groupId, {
+    required String left,
+    required String right,
+  }) async {
+    return GroupModel(
+      id: groupId,
+      name: '',
+      teamStyleLeft: left,
+      teamStyleRight: right,
+    );
+  }
+
+  @override
   Future<void> deleteGroup(String groupId) async {}
 }
 
