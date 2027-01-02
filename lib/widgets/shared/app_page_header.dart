@@ -30,6 +30,7 @@ class AppPageHeader extends StatelessWidget {
       AppStyle.suave => 26.0,
       AppStyle.varzea => 21.0,
       AppStyle.figurinha => 26.0,
+      AppStyle.jornal => 26.0,
     };
 
     final bottomRadius = tokens.headerBottomRadius > 0
@@ -86,11 +87,31 @@ class AppPageHeader extends StatelessWidget {
     );
 
     final bottomBar = tokens.headerBorderWidth > 0
-        ? Container(
-            width: double.infinity,
-            height: tokens.headerBorderWidth,
-            color: tokens.headerBorderColor,
-          )
+        ? (tokens.style == AppStyle.jornal
+            ? SizedBox(
+                width: double.infinity,
+                height: tokens.headerBorderWidth,
+                child: Column(
+                  children: [
+                    Container(
+                      width: double.infinity,
+                      height: 2,
+                      color: tokens.headerBorderColor,
+                    ),
+                    const Spacer(),
+                    Container(
+                      width: double.infinity,
+                      height: 2,
+                      color: tokens.headerBorderColor,
+                    ),
+                  ],
+                ),
+              )
+            : Container(
+                width: double.infinity,
+                height: tokens.headerBorderWidth,
+                color: tokens.headerBorderColor,
+              ))
         : null;
 
     final body = Container(

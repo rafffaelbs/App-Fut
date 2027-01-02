@@ -8,7 +8,8 @@ enum AppStyle {
   estadio('estadio', 'Estádio', 'Degradê e títulos de transmissão'),
   suave('suave', 'Suave', 'Arredondado com sombra leve'),
   varzea('varzea', 'Várzea', 'Cartaz, borda forte e sombra dura'),
-  figurinha('figurinha', 'Figurinha', 'Álbum com moldura branca');
+  figurinha('figurinha', 'Figurinha', 'Álbum com moldura branca'),
+  jornal('jornal', 'Jornal', 'Caderno de esportes');
 
   final String id;
   final String label;
@@ -299,8 +300,12 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
 
   bool get isDark => brightness == Brightness.dark;
 
-  /// Raio de borda padrão das pílulas de nota (COM-05: 0 no Várzea, 6 nos demais).
-  double get ratingPillRadius => style == AppStyle.varzea ? 0 : 6;
+  /// Raio de borda padrão das pílulas de nota (COM-05: 0 no Várzea, 2 no Jornal, 6 nos demais).
+  double get ratingPillRadius => switch (style) {
+        AppStyle.varzea => 0,
+        AppStyle.jornal => 2,
+        _ => 6,
+      };
 
   /// Formata título de página / AppBar respeitando [headerUppercase] (ES-03).
   String formatTitle(String text) =>
@@ -521,6 +526,28 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
         displayFontFamily = 'Baloo 2';
         bodyFontFamily = 'Nunito Sans';
         headerFontWeight = FontWeight.w800;
+        highlightFirstPodium = true;
+      case AppStyle.jornal:
+        final inkRule =
+            dark ? const Color(0xFFEDEDED) : const Color(0xFF161616);
+        bg = dark ? const Color(0xFF121212) : const Color(0xFFFBFBF8);
+        surface = bg;
+        surfaceAlt = dark ? const Color(0xFF1D1D1D) : const Color(0xFFF1F1EC);
+        border = inkRule;
+        borderWidth = 1.0;
+        textPrimary = dark ? const Color(0xFFF2F2F2) : const Color(0xFF161616);
+        textMuted = dark ? const Color(0xFFB4B4B4) : const Color(0xFF4A4A4A);
+        headerBg = bg;
+        headerText = textPrimary;
+        headerBorderColor = inkRule;
+        headerBorderWidth = 6.0;
+        cardRadius = 0;
+        controlRadius = 0;
+        chipRadius = 0;
+        cardShadow = const [];
+        displayFontFamily = 'Source Serif 4';
+        bodyFontFamily = 'Source Serif 4';
+        headerFontWeight = FontWeight.w900;
         highlightFirstPodium = true;
     }
 

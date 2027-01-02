@@ -160,6 +160,13 @@ flutter:
           weight: 600
         - asset: assets/fonts/NunitoSans-Bold.ttf
           weight: 700
+    - family: Source Serif 4
+      fonts:
+        - asset: assets/fonts/SourceSerif4-Regular.ttf
+        - asset: assets/fonts/SourceSerif4-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/SourceSerif4-Black.ttf
+          weight: 900
   #
   # Exemplo:
   # fonts:

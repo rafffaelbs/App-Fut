@@ -22,7 +22,9 @@ class AppSheetDragHandle extends StatelessWidget {
         decoration: BoxDecoration(
           color: tokens.textMuted.withValues(alpha: 0.45),
           borderRadius: BorderRadius.circular(
-            tokens.style == AppStyle.varzea ? 0 : 2,
+            tokens.style == AppStyle.varzea || tokens.style == AppStyle.jornal
+                ? 0
+                : 2,
           ),
         ),
       ),

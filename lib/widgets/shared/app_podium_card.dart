@@ -46,6 +46,7 @@ class AppPodiumCard extends StatelessWidget {
     final initial = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : '?';
 
     final hasPodiumFrame = tokens.podiumFrameWidth > 0;
+    final isEditorial = tokens.style == AppStyle.jornal;
     final content = Container(
       constraints: BoxConstraints(minHeight: height),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
@@ -55,12 +56,14 @@ class AppPodiumCard extends StatelessWidget {
             : null,
         gradient: bgGradient,
         borderRadius: radius,
-        border: hasPodiumFrame
-            ? Border.all(
-                color: tokens.podiumFrameColor,
-                width: tokens.podiumFrameWidth,
-              )
-            : Border.all(color: tokens.border, width: tokens.borderWidth),
+        border: isEditorial
+            ? null
+            : hasPodiumFrame
+                ? Border.all(
+                    color: tokens.podiumFrameColor,
+                    width: tokens.podiumFrameWidth,
+                  )
+                : Border.all(color: tokens.border, width: tokens.borderWidth),
         boxShadow: tokens.cardShadow,
       ),
       child: Column(
@@ -79,6 +82,7 @@ class AppPodiumCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(
                   switch (tokens.style) {
                     AppStyle.varzea => 0,
+                    AppStyle.jornal => 0,
                     AppStyle.estadio => 4,
                     AppStyle.figurinha => 8,
                     _ => 19,
