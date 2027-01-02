@@ -7,30 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [Sem número] - 2027-01-02
+## [1.5.0] - 2027-01-02
 
-Novo nome **Peladex PRO** no app pessoal, 4 cores novas, 3 estilos novos e uniformes "Com camisa".
+App `1.5.0+18`. Login com Google, votação de notas, temas novos, uniformes "Com camisa" e o novo nome **Peladex PRO** no app pessoal.
 
 ### Added
 - **4 cores novas de tema:** Preto e branco, Petróleo, Dourado e Laranja (apps e site).
 - **3 estilos novos de tema:** Figurinha, Jornal e Vidro — total de 98 combinações (7 estilos × 7 cores × claro/escuro).
 - **Uniforme "Com camisa":** opção de uniforme com camisa para os times nos apps.
 - **Uniforme do grupo (Peladex PRO):** o administrador pode salvar o uniforme padrão do grupo.
-
-### Changed
-- **Novo nome no app pessoal:** o aplicativo pessoal passa a se chamar **Peladex PRO** (mantendo `applicationId`, assinatura e dados locais para atualização por cima sem perda). O app público offline continua se chamando **Peladex**.
-
----
-
-## [1.4.0] - 2027-01-01
-
-App `1.4.0+17`. Login com Google, migração de contas existentes, telas novas de entrada e votação de notas no app e no site.
-
-### Added
 - **Login com Google e migração (app pessoal):** entrar/criar conta com Google (`signInWithOAuth`), deep link `io.github.enzzodani.appdofut://login-callback` restrito ao flavor `personal` (`flutter_deeplinking_enabled=false`), aviso "Conectar com o Google" na tela inicial (Conectar / Mais tarde 7 dias / Não exibir mais), item fixo em Configurações (`linkIdentity`) e escuta de retorno/erros pelo stream `onAuthStateChange`.
 - **Telas de entrada redesenhadas:** login e cadastro separados em abas, completar o nome com aviso de conta existente, sem grupo (entrar com código ou criar grupo), entrar com código e tela fixa "Aguardando aprovação" com Atualizar e Sair (limpando o pedido salvo ao sair).
 - **Votação de notas (app pessoal e site):** cartão na tela inicial quando aberta e elegível, tela Votar (um jogador por vez, 6 notas de 0 a 100, observação até 500 caracteres, pular, editar/apagar até fechar, resiliência offline) e tela "Gerenciar votação" em Configurações para o responsável (abrir, acompanhar andamento sem notas, fechar e baixar um `.csv` UTF-8 com BOM por votante com paginação `.range()`).
 - **Site:** botão "Entrar" no topo preservando a tela inicial somente leitura e a retrospectiva aberta sem login, login com Google/e-mail com restauração automática de `#/g/<token>`, entrada com código / aguardando aprovação e votação para membros logados.
+
+### Changed
+- **Novo nome no app pessoal:** o aplicativo pessoal passa a se chamar **Peladex PRO** (mantendo `applicationId`, assinatura e dados locais para atualização por cima sem perda). O app público offline continua se chamando **Peladex**.
 
 ### Fixed
 - App pessoal: botão Voltar do Android após tocar num grupo da lista agora retorna para a lista de grupos.

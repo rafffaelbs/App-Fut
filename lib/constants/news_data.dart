@@ -66,7 +66,7 @@ List<AppNews> newsFor(NewsApp app) {
 
 const _releases = <NewsRelease>[
   NewsRelease(
-    title: 'Atualização de 02/01/2027',
+    title: 'Versão 1.5.0',
     period: 'janeiro de 2027',
     items: [
       NewsItem(
