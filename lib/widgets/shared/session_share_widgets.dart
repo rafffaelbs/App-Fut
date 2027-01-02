@@ -1,8 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../../app/app_services.dart';
 import '../../theme/app_theme_tokens.dart';
 import '../../utils/session_summary_formatter.dart';
 import 'player_image.dart';
+
+String _brandDisplayName() {
+  if (!AppServices.isInitialized) return 'App do Fut';
+  final features = AppServices.instance.features;
+  if (features.isReadOnly) return 'App do Fut';
+  return features.hasAuth ? 'Peladex PRO' : 'Peladex';
+}
 
 /// Opções de compartilhamento da pelada exibidas no bottom sheet.
 enum SessionShareOption {
@@ -386,7 +394,7 @@ class SessionFullRankingShareImage extends StatelessWidget {
 
           const SizedBox(height: 12),
           Text(
-            'App do Fut',
+            _brandDisplayName(),
             textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: t.bodyFontFamily,
@@ -805,7 +813,7 @@ class SessionStoriesShareCard extends StatelessWidget {
           Divider(color: t.border.withValues(alpha: 0.55), height: 1),
           const SizedBox(height: 10),
           Text(
-            'APP DO FUT',
+            _brandDisplayName().toUpperCase(),
             textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: t.bodyFontFamily,

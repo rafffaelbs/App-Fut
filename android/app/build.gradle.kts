@@ -82,7 +82,7 @@ android {
         create("personal") {
             dimension = "app"
             applicationId = "com.example.app_do_fut"
-            resValue("string", "app_name", "app_do_fut")
+            resValue("string", "app_name", "Peladex PRO")
             // O flavor personal em release continua usando a assinatura de debug
             // para instalar por cima do app já existente no aparelho do Enzo.
             signingConfig = signingConfigs.getByName("debug")

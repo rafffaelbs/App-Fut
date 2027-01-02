@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:app_do_fut/app/app_features.dart';
 import 'package:app_do_fut/models/match_event_model.dart';
 import 'package:app_do_fut/models/match_lineup_model.dart';
 import 'package:app_do_fut/models/match_model.dart';
@@ -373,6 +374,41 @@ void main() {
       expect(find.text('5'), findsOneWidget);
       expect(find.text('Líder de assistências'), findsOneWidget);
       expect(find.text('4'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'SessionStoriesShareCard exibe marca correta por flavor',
+    (tester) async {
+      final tokens =
+          AppThemeTokens.fromSelection(AppThemeSelection.personalDefault);
+      final cases = <(AppFeatures, String)>[
+        (const AppFeatures.personal(), 'PELADEX PRO'),
+        (const AppFeatures.public(), 'PELADEX'),
+        (const AppFeatures.webReadonly(), 'APP DO FUT'),
+      ];
+
+      for (final entry in cases) {
+        setupTestAppServices(features: entry.$1);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: SingleChildScrollView(
+              child: Center(
+                child: SessionStoriesShareCard(
+                  sessionName: 'Pelada',
+                  sessionDate: DateTime(2026, 12, 19),
+                  matchCount: 1,
+                  totalGoals: 2,
+                  leaderboard: const [],
+                  tokens: tokens,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(entry.$2), findsOneWidget);
+      }
     },
   );
 }
