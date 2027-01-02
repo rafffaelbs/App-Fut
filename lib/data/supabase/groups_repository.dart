@@ -36,6 +36,11 @@ class SupabaseGroupsRepository implements GroupsRepository {
     required String currentUserId,
   })? _createGroupRemote;
   final Future<GroupModel> Function(GroupModel group)? _updateGroupRemote;
+  final Future<GroupModel> Function(
+    String groupId, {
+    required String left,
+    required String right,
+  })? _updateTeamStylesRemote;
   final Future<void> Function(String groupId)? _deleteGroupRemote;
   final ActionLogsRepository? _logs;
 
@@ -57,6 +62,11 @@ class SupabaseGroupsRepository implements GroupsRepository {
       required String currentUserId,
     })? createGroupRemote,
     Future<GroupModel> Function(GroupModel group)? updateGroupRemote,
+    Future<GroupModel> Function(
+      String groupId, {
+      required String left,
+      required String right,
+    })? updateTeamStylesRemote,
     Future<void> Function(String groupId)? deleteGroupRemote,
     ActionLogsRepository? logsRepo,
   })  : _customClient = client,
@@ -66,6 +76,7 @@ class SupabaseGroupsRepository implements GroupsRepository {
         _remoteFetcher = remoteFetcher,
         _createGroupRemote = createGroupRemote,
         _updateGroupRemote = updateGroupRemote,
+        _updateTeamStylesRemote = updateTeamStylesRemote,
         _deleteGroupRemote = deleteGroupRemote,
         _logs = logsRepo;
 
@@ -89,6 +100,8 @@ class SupabaseGroupsRepository implements GroupsRepository {
     'creator_id': g.creatorId,
     'invite_code': g.inviteCode,
     if (g.createdAt != null) 'created_at': g.createdAt!.toIso8601String(),
+    if (g.teamStyleLeft != null) 'team_style_left': g.teamStyleLeft,
+    if (g.teamStyleRight != null) 'team_style_right': g.teamStyleRight,
   };
 
   Future<List<GroupModel>> _fetchRemoteGroups(String currentUserId) async {
@@ -365,6 +378,57 @@ class SupabaseGroupsRepository implements GroupsRepository {
       details: {
         'name': updated.name,
         'fields': ['name'],
+      },
+    );
+
+    return updated;
+  }
+
+  /// Atualiza os uniformes (esquerdo/direito) do grupo no Supabase.
+  @override
+  Future<GroupModel> updateGroupTeamStyles(
+    String groupId, {
+    required String left,
+    required String right,
+  }) async {
+    await _permissions.requireAdmin(
+      groupId,
+      'Access denied: Only administrators can edit the group.',
+    );
+
+    final GroupModel updated;
+    if (_updateTeamStylesRemote != null) {
+      updated = await _updateTeamStylesRemote(
+        groupId,
+        left: left,
+        right: right,
+      );
+    } else {
+      final response = await _client
+          .from('groups')
+          .update({
+            'team_style_left': left,
+            'team_style_right': right,
+          })
+          .eq('id', groupId)
+          .select()
+          .single()
+          .timeout(_netTimeout);
+      updated = GroupModel.fromMap(Map<String, dynamic>.from(response));
+    }
+
+    final currentUserId = _currentUserId;
+    if (currentUserId != null) {
+      await _cache.invalidate('groups:my:$currentUserId');
+    }
+
+    await _logs?.log(
+      groupId: groupId,
+      action: ActionLogsRepository.actionGroupUpdate,
+      details: {
+        'team_style_left': left,
+        'team_style_right': right,
+        'fields': ['team_style_left', 'team_style_right'],
       },
     );
 

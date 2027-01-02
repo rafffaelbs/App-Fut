@@ -126,6 +126,8 @@ class _AppWebState extends State<AppWeb> with WidgetsBindingObserver {
               builder: (context) => GroupDashboardScreen(
                 groupId: group.id,
                 groupName: group.name,
+                teamStyleLeft: group.teamStyleLeft,
+                teamStyleRight: group.teamStyleRight,
               ),
             ),
           ];
@@ -136,6 +138,8 @@ class _AppWebState extends State<AppWeb> with WidgetsBindingObserver {
             builder: (context) => GroupDashboardScreen(
               groupId: group.id,
               groupName: group.name,
+              teamStyleLeft: group.teamStyleLeft,
+              teamStyleRight: group.teamStyleRight,
             ),
           );
         },

@@ -5,6 +5,8 @@ class GroupModel {
   final String? creatorId;
   final String? inviteCode;
   final DateTime? createdAt;
+  final String? teamStyleLeft;
+  final String? teamStyleRight;
 
   const GroupModel({
     required this.id,
@@ -12,6 +14,8 @@ class GroupModel {
     this.creatorId,
     this.inviteCode,
     this.createdAt,
+    this.teamStyleLeft,
+    this.teamStyleRight,
   });
 
   /// Getter for legacy UI compatibility if needed.
@@ -25,6 +29,8 @@ class GroupModel {
       createdAt: map['created_at'] != null
           ? DateTime.tryParse(map['created_at'].toString())
           : null,
+      teamStyleLeft: map['team_style_left']?.toString(),
+      teamStyleRight: map['team_style_right']?.toString(),
     );
   }
 
@@ -39,6 +45,12 @@ class GroupModel {
     if (createdAt != null) {
       data['created_at'] = createdAt!.toIso8601String();
     }
+    if (teamStyleLeft != null) {
+      data['team_style_left'] = teamStyleLeft;
+    }
+    if (teamStyleRight != null) {
+      data['team_style_right'] = teamStyleRight;
+    }
     return data;
   }
 
@@ -48,6 +60,8 @@ class GroupModel {
     String? creatorId,
     String? inviteCode,
     DateTime? createdAt,
+    String? teamStyleLeft,
+    String? teamStyleRight,
   }) {
     return GroupModel(
       id: id ?? this.id,
@@ -55,6 +69,8 @@ class GroupModel {
       creatorId: creatorId ?? this.creatorId,
       inviteCode: inviteCode ?? this.inviteCode,
       createdAt: createdAt ?? this.createdAt,
+      teamStyleLeft: teamStyleLeft ?? this.teamStyleLeft,
+      teamStyleRight: teamStyleRight ?? this.teamStyleRight,
     );
   }
 

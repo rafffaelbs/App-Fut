@@ -100,6 +100,44 @@ class TeamStyleManager extends ChangeNotifier {
     await _save(rightKey, _right);
   }
 
+  /// Aplica uniformes vindos do grupo (Supabase ou snapshot da web).
+  ///
+  /// Se um lado vier nulo ou vazio, mantém o valor atual (não sobrescreve).
+  /// Quando [persist] é true, também grava nas chaves locais
+  /// (`team_style_left` / `team_style_right`) para funcionar sem internet.
+  Future<void> applyFromGroup({
+    String? left,
+    String? right,
+    bool persist = true,
+  }) async {
+    final cleanLeft = left?.trim();
+    final cleanRight = right?.trim();
+    final hasLeft = cleanLeft != null && cleanLeft.isNotEmpty;
+    final hasRight = cleanRight != null && cleanRight.isNotEmpty;
+    if (!hasLeft && !hasRight) return;
+
+    if (!_loaded) {
+      await load();
+    }
+
+    final nextLeft =
+        hasLeft ? TeamStyle.decode(cleanLeft, fallback: _left) : _left;
+    final nextRight =
+        hasRight ? TeamStyle.decode(cleanRight, fallback: _right) : _right;
+
+    final changed = nextLeft != _left || nextRight != _right;
+    _loaded = true;
+    _left = nextLeft;
+    _right = nextRight;
+    if (changed) {
+      notifyListeners();
+    }
+    if (persist) {
+      if (hasLeft) await _save(leftKey, _left);
+      if (hasRight) await _save(rightKey, _right);
+    }
+  }
+
   Future<void> _save(String key, TeamStyle style) async {
     try {
       final prefs = await SharedPreferences.getInstance();

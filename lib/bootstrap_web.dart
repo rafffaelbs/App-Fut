@@ -17,6 +17,7 @@ import 'data/supabase/supabase_config.dart';
 import 'data/supabase/supabase_permission_service.dart';
 import 'data/supabase/supabase_voting_repository.dart';
 import 'models/group_model.dart';
+import 'services/team_style_manager.dart';
 import 'services/web_token_return_store.dart';
 
 /// Status do resultado da inicialização web.
@@ -152,6 +153,11 @@ Future<BootstrapWebResult> bootstrapWeb({
     }
 
     final group = source.cachedGroup ?? GroupModel.fromMap(groupData);
+    await TeamStyleManager.instance.applyFromGroup(
+      left: group.teamStyleLeft,
+      right: group.teamStyleRight,
+      persist: false,
+    );
     final tokenPlayers = TokenPlayersRepository(source);
     final webAuth = source.client != null
         ? SupabaseAuthService(client: source.client)

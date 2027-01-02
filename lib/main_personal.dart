@@ -552,6 +552,8 @@ class _HomePageState extends State<HomePage> {
           key: ValueKey(active.id),
           groupId: active.id,
           groupName: active.name,
+          teamStyleLeft: active.teamStyleLeft,
+          teamStyleRight: active.teamStyleRight,
           fromCache: _activeGroupFromCache,
           suggestedName: widget.suggestedName,
           onSwitchGroup: (_) {
