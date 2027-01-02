@@ -10,11 +10,12 @@ import '../helpers/test_app_services.dart';
 Future<void> _pumpSettings(
   WidgetTester tester, {
   AppFeatures features = const AppFeatures.personal(),
+  bool isAdmin = false,
 }) async {
   setupTestAppServices(features: features);
   await tester.pumpWidget(
-    const MaterialApp(
-      home: SettingsScreen(groupId: 'group-123', isAdmin: false),
+    MaterialApp(
+      home: SettingsScreen(groupId: 'group-123', isAdmin: isAdmin),
     ),
   );
   await tester.pump();
@@ -112,7 +113,11 @@ void main() {
       'ícone de ajuda abre painel com resumo sem backup quando hasDbExportImport = false',
       (tester) async {
         SharedPreferences.setMockInitialValues({});
-        await _pumpSettings(tester, features: const AppFeatures.personal());
+        await _pumpSettings(
+          tester,
+          features: const AppFeatures.personal(),
+          isAdmin: true,
+        );
 
         final helpButton = find.byKey(const ValueKey('settings_help_button'));
         expect(helpButton, findsOneWidget);

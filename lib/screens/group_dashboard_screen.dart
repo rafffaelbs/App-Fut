@@ -148,6 +148,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
   void _applyInitialTeamStyles() {
     if (widget.teamStyleLeft == null && widget.teamStyleRight == null) return;
     TeamStyleManager.instance.applyFromGroup(
+      groupId: widget.groupId,
       left: widget.teamStyleLeft,
       right: widget.teamStyleRight,
       persist: !AppServices.instance.features.isReadOnly,
@@ -158,10 +159,28 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
     final features = AppServices.instance.features;
     if (!features.hasAuth || features.isReadOnly) return;
     try {
+      final mgr = TeamStyleManager.instance;
+      if (await mgr.hasPendingSync(widget.groupId)) {
+        final flushed = await mgr.flushPendingForGroup(
+          widget.groupId,
+          send: (groupId, {required left, required right}) async {
+            await AppServices.instance.groups.updateGroupTeamStyles(
+              groupId,
+              left: left,
+              right: right,
+            );
+          },
+        );
+        if (!flushed) {
+          // Continua pendente: não sobrescreve o uniforme local.
+          return;
+        }
+      }
       final groups = await AppServices.instance.groups.getMyGroups();
       for (final g in groups) {
         if (g.id == widget.groupId) {
-          await TeamStyleManager.instance.applyFromGroup(
+          await mgr.applyFromGroup(
+            groupId: widget.groupId,
             left: g.teamStyleLeft,
             right: g.teamStyleRight,
           );
@@ -169,6 +188,13 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
         }
       }
     } catch (_) {}
+  }
+
+  Future<void> _refreshGroup() async {
+    await Future.wait([
+      _syncGroupTeamStyles(),
+      DashboardStore.instance.ensure(widget.groupId, force: true),
+    ]);
   }
 
   Future<void> _checkAdmin() async {
@@ -443,8 +469,8 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
             IconButton(
               icon: Icon(Icons.settings, color: tokens.headerText),
               tooltip: 'Configurações',
-              onPressed: () {
-                Navigator.push(
+              onPressed: () async {
+                await Navigator.push(
                   context,
                   MaterialPageRoute(
                     builder: (context) => SettingsScreen(
@@ -453,6 +479,9 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                     ),
                   ),
                 );
+                if (mounted) {
+                  _syncGroupTeamStyles();
+                }
               },
             ),
         ],
@@ -483,6 +512,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                       key: ValueKey('home_$_authRevision'),
                       groupId: widget.groupId,
                       groupName: _groupName,
+                      onRefresh: _refreshGroup,
                     ),
                   ),
                   if (_currentIndex != 0) screens[_currentIndex],

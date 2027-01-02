@@ -90,6 +90,9 @@ class _SettingsScreenState extends State<SettingsScreen>
       _savesTeamStyleToGroup &&
       AppServices.instance.features.canAdminister(widget.isAdmin);
 
+  bool get _showTeamStyleSettings =>
+      !_savesTeamStyleToGroup || _canSyncTeamStyleToGroup;
+
   @override
   void initState() {
     super.initState();
@@ -168,11 +171,16 @@ class _SettingsScreenState extends State<SettingsScreen>
     final gate = AdminActionGate.instance;
     final gateMode = await gate.getMode();
     final hasPass = await gate.hasPasswordConfigured();
+    final hasPendingTeamStyle = _canSyncTeamStyleToGroup &&
+        await TeamStyleManager.instance.hasPendingSync(widget.groupId);
 
     if (!mounted) return;
     setState(() {
       _adminGateMode = gateMode;
       _hasAdminPassword = hasPass;
+      _teamStyleSyncError = hasPendingTeamStyle
+          ? 'Uniforme salvo neste aparelho, mas ainda não foi enviado para o grupo.'
+          : null;
       _showRadar = prefs.getBool('show_radar_chart') ?? true;
       _confirmTimerEnabled = prefs.getBool(kPrefConfirmTimerEnabled) ?? true;
       _queueBalanceEnabled =
@@ -817,13 +825,14 @@ class _SettingsScreenState extends State<SettingsScreen>
                   description:
                       'Ligado: até 2 vagas podem ir para quem está um pouco atrás na fila para equilibrar os times (quem for pulado entra no próximo jogo). Desligado: a fila segue a ordem de chegada.',
                 ),
-                _buildHelpItem(
-                  icon: Icons.checkroom,
-                  title: 'Uniformes dos Times',
-                  description: _savesTeamStyleToGroup
-                      ? 'Define a cor e o tipo (camisa, colete ou sem camisa) de cada lado na partida, no histórico e nas estatísticas. Administradores salvam para todo o grupo.'
-                      : 'Define a cor e o tipo (camisa, colete ou sem camisa) de cada lado na partida, no histórico e nas estatísticas deste aparelho.',
-                ),
+                if (_showTeamStyleSettings)
+                  _buildHelpItem(
+                    icon: Icons.checkroom,
+                    title: 'Uniformes dos Times',
+                    description: _savesTeamStyleToGroup
+                        ? 'Define a cor e o tipo (camisa, colete ou sem camisa) de cada lado na partida, no histórico e nas estatísticas. Administradores salvam para todo o grupo.'
+                        : 'Define a cor e o tipo (camisa, colete ou sem camisa) de cada lado na partida, no histórico e nas estatísticas deste aparelho.',
+                  ),
                 if (showBackup)
                   _buildHelpItem(
                     icon: Icons.backup_outlined,
@@ -1094,8 +1103,10 @@ class _SettingsScreenState extends State<SettingsScreen>
                   },
                 ),
                 _buildPitchDisplayFormatCard(),
-                _buildSubsectionLabel('Uniformes dos Times'),
-                _buildTeamStyleCard(),
+                if (_showTeamStyleSettings) ...[
+                  _buildSubsectionLabel('Uniformes dos Times'),
+                  _buildTeamStyleCard(),
+                ],
                 if (canAdmin)
                   _buildNavigationTile(
                     icon: Icons.sports_soccer,
@@ -1353,16 +1364,24 @@ class _SettingsScreenState extends State<SettingsScreen>
     await applyLocal();
     if (!_canSyncTeamStyleToGroup) return;
 
+    final left = mgr.left.encode();
+    final right = mgr.right.encode();
     try {
       await AppServices.instance.groups.updateGroupTeamStyles(
         widget.groupId,
-        left: mgr.left.encode(),
-        right: mgr.right.encode(),
+        left: left,
+        right: right,
       );
+      await mgr.clearPendingSync(widget.groupId);
       if (mounted && _teamStyleSyncError != null) {
         setState(() => _teamStyleSyncError = null);
       }
     } catch (_) {
+      await mgr.markPendingSync(
+        widget.groupId,
+        left: left,
+        right: right,
+      );
       const msg =
           'Uniforme salvo neste aparelho, mas ainda não foi enviado para o grupo.';
       if (mounted) {
@@ -1380,13 +1399,9 @@ class _SettingsScreenState extends State<SettingsScreen>
         ? 'Escolha a cor e o uniforme de cada lado. Vale para a partida, '
             'o histórico e as estatísticas deste aparelho. Os dados salvos '
             'não mudam, só como aparecem.'
-        : _canSyncTeamStyleToGroup
-            ? 'Escolha a cor e o uniforme de cada lado. Fica salvo para todo '
-                'o grupo (partida, histórico e estatísticas). Os dados salvos '
-                'não mudam, só como aparecem.'
-            : 'Escolha a cor e o uniforme de cada lado. Apenas administradores '
-                'alteram o uniforme para todo o grupo; aqui fica salvo neste '
-                'aparelho.';
+        : 'Escolha a cor e o uniforme de cada lado. Fica salvo para todo '
+            'o grupo (partida, histórico e estatísticas). Os dados salvos '
+            'não mudam, só como aparecem.';
     return ListenableBuilder(
       listenable: mgr,
       builder: (context, _) {

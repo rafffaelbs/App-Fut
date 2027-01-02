@@ -8,7 +8,10 @@ import 'package:app_do_fut/domain/repositories/groups_repository.dart';
 import 'package:app_do_fut/domain/services/permission_service.dart';
 import 'package:app_do_fut/models/group_model.dart';
 import 'package:app_do_fut/models/team_style.dart';
+import 'package:app_do_fut/screens/group_dashboard_screen.dart';
 import 'package:app_do_fut/screens/settings_screen.dart';
+import 'package:app_do_fut/services/dashboard_store.dart';
+import 'package:app_do_fut/services/group_bootstrap.dart';
 import 'package:app_do_fut/services/team_style_manager.dart';
 import 'package:app_do_fut/theme/app_theme.dart';
 import 'package:app_do_fut/theme/app_theme_tokens.dart';
@@ -199,7 +202,8 @@ void main() {
   });
 
   group('SupabaseGroupsRepository.updateGroupTeamStyles', () {
-    test('exige admin, invalida cache e mantém uniformes no cache offline',
+    test(
+        'exige admin, atualiza cache groups:my preservando outros grupos e mantém uniformes offline',
         () async {
       final cache = CacheStore();
       final perms = _SpyPermissionService();
@@ -213,12 +217,22 @@ void main() {
         currentUserIdProvider: () => 'u-1',
         remoteFetcher: (_) async {
           if (networkDown) throw Exception('offline');
-          return [
-            const GroupModel(
+          return const [
+            GroupModel(
               id: 'g-1',
               name: 'Fut do INF',
+              creatorId: 'u-1',
+              inviteCode: 'ABC123',
               teamStyleLeft: 'vest:blue',
               teamStyleRight: 'bare:white',
+            ),
+            GroupModel(
+              id: 'g-2',
+              name: 'Pelada de Quinta',
+              creatorId: 'u-2',
+              inviteCode: 'XYZ789',
+              teamStyleLeft: 'shirt:green',
+              teamStyleRight: 'shirt:black',
             ),
           ];
         },
@@ -232,6 +246,8 @@ void main() {
           return GroupModel(
             id: groupId,
             name: 'Fut do INF',
+            creatorId: 'u-1',
+            inviteCode: 'ABC123',
             teamStyleLeft: left,
             teamStyleRight: right,
           );
@@ -239,14 +255,9 @@ void main() {
       );
 
       final online = await repo.getMyGroups();
+      expect(online.length, 2);
       expect(online.first.teamStyleLeft, 'vest:blue');
       expect(online.first.teamStyleRight, 'bare:white');
-
-      networkDown = true;
-      final fromCache = await repo.getMyGroups();
-      expect(repo.lastLoadFromCache, isTrue);
-      expect(fromCache.first.teamStyleLeft, 'vest:blue');
-      expect(fromCache.first.teamStyleRight, 'bare:white');
 
       final updated = await repo.updateGroupTeamStyles(
         'g-1',
@@ -257,7 +268,30 @@ void main() {
       expect(lastLeft, 'any:red');
       expect(lastRight, 'vest:yellow');
       expect(updated.teamStyleLeft, 'any:red');
-      expect(await cache.read('groups:my:u-1'), isNull);
+
+      // O cache NÃO foi apagado: foi atualizado preservando os demais grupos e campos.
+      final cachedEntry = await cache.read('groups:my:u-1');
+      expect(cachedEntry, isNotNull);
+      final cachedList = cachedEntry!.asMapList();
+      expect(cachedList.length, 2);
+      expect(cachedList[0]['id'], 'g-1');
+      expect(cachedList[0]['name'], 'Fut do INF');
+      expect(cachedList[0]['invite_code'], 'ABC123');
+      expect(cachedList[0]['team_style_left'], 'any:red');
+      expect(cachedList[0]['team_style_right'], 'vest:yellow');
+      expect(cachedList[1]['id'], 'g-2');
+      expect(cachedList[1]['team_style_left'], 'shirt:green');
+      expect(cachedList[1]['team_style_right'], 'shirt:black');
+
+      // Reabrir offline retorna os dois grupos com g-1 já atualizado.
+      networkDown = true;
+      final fromCache = await repo.getMyGroups();
+      expect(repo.lastLoadFromCache, isTrue);
+      expect(fromCache.length, 2);
+      expect(fromCache[0].teamStyleLeft, 'any:red');
+      expect(fromCache[0].teamStyleRight, 'vest:yellow');
+      expect(fromCache[1].teamStyleLeft, 'shirt:green');
+      expect(fromCache[1].teamStyleRight, 'shirt:black');
 
       perms.allow = false;
       await expectLater(
@@ -439,11 +473,31 @@ void main() {
       );
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString(TeamStyleManager.leftKey), 'bare:red');
+      expect(await TeamStyleManager.instance.hasPendingSync('g-1'), isTrue);
       expect(
         find.text(
             'Uniforme salvo neste aparelho, mas ainda não foi enviado para o grupo.'),
         findsAtLeastNWidgets(1),
       );
+
+      // Enquanto houver pendência, aplicar o valor antigo do grupo NÃO sobrescreve.
+      await TeamStyleManager.instance.applyFromGroup(
+        groupId: 'g-1',
+        left: 'shirt:blue',
+        right: 'shirt:white',
+      );
+      expect(
+        TeamStyleManager.instance.left,
+        const TeamStyle(TeamKit.bare, TeamColor.red),
+      );
+      expect(prefs.getString(TeamStyleManager.leftKey), 'bare:red');
+
+      // Quando a internet volta e o admin altera online com sucesso, limpa a pendência.
+      repo.shouldFailStyleUpdate = false;
+      await tester.tap(find.byKey(const ValueKey('kit_Lado esquerdo_vest')));
+      await tester.pumpAndSettle();
+      expect(repo.styleUpdates.length, 2);
+      expect(await TeamStyleManager.instance.hasPendingSync('g-1'), isFalse);
     });
 
     testWidgets('app público (Peladex): mantém texto local e não grava no grupo',
@@ -477,7 +531,7 @@ void main() {
       expect(prefs.getString(TeamStyleManager.leftKey), 'vest:red');
     });
 
-    testWidgets('app pessoal (membro comum): não tenta gravar no grupo',
+    testWidgets('app pessoal (membro comum): não exibe escolha de uniformes',
         (tester) async {
       final repo = _RecordingGroupsRepo();
       setupTestAppServices(
@@ -488,22 +542,172 @@ void main() {
       await tester.pumpWidget(_wrapSettings(isAdmin: false));
       await tester.pumpAndSettle();
 
-      await tester.scrollUntilVisible(
+      expect(find.text('Uniformes dos Times'), findsNothing);
+      expect(
         find.byKey(const ValueKey('kit_Lado esquerdo_vest')),
-        300,
-        scrollable: find.byType(Scrollable).first,
+        findsNothing,
       );
-      await tester.pumpAndSettle();
+      expect(repo.styleUpdates, isEmpty);
+    });
+  });
+
+  group('GroupDashboardScreen — sync e refresh de uniformes', () {
+    setUp(() {
+      DashboardStore.instance.reset();
+      GroupBootstrap.instance.clearMemorySnapshots();
+    });
+
+    testWidgets(
+        'ao abrir com pendência offline mantém local; ao atualizar (pull-to-refresh) reenvia e limpa pendência',
+        (tester) async {
+      final repo = _RecordingGroupsRepo()
+        ..shouldFailStyleUpdate = true
+        ..groups = const [
+          GroupModel(
+            id: 'g-1',
+            name: 'Fut Teste',
+            teamStyleLeft: 'shirt:blue',
+            teamStyleRight: 'shirt:white',
+          ),
+        ];
+
+      await TeamStyleManager.instance
+          .setLeft(const TeamStyle(TeamKit.bare, TeamColor.red));
+      await TeamStyleManager.instance
+          .setRight(const TeamStyle(TeamKit.vest, TeamColor.green));
+      await TeamStyleManager.instance.markPendingSync(
+        'g-1',
+        left: 'bare:red',
+        right: 'vest:green',
+      );
+
+      setupTestAppServices(
+        features: const AppFeatures.personal(),
+        groups: repo,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.build(
+            const AppThemeSelection(
+              style: AppStyle.sumula,
+              color: AppThemeColor.azul,
+              mode: ThemeMode.dark,
+            ),
+          ),
+          home: const GroupDashboardScreen(
+            groupId: 'g-1',
+            groupName: 'Fut Teste',
+            teamStyleLeft: 'shirt:blue',
+            teamStyleRight: 'shirt:white',
+          ),
+        ),
+      );
+      await tester.runAsync(
+        () => Future.delayed(const Duration(milliseconds: 500)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      // Tentou reenviar ao abrir e falhou: manteve pendência e NÃO sobrescreveu com o antigo.
+      expect(repo.styleUpdates.length, 1);
+      expect(await TeamStyleManager.instance.hasPendingSync('g-1'), isTrue);
+      expect(
+        TeamStyleManager.instance.left,
+        const TeamStyle(TeamKit.bare, TeamColor.red),
+      );
+      expect(
+        TeamStyleManager.instance.right,
+        const TeamStyle(TeamKit.vest, TeamColor.green),
+      );
+
+      // Volta a internet e o usuário puxa para atualizar (RefreshIndicator).
+      repo.shouldFailStyleUpdate = false;
+      repo.groups = const [
+        GroupModel(
+          id: 'g-1',
+          name: 'Fut Teste',
+          teamStyleLeft: 'bare:red',
+          teamStyleRight: 'vest:green',
+        ),
+      ];
+      final refreshIndicator =
+          tester.widget<RefreshIndicator>(find.byType(RefreshIndicator));
+      await tester.runAsync(() => refreshIndicator.onRefresh());
+      await tester.pump();
+
+      expect(repo.styleUpdates.length, 2);
+      expect(repo.styleUpdates.last.left, 'bare:red');
+      expect(repo.styleUpdates.last.right, 'vest:green');
+      expect(await TeamStyleManager.instance.hasPendingSync('g-1'), isFalse);
+    });
+
+    testWidgets(
+        'pull-to-refresh sem pendência busca e aplica novo uniforme do servidor',
+        (tester) async {
+      final repo = _RecordingGroupsRepo()
+        ..groups = const [
+          GroupModel(
+            id: 'g-1',
+            name: 'Fut Teste',
+            teamStyleLeft: 'shirt:red',
+            teamStyleRight: 'shirt:white',
+          ),
+        ];
+
+      setupTestAppServices(
+        features: const AppFeatures.personal(),
+        groups: repo,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.build(
+            const AppThemeSelection(
+              style: AppStyle.sumula,
+              color: AppThemeColor.azul,
+              mode: ThemeMode.dark,
+            ),
+          ),
+          home: const GroupDashboardScreen(
+            groupId: 'g-1',
+            groupName: 'Fut Teste',
+          ),
+        ),
+      );
+      await tester.runAsync(
+        () => Future.delayed(const Duration(milliseconds: 500)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
 
       expect(
-        find.textContaining('Apenas administradores alteram o uniforme'),
-        findsOneWidget,
+        TeamStyleManager.instance.left,
+        const TeamStyle(TeamKit.shirt, TeamColor.red),
       );
 
-      await tester.tap(find.byKey(const ValueKey('kit_Lado esquerdo_vest')));
-      await tester.pumpAndSettle();
+      // Admin alterou em outro aparelho e usuário puxou para atualizar.
+      repo.groups = const [
+        GroupModel(
+          id: 'g-1',
+          name: 'Fut Teste',
+          teamStyleLeft: 'vest:orange',
+          teamStyleRight: 'any:black',
+        ),
+      ];
+      final refreshIndicator =
+          tester.widget<RefreshIndicator>(find.byType(RefreshIndicator));
+      await tester.runAsync(() => refreshIndicator.onRefresh());
+      await tester.pump();
 
-      expect(repo.styleUpdates, isEmpty);
+      expect(
+        TeamStyleManager.instance.left,
+        const TeamStyle(TeamKit.vest, TeamColor.orange),
+      );
+      expect(
+        TeamStyleManager.instance.right,
+        const TeamStyle(TeamKit.any, TeamColor.black),
+      );
     });
   });
 }

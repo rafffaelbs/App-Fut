@@ -419,7 +419,22 @@ class SupabaseGroupsRepository implements GroupsRepository {
 
     final currentUserId = _currentUserId;
     if (currentUserId != null) {
-      await _cache.invalidate('groups:my:$currentUserId');
+      final cacheKey = 'groups:my:$currentUserId';
+      final cached = await _cache.read(cacheKey);
+      if (cached != null) {
+        final list = cached.asMapList();
+        bool found = false;
+        for (final item in list) {
+          if (item['id']?.toString() == groupId) {
+            item['team_style_left'] = updated.teamStyleLeft ?? left;
+            item['team_style_right'] = updated.teamStyleRight ?? right;
+            found = true;
+          }
+        }
+        if (found) {
+          await _cache.write(cacheKey, list);
+        }
+      }
     }
 
     await _logs?.log(

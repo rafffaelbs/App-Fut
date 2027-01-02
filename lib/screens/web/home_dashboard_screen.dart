@@ -37,11 +37,13 @@ String _dataBr(DateTime d) =>
 class HomeDashboardScreen extends StatefulWidget {
   final String groupId;
   final String? groupName;
+  final Future<void> Function()? onRefresh;
 
   const HomeDashboardScreen({
     super.key,
     required this.groupId,
     this.groupName,
+    this.onRefresh,
   });
 
   @override
@@ -91,6 +93,14 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     );
   }
 
+  Future<void> _handleRefresh() async {
+    if (widget.onRefresh != null) {
+      await widget.onRefresh!();
+      return;
+    }
+    await DashboardStore.instance.ensure(widget.groupId, force: true);
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = context.appTokens;
@@ -102,8 +112,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           if (st == DashboardStatus.error) {
             return AppErrorState(
               message: 'Não foi possível carregar o início.',
-              onRetry: () => DashboardStore.instance
-                  .ensure(widget.groupId, force: true),
+              onRetry: _handleRefresh,
             );
           }
           return const AppLoadingState();
@@ -112,8 +121,11 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
-            child: ListView(
-              padding: const EdgeInsets.all(16),
+            child: RefreshIndicator(
+              onRefresh: _handleRefresh,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(16),
               children: [
                 const ConnectGoogleBanner(),
                 VoteEntryCard(groupId: widget.groupId),
@@ -162,6 +174,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 ),
                 _newsLink(tokens),
               ],
+            ),
             ),
           ),
         );
