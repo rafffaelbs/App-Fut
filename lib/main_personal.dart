@@ -47,7 +47,7 @@ class MyApp extends StatelessWidget {
       builder: (context, selection, _) {
         return MaterialApp(
           debugShowCheckedModeBanner: false,
-          title: 'Pelada Manager',
+          title: 'Peladex PRO',
           theme: AppTheme.build(selection),
           navigatorObservers: [routeObserver],
           builder: (context, child) {
@@ -622,7 +622,7 @@ class _HomePageState extends State<HomePage> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'App do Fut',
+                    'Peladex PRO',
                     style: tokens.displayStyle(
                       fontSize: 22,
                       color: tokens.headerText,

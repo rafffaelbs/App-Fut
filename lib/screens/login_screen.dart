@@ -206,7 +206,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                tokens.formatTitle('App do Fut'),
+                                tokens.formatTitle('Peladex PRO'),
                                 style: tokens.displayStyle(
                                   fontSize: 24,
                                   color: tokens.textPrimary,

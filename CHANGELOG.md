@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Sem número] - 2027-01-02
+
+Novo nome **Peladex PRO** no app pessoal, 4 cores novas, 3 estilos novos e uniformes "Com camisa".
+
+### Added
+- **4 cores novas de tema:** Preto e branco, Petróleo, Dourado e Laranja (apps e site).
+- **3 estilos novos de tema:** Figurinha, Jornal e Vidro — total de 98 combinações (7 estilos × 7 cores × claro/escuro).
+- **Uniforme "Com camisa":** opção de uniforme com camisa para os times nos apps.
+- **Uniforme do grupo (Peladex PRO):** o administrador pode salvar o uniforme padrão do grupo.
+
+### Changed
+- **Novo nome no app pessoal:** o aplicativo pessoal passa a se chamar **Peladex PRO** (mantendo `applicationId`, assinatura e dados locais para atualização por cima sem perda). O app público offline continua se chamando **Peladex**.
+
+---
+
 ## [1.4.0] - 2027-01-01
 
 App `1.4.0+17`. Login com Google, migração de contas existentes, telas novas de entrada e votação de notas no app e no site.

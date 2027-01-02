@@ -45,7 +45,11 @@ void main() {
 
   test('cada app mostra só o que é dele', () {
     expect(_textos(NewsApp.peladex), contains('primeira versão do peladex'));
-    expect(_textos(NewsApp.pessoal), isNot(contains('peladex')));
+    expect(_textos(NewsApp.pessoal), contains('peladex pro'));
+    expect(
+      _textos(NewsApp.pessoal),
+      isNot(contains('primeira versão do peladex')),
+    );
     expect(_textos(NewsApp.site), isNot(contains('peladex')));
     expect(_textos(NewsApp.site), contains('ícone de paleta'));
     expect(_textos(NewsApp.peladex), isNot(contains('ícone de paleta')));
@@ -60,7 +64,7 @@ void main() {
     NewsApp app, {
     AppThemeSelection? theme,
   }) async {
-    tester.view.physicalSize = const Size(390, 6000);
+    tester.view.physicalSize = const Size(390, 8000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(

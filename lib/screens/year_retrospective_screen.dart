@@ -23,6 +23,13 @@ const String kRetrospectiveTutorialSeenKey = 'retrospective_tutorial_seen_v1';
 const Size kRetrospectiveExportSize = Size(360, 640);
 const double kRetrospectiveExportPixelRatio = 3.0;
 
+String _retrospectiveBrandName() {
+  if (!AppServices.isInitialized) return 'App do Fut';
+  final features = AppServices.instance.features;
+  if (features.isReadOnly) return 'App do Fut';
+  return features.hasAuth ? 'Peladex PRO' : 'Peladex';
+}
+
 /// Normaliza texto para busca sem diferenciar acentos nem maiúsculas.
 String _normalizeForSearch(String input) {
   const withAccents = 'àáâãäåèéêëìíîïòóôõöùúûüçñýÿ';
@@ -692,9 +699,10 @@ class _YearRetrospectiveScreenState extends State<YearRetrospectiveScreen> {
 
       final scopeSlug = _scope == RetrospectiveScope.player ? 'jogador' : 'grupo';
       final filePrefix = 'retrospectiva_${_selectedYear}_$scopeSlug';
+      final brandName = _retrospectiveBrandName();
       final shareText = _scope == RetrospectiveScope.player
-          ? 'Minha retrospectiva $_selectedYear no App do Fut'
-          : 'Retrospectiva $_selectedYear do grupo no App do Fut';
+          ? 'Minha retrospectiva $_selectedYear no $brandName'
+          : 'Retrospectiva $_selectedYear do grupo no $brandName';
 
       if (widget.onShareImages != null) {
         await widget.onShareImages!(
@@ -2618,7 +2626,7 @@ class _StoryCard extends StatelessWidget {
         const SizedBox(width: 6),
         Expanded(
           child: Text(
-            'App do Fut • Retrospectiva $year',
+            '${_retrospectiveBrandName()} • Retrospectiva $year',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(

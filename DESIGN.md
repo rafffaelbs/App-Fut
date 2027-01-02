@@ -1,6 +1,6 @@
 ---
-name: App do Fut / Peladex
-description: Sistema visual multi-estilo (4 estilos × 3 cores × claro/escuro) para gestão de peladas, placar ao vivo e estatísticas de futebol amador em Flutter.
+name: Peladex PRO / Peladex
+description: Sistema visual multi-estilo (7 estilos × 7 cores × claro/escuro = 98 combinações) para gestão de peladas, placar ao vivo e estatísticas de futebol amador em Flutter.
 colors:
   accent-azul: "#1d4ed8"
   accent-azul-deep: "#1e3a8a"
@@ -17,6 +17,26 @@ colors:
   accent-vermelho-light: "#fda4af"
   accent-vermelho-pale: "#ffe4e6"
   accent-vermelho-ink: "#3f0a1a"
+  accent-preto-branco: "#111827"
+  accent-preto-branco-deep: "#000000"
+  accent-preto-branco-light: "#f1f5f9"
+  accent-preto-branco-pale: "#e5e7eb"
+  accent-preto-branco-ink: "#2a303b"
+  accent-petroleo: "#0e7490"
+  accent-petroleo-deep: "#155e75"
+  accent-petroleo-light: "#67e8f9"
+  accent-petroleo-pale: "#cffafe"
+  accent-petroleo-ink: "#083344"
+  accent-dourado: "#7c5e0a"
+  accent-dourado-deep: "#5c4505"
+  accent-dourado-light: "#fcd34d"
+  accent-dourado-pale: "#fbf0c4"
+  accent-dourado-ink: "#332704"
+  accent-laranja: "#c2410c"
+  accent-laranja-deep: "#9a3412"
+  accent-laranja-light: "#fdba74"
+  accent-laranja-pale: "#ffedd5"
+  accent-laranja-ink: "#431407"
   dark-bg: "#0c1016"
   dark-surface: "#151b24"
   dark-surface-alt: "#1c2430"
@@ -143,18 +163,18 @@ components:
     padding: "12px 16px"
 ---
 
-# Design System: App do Fut / Peladex
+# Design System: Peladex PRO / Peladex
 
 ## Overview
 
 **Creative North Star: "O Placar de Beira de Quadra"** *(suposição registrada sem entrevista interativa)*
 
-O sistema visual do App do Fut (e sua variante offline Peladex) combina a precisão instantânea de um placar esportivo com a flexibilidade de quatro atmosferas intercambiáveis — **Súmula**, **Estádio**, **Suave** e **Várzea** — em três cores de destaque (**Azul**, **Verde**, **Vermelho**) e dois modos (**Escuro** e **Claro**), totalizando 24 combinações governadas por um único contrato de tokens (`AppThemeTokens` em `lib/theme/app_theme_tokens.dart`).
+O sistema visual do Peladex PRO (e sua variante offline Peladex) combina a precisão instantânea de um placar esportivo com a flexibilidade de sete atmosferas intercambiáveis — **Súmula**, **Estádio**, **Suave**, **Várzea**, **Figurinha**, **Jornal** e **Vidro** — em sete cores de destaque (**Azul**, **Verde**, **Vermelho**, **Preto e branco**, **Petróleo**, **Dourado** e **Laranja**) e dois modos (**Escuro** e **Claro**), totalizando 98 combinações governadas por um único contrato de tokens (`AppThemeTokens` em `lib/theme/app_theme_tokens.dart`).
 
 A estrutura, a hierarquia de informação e a posição dos controles permanecem idênticas em todos os temas. O que muda entre os estilos é a materialidade: raio de cantos, espessura de borda, uso de sombra ou degradê, tratamento de cabeçalho e família tipográfica — tudo empacotado localmente em `assets/fonts/` para funcionamento 100% offline.
 
 **Key Characteristics:**
-- **Mesma estrutura, quatro atmosferas:** Súmula (placar limpo), Estádio (transmissão esportiva com degradê e itálico), Suave (cartões arredondados e sombra leve) e Várzea (cartaz brutalista com borda forte de 2dp e sombra dura sem desfoque).
+- **Mesma estrutura, sete atmosferas:** Súmula (placar limpo), Estádio (transmissão esportiva com degradê e itálico), Suave (cartões arredondados e sombra leve), Várzea (cartaz brutalista com borda forte de 2dp e sombra dura sem desfoque), Figurinha (álbum de figurinhas esportivo), Jornal (editorial/impresso clássico) e Vidro (superfícies translúcidas com leve desfoque).
 - **Números em primeiro plano:** placares, cronômetro, OVR, posições e notas usam fonte display com algarismos tabulares (`FontFeature.tabularFigures()`) para leitura instantânea sem salto horizontal.
 - **Cores semânticas inegociáveis:** verde de sucesso, amarelo de alerta, vermelho de erro/cartão, azul informativo e as 4 faixas da pílula de nota nunca mudam de cor ao trocar o tema.
 - **100% offline:** todas as 6 famílias tipográficas são locais (OFL), sem qualquer chamada de rede para fontes.
@@ -163,10 +183,14 @@ A estrutura, a hierarquia de informação e a posição dos controles permanecem
 
 Paleta construída sobre neutros frios de alto contraste (ou creme/carvão quente no estilo Várzea) combinados a uma única cor de destaque ativa por vez, sempre com contraste `>= 5.4:1` sobre texto branco.
 
-### Primary (Cor de Destaque Ativa — 1 de 3)
-- **Azul Placar** (`#1D4ED8`, deep `#1E3A8A`, light `#93C5FD`, pale `#DBEAFE`, ink `#172554`): padrão do app pessoal e do site somente leitura; usado em botões primários, aba ativa, links de ação e cabeçalho do Estádio/Várzea.
+### Primary (Cor de Destaque Ativa — 1 de 7)
+- **Azul Placar** (`#1D4ED8`, deep `#1E3A8A`, light `#93C5FD`, pale `#DBEAFE`, ink `#172554`): padrão do Peladex PRO (app pessoal) e do site somente leitura; usado em botões primários, aba ativa, links de ação e cabeçalho do Estádio/Várzea.
 - **Verde Gramado** (`#047857`, deep `#064E3B`, light `#6EE7B7`, pale `#D1FAE5`, ink `#052E22`): padrão do Peladex (app público offline); contraste ~5.5:1 contra branco.
 - **Vermelho Framboesa** (`#BE123C`, deep `#881337`, light `#FDA4AF`, pale `#FFE4E6`, ink `#3F0A1A`): destaque esportivo intencionalmente afastado do vermelho semântico de erro/cartão (`#DC2626` / `#EF4444`).
+- **Preto e branco** (`preto_branco`: `#111827`, deep `#000000`, light `#F1F5F9`, pale `#E5E7EB`, ink `#2A303B`): visual monocromático clássico de alto contraste.
+- **Petróleo** (`petroleo`: `#0E7490`, deep `#155E75`, light `#67E8F9`, pale `#CFFAFE`, ink `#083344`): destaque azul-esverdeado sóbrio para leitura confortável em claro e escuro.
+- **Dourado** (`dourado`: `#7C5E0A`, deep `#5C4505`, light `#FCD34D`, pale `#FBF0C4`, ink `#332704`): tom metálico escurecido para manter contraste sobre branco.
+- **Laranja** (`laranja`: `#C2410C`, deep `#9A3412`, light `#FDBA74`, pale `#FFEDD5`, ink `#431407`): destaque quente energético, separado do vermelho semântico de erro.
 
 ### Neutral (Superfícies e Textos)
 - **Fundo Base** (`#0C1016` escuro / `#F3F5F8` claro; Suave usa degradê suave de `ink`/`pale` para o fundo; Várzea usa `#171412` carvão / `#F6F0E1` papel creme).

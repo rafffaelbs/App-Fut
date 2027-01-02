@@ -66,6 +66,34 @@ List<AppNews> newsFor(NewsApp app) {
 
 const _releases = <NewsRelease>[
   NewsRelease(
+    title: 'Atualização de 02/01/2027',
+    period: 'janeiro de 2027',
+    items: [
+      NewsItem(
+        'O app pessoal agora se chama Peladex PRO. Seus dados, grupos e '
+        'configurações continuam os mesmos.',
+        _pessoal,
+      ),
+      NewsItem(
+        '4 cores novas nos temas: Preto e branco, Petróleo, Dourado e Laranja.',
+        _todos,
+      ),
+      NewsItem(
+        '3 estilos novos nos temas: Figurinha, Jornal e Vidro.',
+        _todos,
+      ),
+      NewsItem(
+        'Nova opção de uniforme "Com camisa" para deixar os times com a cara '
+        'da pelada.',
+        _apps,
+      ),
+      NewsItem(
+        'O administrador pode salvar o uniforme padrão do grupo no Peladex PRO.',
+        _pessoal,
+      ),
+    ],
+  ),
+  NewsRelease(
     title: 'Versão 1.4.0',
     period: 'janeiro de 2027',
     items: [
