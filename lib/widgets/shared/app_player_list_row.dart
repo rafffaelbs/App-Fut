@@ -106,7 +106,7 @@ class AppPlayerListRow extends StatelessWidget {
                 style: tokens.numberStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  color: Colors.white,
+                  color: pillColor != null ? Colors.white : tokens.onAccent,
                 ),
               ),
             ),

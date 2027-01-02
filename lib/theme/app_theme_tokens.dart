@@ -23,11 +23,15 @@ enum AppStyle {
   }
 }
 
-/// As 3 cores de destaque disponíveis (fácil adicionar novas no futuro).
+/// As 7 cores de destaque disponíveis (fácil adicionar novas no futuro).
 enum AppThemeColor {
   azul('azul', 'Azul'),
   verde('verde', 'Verde'),
-  vermelho('vermelho', 'Vermelho');
+  vermelho('vermelho', 'Vermelho'),
+  pretoBranco('preto_branco', 'Preto e branco'),
+  petroleo('petroleo', 'Petróleo'),
+  dourado('dourado', 'Dourado'),
+  laranja('laranja', 'Laranja');
 
   final String id;
   final String label;
@@ -71,6 +75,38 @@ enum AppThemeColor {
           light: Color(0xFFFDA4AF),
           pale: Color(0xFFFFE4E6),
           ink: Color(0xFF3F0A1A),
+        );
+      case AppThemeColor.pretoBranco:
+        return const AppAccentPalette(
+          main: Color(0xFF111827),
+          deep: Color(0xFF000000),
+          light: Color(0xFFF1F5F9),
+          pale: Color(0xFFE5E7EB),
+          ink: Color(0xFF2A303B),
+        );
+      case AppThemeColor.petroleo:
+        return const AppAccentPalette(
+          main: Color(0xFF0E7490),
+          deep: Color(0xFF155E75),
+          light: Color(0xFF67E8F9),
+          pale: Color(0xFFCFFAFE),
+          ink: Color(0xFF083344),
+        );
+      case AppThemeColor.dourado:
+        return const AppAccentPalette(
+          main: Color(0xFF7C5E0A),
+          deep: Color(0xFF5C4505),
+          light: Color(0xFFFCD34D),
+          pale: Color(0xFFFBF0C4),
+          ink: Color(0xFF332704),
+        );
+      case AppThemeColor.laranja:
+        return const AppAccentPalette(
+          main: Color(0xFFC2410C),
+          deep: Color(0xFF9A3412),
+          light: Color(0xFFFDBA74),
+          pale: Color(0xFFFFEDD5),
+          ink: Color(0xFF431407),
         );
     }
   }
@@ -326,9 +362,13 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
     Color textPrimary = dark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A);
     Color textMuted = dark ? const Color(0xFF9AA8BC) : const Color(0xFF475569);
 
+    final isMonoDark = color == AppThemeColor.pretoBranco && dark;
+    final accent = isMonoDark ? const Color(0xFFF1F5F9) : p.main;
     final accentSoft = dark ? p.ink : p.pale;
     final accentText = dark ? p.light : p.deep;
-    const onAccent = Color(0xFFFFFFFF);
+    final onAccent =
+        isMonoDark ? const Color(0xFF0F172A) : const Color(0xFFFFFFFF);
+    const onColoredHeader = Color(0xFFFFFFFF);
     Gradient? accentGradient;
 
     Color headerBg = surface;
@@ -360,13 +400,15 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
           end: Alignment.bottomRight,
           colors: [p.deep, p.main],
         );
-        headerText = onAccent;
+        headerText = onColoredHeader;
         headerBorderColor = p.light;
         headerBorderWidth = 3.0;
         accentGradient = LinearGradient(
           begin: Alignment.centerLeft,
           end: Alignment.centerRight,
-          colors: [p.main, p.deep],
+          colors: isMonoDark
+              ? const [Color(0xFFF1F5F9), Color(0xFFCBD5E1)]
+              : [p.main, p.deep],
         );
         cardRadius = 4;
         controlRadius = 2;
@@ -418,7 +460,7 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
         textPrimary = dark ? const Color(0xFFF5EFE0) : const Color(0xFF1C1917);
         textMuted = dark ? const Color(0xFFC3BAA6) : const Color(0xFF57534E);
         headerBg = p.main;
-        headerText = onAccent;
+        headerText = onColoredHeader;
         headerBorderColor = border;
         headerBorderWidth = 3.0;
         cardRadius = 0;
@@ -451,7 +493,7 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
       borderWidth: borderWidth,
       textPrimary: textPrimary,
       textMuted: textMuted,
-      accent: p.main,
+      accent: accent,
       accentDeep: p.deep,
       accentSoft: accentSoft,
       accentText: accentText,

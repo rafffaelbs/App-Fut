@@ -197,7 +197,7 @@ class _ManageMembersScreenState extends State<ManageMembersScreen> {
                                             member.isAdmin ? tokens.success : tokens.accent,
                                         child: Icon(
                                           member.isAdmin ? Icons.shield : Icons.person,
-                                          color: Colors.white,
+                                          color: member.isAdmin ? Colors.white : tokens.onAccent,
                                         ),
                                       ),
                                       const SizedBox(width: 12),
