@@ -12,5 +12,11 @@ abstract class GroupsRepository {
 
   Future<GroupModel> updateGroup(GroupModel group);
 
+  Future<GroupModel> updateGroupTeamStyles(
+    String groupId, {
+    required String left,
+    required String right,
+  });
+
   Future<void> deleteGroup(String groupId);
 }

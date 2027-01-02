@@ -33,6 +33,15 @@ class TokenGroupsRepository implements GroupsRepository {
   }
 
   @override
+  Future<GroupModel> updateGroupTeamStyles(
+    String groupId, {
+    required String left,
+    required String right,
+  }) {
+    throw UnsupportedError('Site somente leitura');
+  }
+
+  @override
   Future<void> deleteGroup(String groupId) {
     throw UnsupportedError('Site somente leitura');
   }

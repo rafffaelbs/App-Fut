@@ -160,6 +160,15 @@ class LocalGroupsRepository implements GroupsRepository {
   }
 
   @override
+  Future<GroupModel> updateGroupTeamStyles(
+    String groupId, {
+    required String left,
+    required String right,
+  }) {
+    throw UnsupportedError('Uniforme do grupo é salvo apenas no app pessoal.');
+  }
+
+  @override
   Future<void> deleteGroup(String groupId) async {
     await _db.transaction(() async {
       // Remove sessões antes das temporadas para evitar violação de FK
