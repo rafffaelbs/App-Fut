@@ -77,6 +77,15 @@ class _SettingsScreenState extends State<SettingsScreen>
   bool _wasGoogleLinked = false;
   StreamSubscription<void>? _authSub;
   bool _isVoteManager = false;
+  String? _teamStyleSyncError;
+
+  bool get _savesTeamStyleToGroup =>
+      AppServices.instance.features.hasAuth &&
+      !AppServices.instance.features.isReadOnly;
+
+  bool get _canSyncTeamStyleToGroup =>
+      _savesTeamStyleToGroup &&
+      AppServices.instance.features.canAdminister(widget.isAdmin);
 
   @override
   void initState() {
@@ -826,8 +835,9 @@ class _SettingsScreenState extends State<SettingsScreen>
                 _buildHelpItem(
                   icon: Icons.checkroom,
                   title: 'Uniformes dos Times',
-                  description:
-                      'Define a cor e o tipo (camisa, colete ou sem camisa) de cada lado na partida, no histórico e nas estatísticas deste aparelho.',
+                  description: _savesTeamStyleToGroup
+                      ? 'Define a cor e o tipo (camisa, colete ou sem camisa) de cada lado na partida, no histórico e nas estatísticas. Administradores salvam para todo o grupo.'
+                      : 'Define a cor e o tipo (camisa, colete ou sem camisa) de cada lado na partida, no histórico e nas estatísticas deste aparelho.',
                 ),
                 if (showBackup)
                   _buildHelpItem(
@@ -1369,8 +1379,45 @@ class _SettingsScreenState extends State<SettingsScreen>
 
   // ───────────── Uniformes dos times (cor + camisa/colete/sem camisa) ─────────────
 
+  Future<void> _updateTeamStyle(Future<void> Function() applyLocal) async {
+    final mgr = TeamStyleManager.instance;
+    await applyLocal();
+    if (!_canSyncTeamStyleToGroup) return;
+
+    try {
+      await AppServices.instance.groups.updateGroupTeamStyles(
+        widget.groupId,
+        left: mgr.left.encode(),
+        right: mgr.right.encode(),
+      );
+      if (mounted && _teamStyleSyncError != null) {
+        setState(() => _teamStyleSyncError = null);
+      }
+    } catch (_) {
+      const msg =
+          'Uniforme salvo neste aparelho, mas ainda não foi enviado para o grupo.';
+      if (mounted) {
+        setState(() => _teamStyleSyncError = msg);
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(const SnackBar(content: Text(msg)));
+      }
+    }
+  }
+
   Widget _buildTeamStyleCard() {
     final mgr = TeamStyleManager.instance;
+    final helpText = !_savesTeamStyleToGroup
+        ? 'Escolha a cor e o uniforme de cada lado. Vale para a partida, '
+            'o histórico e as estatísticas deste aparelho. Os dados salvos '
+            'não mudam, só como aparecem.'
+        : _canSyncTeamStyleToGroup
+            ? 'Escolha a cor e o uniforme de cada lado. Fica salvo para todo '
+                'o grupo (partida, histórico e estatísticas). Os dados salvos '
+                'não mudam, só como aparecem.'
+            : 'Escolha a cor e o uniforme de cada lado. Apenas administradores '
+                'alteram o uniforme para todo o grupo; aqui fica salvo neste '
+                'aparelho.';
     return ListenableBuilder(
       listenable: mgr,
       builder: (context, _) {
@@ -1390,11 +1437,25 @@ class _SettingsScreenState extends State<SettingsScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Escolha a cor e o uniforme de cada lado. Vale para a partida, '
-                'o histórico e as estatísticas deste aparelho. Os dados salvos '
-                'não mudam, só como aparecem.',
+                helpText,
                 style: TextStyle(color: tokens.textMuted, fontSize: 12),
               ),
+              if (_teamStyleSyncError != null) ...[
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Icon(Icons.cloud_off_rounded,
+                        color: tokens.warning, size: 16),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        _teamStyleSyncError!,
+                        style: TextStyle(color: tokens.warning, fontSize: 12),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 14),
               _teamStylePreview(left, right),
               if (left.sameLookAs(right)) ...[
@@ -1418,16 +1479,24 @@ class _SettingsScreenState extends State<SettingsScreen>
               const SizedBox(height: 14),
               Divider(color: tokens.border, height: 1),
               const SizedBox(height: 12),
-              _teamStyleEditor('Lado esquerdo', left, mgr.setLeft),
+              _teamStyleEditor(
+                'Lado esquerdo',
+                left,
+                (style) => _updateTeamStyle(() => mgr.setLeft(style)),
+              ),
               const SizedBox(height: 14),
-              _teamStyleEditor('Lado direito', right, mgr.setRight),
+              _teamStyleEditor(
+                'Lado direito',
+                right,
+                (style) => _updateTeamStyle(() => mgr.setRight(style)),
+              ),
               const SizedBox(height: 14),
               Wrap(
                 spacing: 8,
                 runSpacing: 6,
                 children: [
                   OutlinedButton.icon(
-                    onPressed: mgr.swapSides,
+                    onPressed: () => _updateTeamStyle(mgr.swapSides),
                     icon: const Icon(Icons.swap_horiz, size: 18),
                     label: const Text('Inverter lados'),
                     style: OutlinedButton.styleFrom(
@@ -1436,7 +1505,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                     ),
                   ),
                   TextButton(
-                    onPressed: mgr.resetToDefault,
+                    onPressed: () => _updateTeamStyle(mgr.resetToDefault),
                     child: Text('Restaurar padrão',
                         style: TextStyle(color: tokens.textMuted)),
                   ),

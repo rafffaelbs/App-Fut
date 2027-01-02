@@ -13,6 +13,7 @@ import 'package:app_do_fut/services/admin_action_gate.dart';
 import 'package:app_do_fut/services/group_bootstrap.dart';
 import 'package:app_do_fut/services/last_group_store.dart';
 import 'package:app_do_fut/services/pending_join_store.dart';
+import 'package:app_do_fut/services/team_style_manager.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:app_do_fut/services/dashboard_store.dart';
@@ -27,6 +28,8 @@ import 'package:app_do_fut/widgets/shared/web_auth_action.dart';
 class GroupDashboardScreen extends StatefulWidget {
   final String groupId;
   final String groupName;
+  final String? teamStyleLeft;
+  final String? teamStyleRight;
   final bool fromCache;
   final String? suggestedName;
   final void Function(BuildContext context)? onSwitchGroup;
@@ -36,6 +39,8 @@ class GroupDashboardScreen extends StatefulWidget {
     super.key,
     required this.groupId,
     required this.groupName,
+    this.teamStyleLeft,
+    this.teamStyleRight,
     this.fromCache = false,
     this.suggestedName,
     this.onSwitchGroup,
@@ -60,8 +65,10 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
   void initState() {
     super.initState();
     _groupName = widget.groupName;
+    _applyInitialTeamStyles();
     _checkAdmin();
     _loadUserProfileAndNotifs();
+    _syncGroupTeamStyles();
     DashboardStore.instance.status.addListener(_onDashboardStatusChange);
     // Carga inicial: puxa elenco, peladas, histórico e calcula as notas uma
     // vez. Roda em segundo plano; a pelada usa esse snapshot local.
@@ -134,6 +141,32 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
         if (mounted) setState(() => _unreadNotifs = 0);
       },
     );
+  }
+
+  void _applyInitialTeamStyles() {
+    if (widget.teamStyleLeft == null && widget.teamStyleRight == null) return;
+    TeamStyleManager.instance.applyFromGroup(
+      left: widget.teamStyleLeft,
+      right: widget.teamStyleRight,
+      persist: !AppServices.instance.features.isReadOnly,
+    );
+  }
+
+  Future<void> _syncGroupTeamStyles() async {
+    final features = AppServices.instance.features;
+    if (!features.hasAuth || features.isReadOnly) return;
+    try {
+      final groups = await AppServices.instance.groups.getMyGroups();
+      for (final g in groups) {
+        if (g.id == widget.groupId) {
+          await TeamStyleManager.instance.applyFromGroup(
+            left: g.teamStyleLeft,
+            right: g.teamStyleRight,
+          );
+          break;
+        }
+      }
+    } catch (_) {}
   }
 
   Future<void> _checkAdmin() async {
