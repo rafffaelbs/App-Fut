@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 
-/// Os 4 estilos visuais do App do Fut (SH1).
+/// Os estilos visuais do App do Fut.
 /// A estrutura das telas é sempre a mesma; o estilo muda cantos, bordas,
 /// sombras, degradês e voz tipográfica.
 enum AppStyle {
   sumula('sumula', 'Súmula', 'Limpo, estilo placar'),
   estadio('estadio', 'Estádio', 'Degradê e títulos de transmissão'),
   suave('suave', 'Suave', 'Arredondado com sombra leve'),
-  varzea('varzea', 'Várzea', 'Cartaz, borda forte e sombra dura');
+  varzea('varzea', 'Várzea', 'Cartaz, borda forte e sombra dura'),
+  figurinha('figurinha', 'Figurinha', 'Álbum com moldura branca');
 
   final String id;
   final String label;
@@ -224,12 +225,17 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
   final Color headerText;
   final Color headerBorderColor;
   final double headerBorderWidth;
+  final double headerBottomRadius;
 
   // Raios e sombras
   final double cardRadius;
   final double controlRadius;
   final double chipRadius;
   final List<BoxShadow> cardShadow;
+
+  // Moldura do pódio (Figurinha)
+  final double podiumFrameWidth;
+  final Color podiumFrameColor;
 
   // Tipografia
   final String displayFontFamily;
@@ -270,10 +276,13 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
     required this.headerText,
     required this.headerBorderColor,
     required this.headerBorderWidth,
+    this.headerBottomRadius = 0,
     required this.cardRadius,
     required this.controlRadius,
     required this.chipRadius,
     required this.cardShadow,
+    this.podiumFrameWidth = 0,
+    this.podiumFrameColor = Colors.transparent,
     required this.displayFontFamily,
     required this.bodyFontFamily,
     required this.headerUppercase,
@@ -376,11 +385,14 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
     Color headerText = textPrimary;
     Color headerBorderColor = border;
     double headerBorderWidth = 1.0;
+    double headerBottomRadius = 0.0;
 
     double cardRadius = 12;
     double controlRadius = 8;
     double chipRadius = 8;
     List<BoxShadow> cardShadow = const [];
+    double podiumFrameWidth = 0.0;
+    Color podiumFrameColor = Colors.transparent;
 
     String displayFontFamily = 'Oswald';
     String bodyFontFamily = 'Inter';
@@ -479,6 +491,37 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
         headerLetterSpacing = 1.0;
         headerFontWeight = FontWeight.w400;
         highlightFirstPodium = true;
+      case AppStyle.figurinha:
+        final frameColor =
+            dark ? const Color(0xFFE8E4DA) : const Color(0xFFFFFFFF);
+        bg = dark ? const Color(0xFF191B22) : const Color(0xFFECE5D6);
+        surface = dark ? const Color(0xFF252833) : const Color(0xFFFFFFFF);
+        surfaceAlt = dark ? const Color(0xFF303443) : const Color(0xFFE2D8C3);
+        border = dark ? const Color(0xFF3A3F4F) : const Color(0xFFD6CCB5);
+        borderWidth = 1.0;
+        textPrimary = dark ? const Color(0xFFF1F5F9) : const Color(0xFF1E1B16);
+        textMuted = dark ? const Color(0xFFB3BAC9) : const Color(0xFF524B3F);
+        headerBg = p.main;
+        headerText = onColoredHeader;
+        headerBorderColor = frameColor;
+        headerBorderWidth = 6.0;
+        headerBottomRadius = 18.0;
+        cardRadius = 10;
+        controlRadius = 10;
+        chipRadius = 10;
+        cardShadow = [
+          BoxShadow(
+            color: dark ? const Color(0x59000000) : const Color(0x29463719),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ];
+        podiumFrameWidth = 5.0;
+        podiumFrameColor = frameColor;
+        displayFontFamily = 'Baloo 2';
+        bodyFontFamily = 'Nunito Sans';
+        headerFontWeight = FontWeight.w800;
+        highlightFirstPodium = true;
     }
 
     return AppThemeTokens(
@@ -504,10 +547,13 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
       headerText: headerText,
       headerBorderColor: headerBorderColor,
       headerBorderWidth: headerBorderWidth,
+      headerBottomRadius: headerBottomRadius,
       cardRadius: cardRadius,
       controlRadius: controlRadius,
       chipRadius: chipRadius,
       cardShadow: cardShadow,
+      podiumFrameWidth: podiumFrameWidth,
+      podiumFrameColor: podiumFrameColor,
       displayFontFamily: displayFontFamily,
       bodyFontFamily: bodyFontFamily,
       headerUppercase: headerUppercase,
@@ -554,10 +600,13 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
     Color? headerText,
     Color? headerBorderColor,
     double? headerBorderWidth,
+    double? headerBottomRadius,
     double? cardRadius,
     double? controlRadius,
     double? chipRadius,
     List<BoxShadow>? cardShadow,
+    double? podiumFrameWidth,
+    Color? podiumFrameColor,
     String? displayFontFamily,
     String? bodyFontFamily,
     bool? headerUppercase,
@@ -594,10 +643,13 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
       headerText: headerText ?? this.headerText,
       headerBorderColor: headerBorderColor ?? this.headerBorderColor,
       headerBorderWidth: headerBorderWidth ?? this.headerBorderWidth,
+      headerBottomRadius: headerBottomRadius ?? this.headerBottomRadius,
       cardRadius: cardRadius ?? this.cardRadius,
       controlRadius: controlRadius ?? this.controlRadius,
       chipRadius: chipRadius ?? this.chipRadius,
       cardShadow: cardShadow ?? this.cardShadow,
+      podiumFrameWidth: podiumFrameWidth ?? this.podiumFrameWidth,
+      podiumFrameColor: podiumFrameColor ?? this.podiumFrameColor,
       displayFontFamily: displayFontFamily ?? this.displayFontFamily,
       bodyFontFamily: bodyFontFamily ?? this.bodyFontFamily,
       headerUppercase: headerUppercase ?? this.headerUppercase,
@@ -641,10 +693,15 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
           Color.lerp(headerBorderColor, other.headerBorderColor, t)!,
       headerBorderWidth:
           _lerpDouble(headerBorderWidth, other.headerBorderWidth, t),
+      headerBottomRadius:
+          _lerpDouble(headerBottomRadius, other.headerBottomRadius, t),
       cardRadius: _lerpDouble(cardRadius, other.cardRadius, t),
       controlRadius: _lerpDouble(controlRadius, other.controlRadius, t),
       chipRadius: _lerpDouble(chipRadius, other.chipRadius, t),
       cardShadow: t < 0.5 ? cardShadow : other.cardShadow,
+      podiumFrameWidth:
+          _lerpDouble(podiumFrameWidth, other.podiumFrameWidth, t),
+      podiumFrameColor: Color.lerp(podiumFrameColor, other.podiumFrameColor, t)!,
       displayFontFamily:
           t < 0.5 ? displayFontFamily : other.displayFontFamily,
       bodyFontFamily: t < 0.5 ? bodyFontFamily : other.bodyFontFamily,
